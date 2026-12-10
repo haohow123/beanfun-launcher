@@ -1,20 +1,20 @@
-import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Events } from "@wailsio/runtime";
-import { useEffect } from "react";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Events } from "@wailsio/runtime"
+import { useEffect } from "react"
 
-import { LoginService, QRState } from "@bindings/beanfun";
+import { LoginService, QRState } from "@bindings/beanfun"
 
-export const qrMintQueryKey = ["qrMint"] as const;
-export const qrStatusQueryKey = ["qrStatus"] as const;
+export const qrMintQueryKey = ["qrMint"] as const
+export const qrStatusQueryKey = ["qrStatus"] as const
 
 /** resetQRQueries drops the cached QR and its status so the next login page mints a fresh one instead of reusing an approved state. */
 export function resetQRQueries(qc: QueryClient) {
-  qc.removeQueries({ queryKey: qrMintQueryKey });
-  qc.removeQueries({ queryKey: qrStatusQueryKey });
+  qc.removeQueries({ queryKey: qrMintQueryKey })
+  qc.removeQueries({ queryKey: qrStatusQueryKey })
 }
 
 // Must match beanfun.QRStateChangedEvent in internal/beanfun/service.go.
-const QR_STATE_CHANGED_EVENT = "beanfun:qr-state-changed";
+const QR_STATE_CHANGED_EVENT = "beanfun:qr-state-changed"
 
 /**
  * useQRMintQuery fetches a fresh QR + deeplink from Beanfun. Runs
@@ -42,7 +42,7 @@ export function useQRMintQuery() {
     staleTime: Infinity,
     gcTime: Infinity,
     retry: 1,
-  });
+  })
 }
 
 /**
@@ -60,7 +60,7 @@ export function useQRStatusQuery(enabled: boolean) {
     queryFn: () => LoginService.QRStatusNow(),
     enabled,
     staleTime: Infinity,
-  });
+  })
 }
 
 /**
@@ -69,12 +69,12 @@ export function useQRStatusQuery(enabled: boolean) {
  * subscription outlives the login → home navigation.
  */
 export function useQRStateEventBridge() {
-  const qc = useQueryClient();
+  const qc = useQueryClient()
   useEffect(() => {
     return Events.On(QR_STATE_CHANGED_EVENT, (e) => {
       // Annotated because setQueryData is unconstrained on a key with no DataTag.
-      const next: QRState = QRState.createFrom(e.data);
-      qc.setQueryData(qrStatusQueryKey, next);
-    });
-  }, [qc]);
+      const next: QRState = QRState.createFrom(e.data)
+      qc.setQueryData(qrStatusQueryKey, next)
+    })
+  }, [qc])
 }

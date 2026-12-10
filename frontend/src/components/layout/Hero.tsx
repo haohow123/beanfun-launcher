@@ -1,12 +1,12 @@
-import { useSetAtom } from "jotai";
-import { Settings, TriangleAlert } from "lucide-react";
-import { type ReactNode } from "react";
+import { useSetAtom } from "jotai"
+import { Settings, TriangleAlert } from "lucide-react"
+import { type ReactNode } from "react"
 
-import { Button } from "@/components/ui/button";
-import { useAlertSoundSelectedQuery } from "@/queries/alertSound";
-import { useGamePathQuery } from "@/queries/gamePath";
-import { useMapleStatusQuery } from "@/queries/mapleStatus";
-import { settingsOpenAtom } from "@/state/settings";
+import { Button } from "@/components/ui/button"
+import { useAlertSoundSelectedQuery } from "@/queries/alertSound"
+import { useGamePathQuery } from "@/queries/gamePath"
+import { useMapleStatusQuery } from "@/queries/mapleStatus"
+import { settingsOpenAtom } from "@/state/settings"
 
 // MapleStory event banner hosted on Beanfun's CDN. Loaded at runtime
 // so we don't bundle Gamania artwork into the repo; the gradient
@@ -20,10 +20,8 @@ import { settingsOpenAtom } from "@/state/settings";
 // left-weighted (characters + logo on the left, empty backdrop on the
 // right), so it is anchored left to crop only the dead space. A
 // centre-weighted banner needs that anchor changed back.
-const BANNER_URL =
-  "https://tw.hicdn.beanfun.com/beanfun/WebImage/20260707111628.jpg";
-const BANNER_FALLBACK_GRADIENT =
-  "linear-gradient(to bottom right, #fb923c, #f59e0b, #ef4444)";
+const BANNER_URL = "https://tw.hicdn.beanfun.com/beanfun/WebImage/20260707111628.jpg"
+const BANNER_FALLBACK_GRADIENT = "linear-gradient(to bottom right, #fb923c, #f59e0b, #ef4444)"
 
 /**
  * Hero is the banner-led top section shared by every page: game
@@ -39,37 +37,33 @@ const BANNER_FALLBACK_GRADIENT =
 // "伺服器開啟", red "伺服器關閉中", grey "檢查中…" (covers initial
 // load + the "all probes failed AND canary failed" preserve-last
 // branch, both of which mean "we don't have a confident reading").
-type StatusVisual = { dotClass: string; label: string };
+type StatusVisual = { dotClass: string; label: string }
 
-function statusVisualFor(
-  isPending: boolean,
-  isError: boolean,
-  online: boolean | undefined,
-): StatusVisual {
-  if (isPending) return { dotClass: "bg-slate-300", label: "檢查中…" };
-  if (isError) return { dotClass: "bg-amber-300", label: "狀態未知" };
-  if (online) return { dotClass: "bg-emerald-300", label: "伺服器開啟" };
-  return { dotClass: "bg-rose-400", label: "伺服器關閉中" };
+function statusVisualFor(isPending: boolean, isError: boolean, online: boolean | undefined): StatusVisual {
+  if (isPending) return { dotClass: "bg-slate-300", label: "檢查中…" }
+  if (isError) return { dotClass: "bg-amber-300", label: "狀態未知" }
+  if (online) return { dotClass: "bg-emerald-300", label: "伺服器開啟" }
+  return { dotClass: "bg-rose-400", label: "伺服器關閉中" }
 }
 
 // settingsWarningTitle joins whichever of the two settings-page problems apply, so the gear's
 // tooltip names every reason at once rather than only the first one found.
 function settingsWarningTitle(soundMissing: boolean, gamePathMissing: boolean): string | undefined {
-  const reasons: string[] = [];
-  if (gamePathMissing) reasons.push("找不到遊戲執行檔");
-  if (soundMissing) reasons.push("找不到提示音檔案");
-  if (reasons.length === 0) return undefined;
-  return reasons.join("、");
+  const reasons: string[] = []
+  if (gamePathMissing) reasons.push("找不到遊戲執行檔")
+  if (soundMissing) reasons.push("找不到提示音檔案")
+  if (reasons.length === 0) return undefined
+  return reasons.join("、")
 }
 
 // Rendered by Hero itself rather than via `action`, so LoginPage gets it too.
 function SettingsButton() {
-  const setSettingsOpen = useSetAtom(settingsOpenAtom);
-  const selected = useAlertSoundSelectedQuery();
-  const gamePath = useGamePathQuery();
-  const soundMissing = selected.data?.missing ?? false;
-  const gamePathMissing = gamePath.data ? !gamePath.data.check.ok : false;
-  const warningTitle = settingsWarningTitle(soundMissing, gamePathMissing);
+  const setSettingsOpen = useSetAtom(settingsOpenAtom)
+  const selected = useAlertSoundSelectedQuery()
+  const gamePath = useGamePathQuery()
+  const soundMissing = selected.data?.missing ?? false
+  const gamePathMissing = gamePath.data ? !gamePath.data.check.ok : false
+  const warningTitle = settingsWarningTitle(soundMissing, gamePathMissing)
   return (
     <div className="relative">
       <Button
@@ -82,20 +76,14 @@ function SettingsButton() {
       >
         <Settings />
       </Button>
-      {warningTitle && (
-        <TriangleAlert className="absolute -top-1 -right-1 size-3 fill-amber-400 text-amber-950" />
-      )}
+      {warningTitle && <TriangleAlert className="absolute -top-1 -right-1 size-3 fill-amber-400 text-amber-950" />}
     </div>
-  );
+  )
 }
 
 export function Hero({ action }: { action?: ReactNode }) {
-  const status = useMapleStatusQuery();
-  const visual = statusVisualFor(
-    status.isPending,
-    status.isError,
-    status.data?.online,
-  );
+  const status = useMapleStatusQuery()
+  const visual = statusVisualFor(status.isPending, status.isError, status.data?.online)
 
   return (
     <section
@@ -113,13 +101,9 @@ export function Hero({ action }: { action?: ReactNode }) {
       <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/55 via-black/25 to-transparent" />
       <div className="relative z-10 flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="text-lg font-bold text-white [text-shadow:0_2px_6px_rgba(0,0,0,0.55)]">
-            新楓之谷 MapleStory
-          </h1>
+          <h1 className="text-lg font-bold text-white [text-shadow:0_2px_6px_rgba(0,0,0,0.55)]">新楓之谷 MapleStory</h1>
           <p className="mt-0.5 flex items-center gap-1.5 text-xs text-white/95 [text-shadow:0_1px_4px_rgba(0,0,0,0.55)]">
-            <span
-              className={`size-1.5 shrink-0 rounded-full ${visual.dotClass}`}
-            />
+            <span className={`size-1.5 shrink-0 rounded-full ${visual.dotClass}`} />
             <span>{visual.label}</span>
           </p>
         </div>
@@ -130,5 +114,5 @@ export function Hero({ action }: { action?: ReactNode }) {
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-b from-transparent to-background" />
     </section>
-  );
+  )
 }

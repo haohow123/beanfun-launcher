@@ -1,10 +1,10 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Events } from "@wailsio/runtime";
-import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { Events } from "@wailsio/runtime"
+import { useEffect } from "react"
 
-import { LauncherService } from "@bindings/launcher";
+import { LauncherService } from "@bindings/launcher"
 
-export const gameStateQueryKey = ["game-state"] as const;
+export const gameStateQueryKey = ["game-state"] as const
 
 /**
  * Single source of truth for the FE's view of whether MapleStory is
@@ -36,7 +36,7 @@ export function useGameStateQuery() {
     // since this query is specifically the source of truth for the
     // smart-button affordance.
     refetchOnWindowFocus: true,
-  });
+  })
 }
 
 /**
@@ -55,10 +55,10 @@ export function useGameStateQuery() {
  *   - watcher Phase 2 process exit: { running: false }
  */
 export function useGameStateEventBridge() {
-  const qc = useQueryClient();
+  const qc = useQueryClient()
   useEffect(() => {
     return Events.On("game:state-changed", (e) => {
-      qc.setQueryData(gameStateQueryKey, e.data);
-    });
-  }, [qc]);
+      qc.setQueryData(gameStateQueryKey, e.data)
+    })
+  }, [qc])
 }

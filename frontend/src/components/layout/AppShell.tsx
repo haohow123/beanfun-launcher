@@ -1,7 +1,7 @@
-import { type ReactNode } from "react";
+import { type ReactNode } from "react"
 
-import { SettingsStatusBanner } from "@/components/layout/SettingsStatusBanner";
-import { cn } from "@/lib/utils";
+import { SettingsStatusBanner } from "@/components/layout/SettingsStatusBanner"
+import { cn } from "@/lib/utils"
 
 // macOS-only: the 50 px header band hosts the frameless window's
 // drag region (and the traffic-light cut-out via pl-24). On Windows
@@ -9,8 +9,7 @@ import { cn } from "@/lib/utils";
 // the band is pure dead vertical space — hide it. navigator.platform
 // is deprecated-but-works in WebView2 / WKWebView, and a single
 // boolean is cheaper than threading platform info through props.
-const isMacOS =
-  typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
+const isMacOS = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform)
 
 /**
  * AppShell is the chrome around every page. On macOS the 50 px
@@ -26,24 +25,16 @@ const isMacOS =
  * body from there — centring LoginPage's fixed-height card split the
  * slack above and below it, which read as the whole page sitting low.
  */
-export function AppShell({
-  children,
-  mainClassName = "items-center justify-center p-6",
-}: {
-  children: ReactNode;
-  mainClassName?: string;
-}) {
+export function AppShell({ children, mainClassName = "items-center justify-center p-6" }: { children: ReactNode; mainClassName?: string }) {
   return (
     <div className="flex min-h-screen flex-col bg-background">
       {isMacOS && (
         <header className="app-titlebar flex h-[50px] shrink-0 items-center pl-24 pr-4">
-          <span className="text-xs font-medium text-muted-foreground">
-            Beanfun Launcher
-          </span>
+          <span className="text-xs font-medium text-muted-foreground">Beanfun Launcher</span>
         </header>
       )}
       <SettingsStatusBanner />
       <main className={cn("flex flex-1", mainClassName)}>{children}</main>
     </div>
-  );
+  )
 }
