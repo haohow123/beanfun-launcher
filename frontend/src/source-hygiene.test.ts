@@ -4,6 +4,15 @@ import { describe, expect, it } from "vitest"
 
 const root = join(import.meta.dirname, "..")
 
+function isInvisible(code: number): boolean {
+  if (code < 0x20) return code !== 0x09 && code !== 0x0a && code !== 0x0d
+  if (code >= 0x7f && code <= 0xa0) return true
+  if (code >= 0x200b && code <= 0x200f) return true
+  if (code >= 0x202a && code <= 0x202e) return true
+  if (code >= 0x2066 && code <= 0x2069) return true
+  return [0xad, 0x2028, 0x2029, 0xfeff].includes(code)
+}
+
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name)
@@ -18,7 +27,7 @@ describe("原始碼裡沒有看不見的字元", () => {
   it.each(files.map((f) => [f.slice(root.length), f]))("%s", (_name, file) => {
     const text = readFileSync(file, "utf8")
     const bad = Array.from({ length: text.length }, (_, i) => ({ code: text.charCodeAt(i), i }))
-      .filter(({ code }) => (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) || [0x2028, 0x2029, 0xfeff].includes(code))
+      .filter(({ code }) => isInvisible(code))
       .map(({ code, i }) => `U+${code.toString(16).padStart(4, "0")} at ${i}`)
     expect(bad).toEqual([])
   })
