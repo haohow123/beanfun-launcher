@@ -21,7 +21,7 @@
     "strict": true,
     "skipLibCheck": true,
     "jsx": "react-jsx",
-    "baseUrl": ".",
+    "noEmit": true,
     "paths": {
       "@/*": ["./src/*"],
       "@bindings/*": ["./bindings/github.com/haohow123/beanfun-launcher/internal/*"]
