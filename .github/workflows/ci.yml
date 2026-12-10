@@ -30,6 +30,12 @@ jobs:
       - name: typecheck
         run: npm run typecheck
 
+      - name: lint
+        run: npm run lint
+
+      - name: format:check
+        run: npm run format:check
+
       - name: test
         run: npm test
 

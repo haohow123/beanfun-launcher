@@ -32,7 +32,7 @@ export function useLoginsChangedBridge() {
   const qc = useQueryClient()
   useEffect(() => {
     return Events.On(LOGINS_CHANGED_EVENT, () => {
-      qc.invalidateQueries({ queryKey: loginsQueryKey })
+      void qc.invalidateQueries({ queryKey: loginsQueryKey })
     })
   }, [qc])
 }
@@ -46,7 +46,7 @@ export function useLogoutLoginMutation() {
     onError: (err) => console.error("logout: Logout failed", err),
     onSettled: (_data, _err, loginID) => {
       qc.removeQueries({ queryKey: accountsQueryKey(loginID) })
-      qc.invalidateQueries({ queryKey: loginsQueryKey })
+      void qc.invalidateQueries({ queryKey: loginsQueryKey })
     },
   })
 }

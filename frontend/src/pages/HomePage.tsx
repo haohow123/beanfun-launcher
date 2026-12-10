@@ -117,7 +117,7 @@ export function HomePage() {
     if (!mountedRef.current) return
     if (err instanceof Error && err.message.includes("login required")) {
       setNotice({ label: labelFor(loginId) })
-      qc.invalidateQueries({ queryKey: loginsQueryKey })
+      void qc.invalidateQueries({ queryKey: loginsQueryKey })
     }
   }
 
@@ -192,7 +192,7 @@ export function HomePage() {
       { loginId, account: acc },
       {
         onSuccess: (result) => {
-          if (result.autoFilled === false && result.otp) {
+          if (!result.autoFilled && result.otp) {
             setFallbackOTP({ loginId, sid: acc.sid, otp: result.otp })
           }
         },
@@ -211,7 +211,7 @@ export function HomePage() {
     if (isVariablesFor(launchAccount.variables, loginId, acc)) {
       if (launchAccount.isPending) return "launching"
       if (launchAccount.isError) return "error"
-      if (launchAccount.isSuccess && launchAccount.data?.autoFilled === false && launchAccount.data?.otp) {
+      if (launchAccount.isSuccess && !launchAccount.data.autoFilled && launchAccount.data.otp) {
         return "fallback"
       }
     }

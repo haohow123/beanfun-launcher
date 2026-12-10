@@ -23,7 +23,7 @@ export function LoginPage({ onBack }: { onBack?: () => void }) {
     if (statusQuery.data?.status === QRStatus.QRStatusApproved) {
       setNotice(null)
       setAdding(false)
-      qc.invalidateQueries({ queryKey: loginsQueryKey })
+      void qc.invalidateQueries({ queryKey: loginsQueryKey })
     }
   }, [statusQuery.data, setAdding, setNotice, qc])
 
@@ -32,7 +32,7 @@ export function LoginPage({ onBack }: { onBack?: () => void }) {
   function regenerate() {
     setNotice(null)
     qc.setQueryData(qrStatusQueryKey, QRState.createFrom({ status: QRStatus.QRStatusPending }))
-    qrMint.refetch()
+    void qrMint.refetch()
   }
 
   const expired = statusQuery.data?.status === QRStatus.QRStatusExpired
@@ -55,7 +55,7 @@ export function LoginPage({ onBack }: { onBack?: () => void }) {
     if (hasQR) {
       return (
         <img
-          src={`data:image/png;base64,${qrMint.data!.bitmapBase64}`}
+          src={`data:image/png;base64,${qrMint.data.bitmapBase64}`}
           alt="登入 QR code"
           className={cn("size-56 rounded-md border", expired && "opacity-30")}
         />

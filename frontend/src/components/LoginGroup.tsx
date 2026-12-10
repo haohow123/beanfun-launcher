@@ -16,6 +16,10 @@ interface LoginGroupProps {
   renderCard: (loginId: string, acc: Account) => ReactNode
 }
 
+function focusOnMount(el: HTMLInputElement | null) {
+  el?.focus()
+}
+
 export function LoginGroup({ login, logoutPending, onLogout, renderCard }: LoginGroupProps) {
   const accounts = useAccountsQuery(login.id)
   const [collapsedMap, setCollapsedMap] = useAtom(collapsedLoginsAtom)
@@ -86,7 +90,7 @@ export function LoginGroup({ login, logoutPending, onLogout, renderCard }: Login
           type="text"
           aria-label="群組名稱"
           placeholder="留空恢復預設名稱"
-          autoFocus
+          ref={focusOnMount}
           maxLength={MAX_LOGIN_NAME_LENGTH}
           value={draft}
           readOnly={rename.isPending}
@@ -108,7 +112,7 @@ export function LoginGroup({ login, logoutPending, onLogout, renderCard }: Login
   }
 
   function retry() {
-    accounts.refetch()
+    void accounts.refetch()
   }
 
   function renderBody() {

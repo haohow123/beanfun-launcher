@@ -53,8 +53,8 @@ export function useSelectAlertSoundMutation(opts?: MutationErrorOptions) {
     mutationFn: (snd: Sound) => AlertSoundService.Select(snd),
     onError: opts?.onError,
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: alertSoundOptionsQueryKey })
-      qc.invalidateQueries({ queryKey: alertSoundSelectedQueryKey })
+      void qc.invalidateQueries({ queryKey: alertSoundOptionsQueryKey })
+      void qc.invalidateQueries({ queryKey: alertSoundSelectedQueryKey })
     },
     onSettled: () => qc.invalidateQueries({ queryKey: settingsStatusQueryKey }),
   })
@@ -77,8 +77,8 @@ export function useAddCustomAlertSoundMutation(opts?: MutationErrorOptions) {
     mutationFn: (path: string) => AlertSoundService.AddCustom(path),
     onError: opts?.onError,
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: alertSoundOptionsQueryKey })
-      qc.invalidateQueries({ queryKey: alertSoundSelectedQueryKey })
+      void qc.invalidateQueries({ queryKey: alertSoundOptionsQueryKey })
+      void qc.invalidateQueries({ queryKey: alertSoundSelectedQueryKey })
     },
     onSettled: () => qc.invalidateQueries({ queryKey: settingsStatusQueryKey }),
   })
@@ -92,8 +92,8 @@ export function useRemoveCustomAlertSoundMutation(opts?: MutationErrorOptions) {
     mutationFn: (path: string) => AlertSoundService.RemoveCustom(path),
     onError: opts?.onError,
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: alertSoundOptionsQueryKey })
-      qc.invalidateQueries({ queryKey: alertSoundSelectedQueryKey })
+      void qc.invalidateQueries({ queryKey: alertSoundOptionsQueryKey })
+      void qc.invalidateQueries({ queryKey: alertSoundSelectedQueryKey })
     },
     onSettled: () => qc.invalidateQueries({ queryKey: settingsStatusQueryKey }),
   })

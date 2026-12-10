@@ -1,5 +1,5 @@
 import { screen, waitFor } from "@testing-library/react"
-import { type CancellablePromise, Clipboard } from "@wailsio/runtime"
+import { CancellablePromise, Clipboard } from "@wailsio/runtime"
 import { describe, expect, it, vi } from "vitest"
 
 import { Account, LoginInfo, LoginService } from "@bindings/beanfun"
@@ -20,7 +20,7 @@ const accountsByLogin: Record<string, Account[]> = {
 
 function seedLogins(logins: LoginInfo[]) {
   vi.mocked(LoginService.ListLogins).mockResolvedValue(logins)
-  vi.mocked(LoginService.GetAccounts).mockImplementation((id: string) => Promise.resolve(accountsByLogin[id] ?? []) as CancellablePromise<Account[]>)
+  vi.mocked(LoginService.GetAccounts).mockImplementation((id: string) => CancellablePromise.resolve(accountsByLogin[id] ?? []))
 }
 
 async function renderHome(logins: LoginInfo[]) {

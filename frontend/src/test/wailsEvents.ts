@@ -20,7 +20,7 @@ export function clearWailsEventHandlers() {
 /** emitWailsEvent delivers a { name, data } event to every subscriber, like the real runtime's WailsEvent. */
 export async function emitWailsEvent(name: string, data: unknown = null) {
   await act(async () => {
-    for (const handler of [...(handlers.get(name) ?? [])]) {
+    for (const handler of Array.from(handlers.get(name) ?? [])) {
       handler({ name, data })
     }
   })
