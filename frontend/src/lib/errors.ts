@@ -43,18 +43,18 @@ const FRIENDLY: ReadonlyArray<readonly [string, string]> = [
   ["failed to spawn game process", "遊戲啟動失敗"],
   // internal/launcher/launcher.go ErrPlatformUnsupported
   ["only supported on Windows", "此平台不支援啟動遊戲"],
-];
+]
 
 // Warning codes from internal/launcher/gamecheck.go checkGameExe, shown by
 // the settings-page Test result alongside a passing check.
 const GAME_CHECK_WARNINGS: Readonly<Record<string, string>> = {
   "unexpected executable name": "檔名不是 MapleStory.exe，請確認選的是遊戲主程式",
   "game data not found": "這個資料夾裡沒有遊戲資料檔（Data），可能不是安裝目錄，啟動時可能出現 no data file",
-};
+}
 
 /** friendlyGameCheckWarning maps a checkGameExe warning code to its Chinese copy, or the raw code if unrecognised. */
 export function friendlyGameCheckWarning(code: string): string {
-  return GAME_CHECK_WARNINGS[code] ?? code;
+  return GAME_CHECK_WARNINGS[code] ?? code
 }
 
 // GAME_CHECK_PROBLEMS maps a checkGameExe problem code to settings-page copy, since the user is already on the settings page and doesn't need a go-to-settings action.
@@ -65,16 +65,16 @@ const GAME_CHECK_PROBLEMS: Readonly<Record<string, string>> = {
   "game path is not a file": "指定的遊戲位置不是檔案",
   "game path is not an exe": "遊戲位置必須是 .exe 執行檔",
   "game executable is not signed by NEXON": "這個檔案不是 NEXON 簽章的 MapleStory，請選擇正版的遊戲主程式",
-};
+}
 
 /** friendlyGameCheckProblem maps a checkGameExe problem code to settings-page copy, or the raw code if unrecognised. */
 export function friendlyGameCheckProblem(code: string): string {
-  return GAME_CHECK_PROBLEMS[code] ?? code;
+  return GAME_CHECK_PROBLEMS[code] ?? code
 }
 
 /** isGamePathError reports whether err is one of checkGameExe's path-related failures, which the UI pairs with a go-to-settings action. */
 export function isGamePathError(err: unknown): boolean {
-  const message = err instanceof Error ? err.message : String(err);
+  const message = err instanceof Error ? err.message : String(err)
   return (
     message.includes("no game path") ||
     message.includes("game executable not found") ||
@@ -82,7 +82,7 @@ export function isGamePathError(err: unknown): boolean {
     message.includes("game path is not a file") ||
     message.includes("game path is not an exe") ||
     message.includes("game executable is not signed by NEXON")
-  );
+  )
 }
 
 /**
@@ -92,14 +92,14 @@ export function isGamePathError(err: unknown): boolean {
  * way wherever it surfaces.
  */
 export function friendlyError(err: unknown): string {
-  const message = err instanceof Error ? err.message : String(err);
+  const message = err instanceof Error ? err.message : String(err)
   for (const [needle, friendly] of FRIENDLY) {
-    if (message.includes(needle)) return friendly;
+    if (message.includes(needle)) return friendly
   }
-  return message;
+  return message
 }
 
 // Matches wails v3's vendored cfd dialog cancellation message (cfd/errors.go), not our own code.
 export function isDialogCancelled(err: unknown): boolean {
-  return err instanceof Error && err.message.includes("cancelled by user");
+  return err instanceof Error && err.message.includes("cancelled by user")
 }

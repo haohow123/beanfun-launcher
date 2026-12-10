@@ -1,0 +1,43 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "options": {
+    "typeAware": true,
+    "reportUnusedDisableDirectives": "error"
+  },
+  "jsPlugins": ["./oxlint-plugin.js"],
+  "ignorePatterns": ["dist", "bindings"],
+  "rules": {
+    "repo/no-iife": "error",
+    "react/react-in-jsx-scope": "off",
+    "typescript/no-deprecated": "error",
+    "typescript/no-unsafe-type-assertion": "error",
+    "react-hooks/exhaustive-deps": "off",
+    "unicorn/consistent-function-scoping": "off"
+  },
+  "overrides": [
+    {
+      "files": ["src/**/*.test.ts", "src/**/*.test.tsx"],
+      "plugins": ["vitest"],
+      "rules": {
+        "vitest/expect-expect": "error"
+      }
+    },
+    {
+      "files": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test/**"],
+      "rules": {
+        "typescript/no-unsafe-type-assertion": "off"
+      }
+    },
+    {
+      "files": ["src/components/LoginGroup.tsx"],
+      "rules": {
+        "typescript/no-deprecated": "off"
+      }
+    }
+  ]
+}

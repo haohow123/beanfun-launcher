@@ -1,13 +1,13 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Events } from "@wailsio/runtime";
-import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { Events } from "@wailsio/runtime"
+import { useEffect } from "react"
 
-import { MapleService, Status } from "@bindings/maple";
+import { MapleService, Status } from "@bindings/maple"
 
-export const mapleStatusQueryKey = ["mapleStatus"] as const;
+export const mapleStatusQueryKey = ["mapleStatus"] as const
 
 // Must match maple.StatusChangedEvent in internal/maple/service.go.
-const STATUS_CHANGED_EVENT = "maple:status-changed";
+const STATUS_CHANGED_EVENT = "maple:status-changed"
 
 /**
  * useMapleStatusQuery exposes the backend's cached MapleStory
@@ -33,7 +33,7 @@ export function useMapleStatusQuery() {
     // on wake the cache can be a full interval stale with no event to
     // correct it. Overrides the global refetchOnWindowFocus: false.
     refetchOnWindowFocus: true,
-  });
+  })
 }
 
 /**
@@ -46,13 +46,13 @@ export function useMapleStatusQuery() {
  * each time and nothing reads it.
  */
 export function useMapleStatusEventBridge() {
-  const qc = useQueryClient();
+  const qc = useQueryClient()
   useEffect(() => {
     return Events.On(STATUS_CHANGED_EVENT, (e) => {
       // Annotated because setQueryData is unconstrained here — the query
       // key carries no DataTag, so tsc would accept any value.
-      const next: Status = Status.createFrom(e.data);
-      qc.setQueryData(mapleStatusQueryKey, next);
-    });
-  }, [qc]);
+      const next: Status = Status.createFrom(e.data)
+      qc.setQueryData(mapleStatusQueryKey, next)
+    })
+  }, [qc])
 }

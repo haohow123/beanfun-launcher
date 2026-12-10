@@ -1,18 +1,18 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query"
 
-import { type Account } from "@bindings/beanfun";
-import { LauncherService } from "@bindings/launcher";
+import { type Account } from "@bindings/beanfun"
+import { LauncherService } from "@bindings/launcher"
 
-export const launchAccountMutationKey = ["launch-account"] as const;
-export const spawnGameMutationKey = ["spawn-game"] as const;
-export const spawnGameCleanMutationKey = ["spawn-game-clean"] as const;
-export const launchMutationKey = ["launch"] as const;
-export const fetchOTPMutationKey = ["fetch-otp"] as const;
+export const launchAccountMutationKey = ["launch-account"] as const
+export const spawnGameMutationKey = ["spawn-game"] as const
+export const spawnGameCleanMutationKey = ["spawn-game-clean"] as const
+export const launchMutationKey = ["launch"] as const
+export const fetchOTPMutationKey = ["fetch-otp"] as const
 
 // Every per-account mutation names the login whose client must fetch the OTP.
 export interface LaunchVars {
-  loginId: string;
-  account: Account;
+  loginId: string
+  account: Account
 }
 
 /**
@@ -33,7 +33,7 @@ export function useLaunchAccountMutation() {
   return useMutation({
     mutationKey: launchAccountMutationKey,
     mutationFn: ({ loginId, account }: LaunchVars) => LauncherService.LaunchAccount(loginId, account),
-  });
+  })
 }
 
 /**
@@ -51,7 +51,7 @@ export function useSpawnGameMutation() {
   return useMutation({
     mutationKey: spawnGameMutationKey,
     mutationFn: ({ loginId, account }: LaunchVars) => LauncherService.SpawnGame(loginId, account),
-  });
+  })
 }
 
 /**
@@ -70,7 +70,7 @@ export function useSpawnGameCleanMutation() {
   return useMutation({
     mutationKey: spawnGameCleanMutationKey,
     mutationFn: () => LauncherService.SpawnGameClean(),
-  });
+  })
 }
 
 /**
@@ -93,7 +93,7 @@ export function useLaunchGameMutation() {
   return useMutation({
     mutationKey: launchMutationKey,
     mutationFn: ({ loginId, account }: LaunchVars) => LauncherService.Launch(loginId, account),
-  });
+  })
 }
 
 /**
@@ -108,5 +108,5 @@ export function useFetchOTPMutation() {
   return useMutation({
     mutationKey: fetchOTPMutationKey,
     mutationFn: ({ loginId, account }: LaunchVars) => LauncherService.GetOTP(loginId, account),
-  });
+  })
 }

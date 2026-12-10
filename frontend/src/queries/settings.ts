@@ -1,8 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query"
 
-import { Service as SettingsService } from "@bindings/settings";
+import { Service as SettingsService } from "@bindings/settings"
 
-export const settingsStatusQueryKey = ["settings", "status"] as const;
+export const settingsStatusQueryKey = ["settings", "status"] as const
 
 /** useSettingsStatusQuery reports whether the settings file is unreadable or was found corrupt. */
 export function useSettingsStatusQuery() {
@@ -11,5 +11,5 @@ export function useSettingsStatusQuery() {
     queryFn: () => SettingsService.Status(),
     staleTime: 0,
     refetchOnWindowFocus: true,
-  });
+  })
 }
