@@ -41,7 +41,7 @@ Read `$ARGUMENTS/task.md`, `$ARGUMENTS/questions.md`, and `$ARGUMENTS/research.m
    Scan `task.md` and the issue first: anything the issue already specifies is **not** a question. Do not dress up a decision the user already made as a choice.
 
 4. **Security gate.** If the design touches credentials, tokens, secret storage, or outbound network calls, it MUST include a section stating how it complies with the non-negotiable principles in `CLAUDE.md`:
-   - which hosts are contacted, and that they are Gamania-owned
+   - which hosts are contacted, and that each is listed in `CLAUDE.md` security principle 2 (account data goes only to Gamania)
    - where secrets live, and that nothing sensitive reaches logs or error strings
    - when tokens are zeroed
    - any new dependency, and why the stdlib is insufficient

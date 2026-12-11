@@ -53,8 +53,6 @@ const (
 	dialTimeout = 3 * time.Second
 	// canaryURL is the HTTP endpoint hit to confirm the launcher's
 	// own network is working when all game-server probes fail.
-	// Choosing tw.beanfun.com keeps the request inside the
-	// Gamania-only network policy (CLAUDE.md principle #2).
 	canaryURL = "https://tw.beanfun.com/"
 )
 

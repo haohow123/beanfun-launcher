@@ -17,10 +17,12 @@ personal data beyond what is strictly required to operate.
 ## What the app does NOT do
 
 - No telemetry, no analytics, no error reporting "phone home".
-- No data sent to any third-party domain. All network traffic
-  stays within Gamania-owned endpoints (`bfweb.gamania.com`,
-  `tw.beanfun.com`, `tw.newlogin.beanfun.com`, etc., plus the
-  game-server IPs `202.80.104.24-29:8484` for the status probe).
+- No network connections beyond the endpoints listed here, all
+  Gamania-owned: `tw.beanfun.com`, `login.beanfun.com`,
+  `tw.newlogin.beanfun.com`, `tw.hicdn.beanfun.com` (the home page
+  banner image), and the game-server IPs `202.80.104.24:8484` and
+  `202.80.104.27:8484` for the status probe. The game itself, once
+  launched, connects to `tw.login.maplestory.beanfun.com:8484`.
 - No third-party login providers, no OAuth proxies.
 - No auto-update mechanism that downloads code from external
   sources.

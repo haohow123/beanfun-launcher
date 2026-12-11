@@ -129,8 +129,8 @@ flowchart TB
   bottom.
 - **Banner image**. Loaded at runtime from the Beanfun CDN
   (`https://tw.hicdn.beanfun.com/beanfun/WebImage/<asset>.jpg`) so
-  we stay inside the "Gamania-only network" rule from CLAUDE.md
-  and don't bundle Gamania artwork into a public repo. CSS
+  it comes from a Gamania host on the CLAUDE.md endpoint list and
+  we don't bundle Gamania artwork into a public repo. CSS
   multi-background stacks the image *on top of* a warm fallback
   gradient (`linear-gradient(to bottom right, #fb923c, #f59e0b,
   #ef4444)`); when the image layer 404s the gradient takes over
