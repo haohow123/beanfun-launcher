@@ -86,10 +86,14 @@ community launcher, look at [pungin/Beanfun](https://github.com/pungin/Beanfun).
 
 1. **No plaintext passwords** — OS keyring only (macOS Keychain / Windows DPAPI).
    In practice this launcher uses QR-code login, so passwords are never typed.
-2. **Network requests only to Gamania-owned domains** (`tw.beanfun.com`,
-   `login.beanfun.com`, `tw.newlogin.beanfun.com`, `tw.hicdn.beanfun.com`), plus a
-   bare TCP connect to MapleStory's login servers (`202.80.104.24` / `.27`, port 8484)
-   to show whether the game server is up; no data is sent on that connection.
+2. **Network connections only to the endpoints listed here.** Today they are all
+   Gamania's: `tw.beanfun.com`, `login.beanfun.com`, `tw.newlogin.beanfun.com` and
+   `tw.hicdn.beanfun.com` (the home page banner image), plus a bare TCP connect to
+   MapleStory's login servers (`202.80.104.24` / `.27`, port 8484) to show whether the
+   game server is up; no data is sent on that connection. The game itself, once
+   launched, connects to `tw.login.maplestory.beanfun.com:8484`. Account credentials,
+   tokens and OTPs only ever go to Gamania. Any future feature that contacts another
+   domain will be listed here, will be off by default, and will be turned on by you.
 3. **Tokens cleared from memory immediately after use.**
 4. **No third-party login providers.** Direct to Gamania only.
 5. **No telemetry. No analytics. No auto-updater without signature checks.**
