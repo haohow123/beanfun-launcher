@@ -66,6 +66,7 @@ Use `task` (go-task) as the canonical entry point — it wraps `wails3` with thi
 - `task windows:build` — cross-compile Windows binary (the deploy target)
 - All Go code passes `gofmt` and `golangci-lint run`
 - Tests are table-driven; use `httptest` for HTTP, mocks for keyring
+- Frontend: if an HTML attribute, CSS or a built-in browser feature can do it, don't emulate it in JS. The frontend runs in WebView2 (Chromium). Check the `modern-web-guidance` skill before writing UI code, and also review the files you touch for patterns its guides replace. `.claude/hooks/modern-web-reminder.mjs` reminds once per session on the first Edit or Write of a `.tsx` or `.css` file under `frontend/src`; nothing enforces the rule.
 - This project tracks the latest Wails. Before starting a task, check for an open `升級 Wails 到 …` issue (`gh issue list --search 'in:title "升級 Wails 到"'`) and mention it to me if one exists. `.github/workflows/wails-version-watch.yml` opens or updates that issue every Monday. Bump the Go module, `@wailsio/runtime` and the `wails3` CLI in `.github/workflows/release.yml` together, to the same version. If the new Wails raises the `go` directive, check that the golangci-lint pinned in `.github/workflows/ci.yml` was built with at least that Go.
 
 ## Git workflow
