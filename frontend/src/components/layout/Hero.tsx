@@ -85,35 +85,38 @@ export function Hero({ action }: { action?: ReactNode }) {
   const status = useMapleStatusQuery()
   const visual = statusVisualFor(status.isPending, status.isError, status.data?.online)
 
-  // scheme-dark: the banner art is always dark under its scrim, so the hero keeps the dark roles in the light theme too.
   return (
     <section
-      className="relative min-h-[150px] overflow-hidden px-4 pt-5 pb-14 text-foreground scheme-dark"
+      className="relative min-h-[150px] overflow-hidden px-4 pt-5 pb-14"
       style={{
         backgroundImage: `url('${BANNER_URL}'), ${BANNER_FALLBACK_GRADIENT}`,
         backgroundSize: "cover, cover",
         backgroundPosition: "left center, center",
       }}
     >
-      {/* Top dark scrim — locks text legibility against bright banner
+      {/* scheme-dark: the banner art is always dark under its scrim, so what sits on it keeps the dark roles in the light theme too. */}
+      <div data-testid="hero-on-image" className="text-foreground scheme-dark">
+        {/* Top dark scrim — locks text legibility against bright banner
           art. Without this the white text disappears whenever the
           banner cycles to a high-key palette. Height covers H1 +
           status line + a touch of breathing room. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-page/55 via-page/25 to-transparent" />
-      <div className="relative z-10 flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-lg font-bold text-foreground [text-shadow:0_2px_6px_rgba(0,0,0,0.55)]">新楓之谷 MapleStory</h1>
-          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-foreground/95 [text-shadow:0_1px_4px_rgba(0,0,0,0.55)]">
-            <span className={`size-1.5 shrink-0 rounded-full ${visual.dotClass}`} />
-            <span>{visual.label}</span>
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <SettingsButton />
-          {action}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-page/55 via-page/25 to-transparent" />
+        <div className="relative z-10 flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-lg font-bold text-foreground [text-shadow:0_2px_6px_rgba(0,0,0,0.55)]">新楓之谷 MapleStory</h1>
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-foreground/95 [text-shadow:0_1px_4px_rgba(0,0,0,0.55)]">
+              <span className={`size-1.5 shrink-0 rounded-full ${visual.dotClass}`} />
+              <span>{visual.label}</span>
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <SettingsButton />
+            {action}
+          </div>
         </div>
       </div>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-b from-transparent to-background" />
+      {/* Outside scheme-dark: it fades into the page, so it must take the page's theme. */}
+      <div data-testid="hero-fade" className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-b from-transparent to-background" />
     </section>
   )
 }
