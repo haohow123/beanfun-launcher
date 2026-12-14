@@ -10,7 +10,7 @@
           },
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/frontend/node_modules/@haohow123/design-language/hooks/design-reminder.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/design-reminder.mjs\" \"$CLAUDE_PROJECT_DIR/frontend/node_modules/@haohow123/design-language\""
           }
         ]
       }
