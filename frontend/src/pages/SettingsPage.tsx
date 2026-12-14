@@ -326,7 +326,7 @@ export function SettingsPage() {
             {APPEARANCES.map(({ value, label }) => (
               <label
                 key={label}
-                className="cursor-pointer rounded-md py-1 text-center text-sm hover:bg-hover has-[:checked]:bg-highlight has-[:checked]:text-on-highlight has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-highlight"
+                className="cursor-pointer rounded-md py-1 text-center text-sm hover:bg-hover has-[:checked]:bg-highlight has-[:checked]:text-on-highlight has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-0 has-[:focus-visible]:outline-highlight has-[:disabled]:cursor-default has-[:disabled]:opacity-50"
               >
                 <input
                   type="radio"

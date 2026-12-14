@@ -100,12 +100,12 @@ export function Hero({ action }: { action?: ReactNode }) {
           art. Without this the white text disappears whenever the
           banner cycles to a high-key palette. Height covers H1 +
           status line + a touch of breathing room. */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-page/55 via-page/25 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-page/70 via-page/45 to-transparent" />
         <div className="relative z-10 flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h1 className="text-lg font-bold text-foreground [text-shadow:0_2px_6px_rgba(0,0,0,0.55)]">新楓之谷 MapleStory</h1>
-            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-foreground/95 [text-shadow:0_1px_4px_rgba(0,0,0,0.55)]">
-              <span className={`size-1.5 shrink-0 rounded-full ${visual.dotClass}`} />
+            <h1 className="text-lg font-bold text-foreground text-shadow-md text-shadow-scrim/55">新楓之谷 MapleStory</h1>
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-foreground/95 text-shadow-sm text-shadow-scrim/55">
+              <span className={`size-2 shrink-0 rounded-full ${visual.dotClass}`} />
               <span>{visual.label}</span>
             </p>
           </div>

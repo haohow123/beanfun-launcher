@@ -251,7 +251,7 @@ export function HomePage() {
     const errorText = primary === "error" ? friendlyMutationError(launchAccount.error) : undefined
 
     return (
-      <li key={cardKey(loginId, acc.sid)} className="panel p-3 transition-colors hover:bg-hover">
+      <li key={cardKey(loginId, acc.sid)} className="panel p-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="text-sm font-semibold leading-tight">{acc.sname}</div>
@@ -268,7 +268,7 @@ export function HomePage() {
         )}
 
         {fallback && (
-          <div className="mt-2 flex items-center gap-2 rounded-md bg-muted/50 px-2 py-1">
+          <div className="mt-2 flex items-center gap-2 rounded-lg border border-rim bg-slot px-2 py-1">
             <code className="flex-1 select-all break-all font-mono text-sm">{fallback.otp}</code>
             <Button variant="outline" size="sm" onClick={() => copyFallback(fallback)}>
               {copiedKey === cardKey(fallback.loginId, fallback.sid) ? "✓" : "複製"}

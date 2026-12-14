@@ -25,7 +25,7 @@ the card.
 
 ```mermaid
 flowchart TB
-    subgraph card [Account card — rounded-lg border, hover bg-muted/40]
+    subgraph card [Account card — .panel, no hover since the card is not clickable]
         direction TB
         subgraph header [Header row — flex items-start justify-between gap-3]
             direction LR
@@ -41,13 +41,13 @@ flowchart TB
 
 ### Status pill colour map
 
-| State        | Label        | Classes (design-language roles)                       |
-|--------------|--------------|-------------------------------------------------------|
-| `pending`    | 帶入中…       | `border-info/40 bg-info/15 text-info`                 |
-| `success`    | ✓ 已送出      | `border-success/40 bg-success/15 text-success`        |
-| `fallback`   | 手動貼上      | `border-warning/40 bg-warning/15 text-warning`        |
-| `no-window`  | 請先按啟動    | `bg-muted text-muted-foreground`                      |
-| `error`      | 失敗         | `border-destructive/40 bg-destructive/15 text-destructive` |
+| State       | Label      | Classes (design-language roles)                            |
+|-------------|------------|------------------------------------------------------------|
+| `launching` | 進入中…     | `border-info/40 bg-info/15 text-info`                      |
+| `running`   | 遊戲執行中  | `border-success/40 bg-success/15 text-success`             |
+| `fallback`  | 手動貼上    | `border-warning/40 bg-warning/15 text-warning`             |
+| `error`     | 失敗       | `border-destructive/40 bg-destructive/15 text-destructive` |
+| `idle`      | (no pill)  | —                                                          |
 
 The roles switch with the light/dark theme, so no `dark:` classes.
 
