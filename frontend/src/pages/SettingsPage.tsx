@@ -19,10 +19,17 @@ import {
   useSelectAlertSoundMutation,
 } from "@/queries/alertSound"
 import { useGamePathQuery, useSetGamePathMutation, useTestGamePathMutation } from "@/queries/gamePath"
+import { type Appearance, useAppearanceQuery, useSetAppearanceMutation } from "@/queries/settings"
 import { settingsOpenAtom } from "@/state/settings"
 
 // GROUP_HEADING_ID links the radiogroup wrapper to the visible h2 heading it names.
 const GROUP_HEADING_ID = "alert-sound-group-heading"
+
+const APPEARANCES: { value: Appearance; label: string }[] = [
+  { value: "light", label: "淺色" },
+  { value: "dark", label: "深色" },
+  { value: "", label: "系統" },
+]
 
 // "none" is deliberately absent so 無聲 renders without a heading.
 const GROUP_LABELS: Record<string, string> = {
@@ -54,6 +61,10 @@ export function SettingsPage() {
   const onGamePathError = (err: unknown) => setGamePathError(friendlyError(err))
   const setGamePathMutation = useSetGamePathMutation({ onError: onGamePathError })
   const testGamePathMutation = useTestGamePathMutation()
+
+  const appearance = useAppearanceQuery()
+  const [appearanceError, setAppearanceError] = useState<string>()
+  const setAppearanceMutation = useSetAppearanceMutation({ onError: (err) => setAppearanceError(friendlyError(err)) })
 
   // Flushes a pending edit before navigating away so a save failure surfaces here, not after unmount.
   async function goBack() {
@@ -379,6 +390,34 @@ export function SettingsPage() {
         </div>
 
         {lastError && <p className="text-xs text-destructive">{lastError}</p>}
+      </section>
+
+      <section className="border-t p-4">
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-sm font-medium">外觀</legend>
+          <div className="grid grid-cols-3 gap-1 rounded-lg border border-rim bg-slot p-1">
+            {APPEARANCES.map(({ value, label }) => (
+              <label
+                key={label}
+                className="cursor-pointer rounded-md py-1 text-center text-sm hover:bg-hover has-[:checked]:bg-highlight has-[:checked]:text-page has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-highlight"
+              >
+                <input
+                  type="radio"
+                  name="appearance"
+                  className="sr-only"
+                  checked={appearance.data === value}
+                  disabled={appearance.isPending}
+                  onChange={() => {
+                    setAppearanceError(undefined)
+                    setAppearanceMutation.mutate(value)
+                  }}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {appearanceError && <p className="mt-2 text-xs text-destructive">{appearanceError}</p>}
       </section>
     </AppShell>
   )

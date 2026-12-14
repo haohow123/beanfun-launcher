@@ -16,6 +16,23 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * Appearance returns "light", "dark", or "" to follow the system.
+ * @returns {$CancellablePromise<string>}
+ */
+export function Appearance() {
+    return $Call.ByID(720892182);
+}
+
+/**
+ * SetAppearance saves "light", "dark", or "" to follow the system.
+ * @param {string} a
+ * @returns {$CancellablePromise<void>}
+ */
+export function SetAppearance(a) {
+    return $Call.ByID(2862920414, a);
+}
+
+/**
  * Status re-reads the settings file and reports its health.
  * @returns {$CancellablePromise<$models.Status>}
  */

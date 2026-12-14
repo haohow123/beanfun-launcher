@@ -49,6 +49,20 @@ type Settings struct {
 	AlertSound  alertsound.Prefs  `json:"alertSound"`
 	GameExePath string            `json:"gameExePath,omitempty"`
 	LoginNames  map[string]string `json:"loginNames,omitempty"`
+	Appearance  string            `json:"appearance,omitempty"`
+}
+
+// Appearance values; AppearanceSystem (empty) follows the OS light/dark setting.
+const (
+	AppearanceSystem = ""
+	AppearanceLight  = "light"
+	AppearanceDark   = "dark"
+)
+
+var errBadAppearance = errors.New("settings: unknown appearance")
+
+func isValidAppearance(a string) bool {
+	return a == AppearanceSystem || a == AppearanceLight || a == AppearanceDark
 }
 
 // Defaults is the Settings used when no file exists or it can't be read.
@@ -146,6 +160,10 @@ func (f *File) loadLocked() (Settings, error) {
 	}
 	s.GameExePath = strings.TrimSpace(s.GameExePath)
 	s.LoginNames = cleanLoginNames(s.LoginNames)
+	if !isValidAppearance(s.Appearance) {
+		slog.Warn("settings: unknown appearance, following the system", "path", f.path, "appearance", s.Appearance)
+		s.Appearance = AppearanceSystem
+	}
 	return s, nil
 }
 
@@ -297,5 +315,25 @@ func (f *File) SaveLoginName(mainID, name string) error {
 	}
 	s.LoginNames[mainID] = name
 	s.LoginNames = cleanLoginNames(s.LoginNames)
+	return f.saveLocked(s)
+}
+
+// LoadAppearance returns the saved light/dark choice, or AppearanceSystem.
+func (f *File) LoadAppearance() string {
+	return f.Load().Appearance
+}
+
+// SaveAppearance stores a without touching the other Settings fields.
+func (f *File) SaveAppearance(a string) error {
+	if !isValidAppearance(a) {
+		return fmt.Errorf("%w: %q", errBadAppearance, a)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	s, err := f.loadForWriteLocked()
+	if err != nil {
+		return err
+	}
+	s.Appearance = a
 	return f.saveLocked(s)
 }
