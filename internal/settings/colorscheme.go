@@ -14,7 +14,7 @@ var colorSchemeMeta = regexp.MustCompile(`(<meta name="color-scheme" content=")l
 func ColorSchemeMiddleware(f *File) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path != "/" && r.URL.Path != "/index.html" {
+			if r.Method != http.MethodGet || r.Header.Get("Upgrade") != "" || (r.URL.Path != "/" && r.URL.Path != "/index.html") {
 				next.ServeHTTP(w, r)
 				return
 			}

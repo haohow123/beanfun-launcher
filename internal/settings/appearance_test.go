@@ -72,6 +72,8 @@ func TestColorSchemeMiddleware(t *testing.T) {
 		appearance string
 		path       string
 		encoding   string
+		method     string
+		upgrade    string
 		want       string
 	}{
 		{name: "system leaves meta", path: "/", want: `content="light dark"`},
@@ -79,6 +81,8 @@ func TestColorSchemeMiddleware(t *testing.T) {
 		{name: "light rewrites index.html", appearance: AppearanceLight, path: "/index.html", want: `content="light"`},
 		{name: "other paths untouched", appearance: AppearanceDark, path: "/assets/x.html", want: `content="light dark"`},
 		{name: "encoded body untouched", appearance: AppearanceDark, path: "/", encoding: "gzip", want: `content="light dark"`},
+		{name: "HEAD passes through", appearance: AppearanceDark, path: "/", method: http.MethodHead, want: `content="light dark"`},
+		{name: "websocket upgrade passes through", appearance: AppearanceDark, path: "/", upgrade: "websocket", want: `content="light dark"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -95,8 +99,16 @@ func TestColorSchemeMiddleware(t *testing.T) {
 				w.Header().Set("Content-Type", "text/html")
 				_, _ = io.WriteString(w, indexHTML)
 			})
+			method := tt.method
+			if method == "" {
+				method = http.MethodGet
+			}
+			req := httptest.NewRequest(method, tt.path, nil)
+			if tt.upgrade != "" {
+				req.Header.Set("Upgrade", tt.upgrade)
+			}
 			rec := httptest.NewRecorder()
-			ColorSchemeMiddleware(f)(next).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tt.path, nil))
+			ColorSchemeMiddleware(f)(next).ServeHTTP(rec, req)
 			body := rec.Body.String()
 			if !strings.Contains(body, tt.want) {
 				t.Errorf("body = %s, want it to contain %s", body, tt.want)
