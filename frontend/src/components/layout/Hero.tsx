@@ -88,7 +88,7 @@ export function Hero({ action }: { action?: ReactNode }) {
   // scheme-dark: the banner art is always dark under its scrim, so the hero keeps the dark roles in the light theme too.
   return (
     <section
-      className="relative min-h-[150px] overflow-hidden px-4 pt-5 pb-14 scheme-dark"
+      className="relative min-h-[150px] overflow-hidden px-4 pt-5 pb-14 text-foreground scheme-dark"
       style={{
         backgroundImage: `url('${BANNER_URL}'), ${BANNER_FALLBACK_GRADIENT}`,
         backgroundSize: "cover, cover",
