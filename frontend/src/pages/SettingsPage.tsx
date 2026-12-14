@@ -319,6 +319,34 @@ export function SettingsPage() {
         <h1 className="text-base font-semibold">設定</h1>
       </div>
 
+      <section className="border-b p-4">
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-sm font-medium">外觀</legend>
+          <div className="grid grid-cols-3 gap-1 rounded-lg border border-rim bg-slot p-1">
+            {APPEARANCES.map(({ value, label }) => (
+              <label
+                key={label}
+                className="cursor-pointer rounded-md py-1 text-center text-sm hover:bg-hover has-[:checked]:bg-highlight has-[:checked]:text-on-highlight has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-highlight"
+              >
+                <input
+                  type="radio"
+                  name="appearance"
+                  className="sr-only"
+                  checked={appearance.data === value}
+                  disabled={appearance.isPending}
+                  onChange={() => {
+                    setAppearanceError(undefined)
+                    setAppearanceMutation.mutate(value)
+                  }}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {appearanceError && <p className="mt-2 text-xs text-destructive">{appearanceError}</p>}
+      </section>
+
       <section ref={gamePathSectionRef} className="flex flex-col gap-2 border-b p-4">
         <div>
           <h2 className="text-sm font-medium">遊戲位置</h2>
@@ -390,34 +418,6 @@ export function SettingsPage() {
         </div>
 
         {lastError && <p className="text-xs text-destructive">{lastError}</p>}
-      </section>
-
-      <section className="border-t p-4">
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-medium">外觀</legend>
-          <div className="grid grid-cols-3 gap-1 rounded-lg border border-rim bg-slot p-1">
-            {APPEARANCES.map(({ value, label }) => (
-              <label
-                key={label}
-                className="cursor-pointer rounded-md py-1 text-center text-sm hover:bg-hover has-[:checked]:bg-highlight has-[:checked]:text-on-highlight has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-highlight"
-              >
-                <input
-                  type="radio"
-                  name="appearance"
-                  className="sr-only"
-                  checked={appearance.data === value}
-                  disabled={appearance.isPending}
-                  onChange={() => {
-                    setAppearanceError(undefined)
-                    setAppearanceMutation.mutate(value)
-                  }}
-                />
-                {label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        {appearanceError && <p className="mt-2 text-xs text-destructive">{appearanceError}</p>}
       </section>
     </AppShell>
   )
