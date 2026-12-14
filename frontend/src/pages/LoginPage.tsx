@@ -47,7 +47,7 @@ export function LoginPage({ onBack }: { onBack?: () => void }) {
   // error placeholder on failure.
   function renderQR() {
     if (minting) {
-      return <div className="size-56 animate-pulse rounded-md border bg-muted" />
+      return <div className="size-56 animate-pulse rounded-md border bg-muted motion-reduce:[animation-duration:4s]" />
     }
     if (qrMint.isError) {
       return <div className="flex size-56 items-center justify-center rounded-md border bg-muted/40 text-sm text-destructive">產生失敗</div>
@@ -61,7 +61,7 @@ export function LoginPage({ onBack }: { onBack?: () => void }) {
         />
       )
     }
-    return <div className="size-56 animate-pulse rounded-md border bg-muted" />
+    return <div className="size-56 animate-pulse rounded-md border bg-muted motion-reduce:[animation-duration:4s]" />
   }
 
   // The backend reports a poll or finalize failure in the cached state; a rejected read is the IPC
