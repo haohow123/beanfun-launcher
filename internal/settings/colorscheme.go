@@ -9,8 +9,6 @@ import (
 
 var colorSchemeMeta = regexp.MustCompile(`(<meta name="color-scheme" content=")light dark(")`)
 
-// ColorSchemeMiddleware rewrites index.html's color-scheme meta to the saved
-// appearance before the page parses, so a pinned theme never flashes the system one.
 func ColorSchemeMiddleware(f *File) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

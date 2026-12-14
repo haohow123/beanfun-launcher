@@ -18,7 +18,6 @@ export type Appearance = "light" | "dark" | ""
 
 export const appearanceQueryKey = ["settings", "appearance"] as const
 
-/** useAppearanceQuery reads the saved light/dark choice; "" follows the system. */
 export function useAppearanceQuery() {
   return useQuery({
     queryKey: appearanceQueryKey,
@@ -36,7 +35,6 @@ function applyAppearance(a: Appearance) {
   colorSchemeMeta()?.setAttribute("content", a || "light dark")
 }
 
-/** useSetAppearanceMutation switches the page's theme at once and saves it, switching back if the save fails. */
 export function useSetAppearanceMutation(opts?: { onError?: (err: unknown) => void }) {
   const qc = useQueryClient()
   return useMutation({

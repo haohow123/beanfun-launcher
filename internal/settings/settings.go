@@ -52,7 +52,6 @@ type Settings struct {
 	Appearance  string            `json:"appearance,omitempty"`
 }
 
-// Appearance values; AppearanceSystem (empty) follows the OS light/dark setting.
 const (
 	AppearanceSystem = ""
 	AppearanceLight  = "light"
@@ -318,12 +317,10 @@ func (f *File) SaveLoginName(mainID, name string) error {
 	return f.saveLocked(s)
 }
 
-// LoadAppearance returns the saved light/dark choice, or AppearanceSystem.
 func (f *File) LoadAppearance() string {
 	return f.Load().Appearance
 }
 
-// SaveAppearance stores a without touching the other Settings fields.
 func (f *File) SaveAppearance(a string) error {
 	if !isValidAppearance(a) {
 		return fmt.Errorf("%w: %q", errBadAppearance, a)

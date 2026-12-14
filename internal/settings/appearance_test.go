@@ -120,7 +120,6 @@ func TestColorSchemeMiddleware(t *testing.T) {
 	}
 }
 
-// The middleware only works if the real index.html carries the exact meta it matches.
 func TestIndexHTMLHasColorSchemeMeta(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("..", "..", "frontend", "index.html"))
 	if err != nil {

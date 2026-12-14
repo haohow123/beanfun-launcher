@@ -94,12 +94,7 @@ export function Hero({ action }: { action?: ReactNode }) {
         backgroundPosition: "left center, center",
       }}
     >
-      {/* scheme-dark: the banner art is always dark under its scrim, so what sits on it keeps the dark roles in the light theme too. */}
       <div data-testid="hero-on-image" className="text-foreground scheme-dark">
-        {/* Top dark scrim — locks text legibility against bright banner
-          art. Without this the white text disappears whenever the
-          banner cycles to a high-key palette. Height covers H1 +
-          status line + a touch of breathing room. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-page/70 via-page/45 to-transparent" />
         <div className="relative z-10 flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
@@ -115,7 +110,6 @@ export function Hero({ action }: { action?: ReactNode }) {
           </div>
         </div>
       </div>
-      {/* Outside scheme-dark: it fades into the page, so it must take the page's theme. */}
       <div data-testid="hero-fade" className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-b from-transparent to-background" />
     </section>
   )
