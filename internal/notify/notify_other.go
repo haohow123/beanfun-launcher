@@ -1,11 +1,11 @@
 //go:build !windows
 
-package main
+package notify
 
 import "errors"
 
 var errToastUnsupported = errors.New("toast not supported on this platform")
 
-func pushServerOnlineToast(string) error {
+func PushServerOnline(string) error {
 	return errToastUnsupported
 }
