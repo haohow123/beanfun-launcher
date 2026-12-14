@@ -190,7 +190,7 @@ export function SettingsPage() {
           <span className="flex-1 text-sm">{opt.label}</span>
         </label>
         {opt.missing && (
-          <span className="flex items-center gap-1 text-xs text-amber-600">
+          <span className="flex items-center gap-1 text-xs text-warning">
             <TriangleAlert className="size-3.5" />
             找不到檔案
           </span>
@@ -255,9 +255,9 @@ export function SettingsPage() {
     if (result.ok) {
       return (
         <div className="flex flex-col gap-0.5 text-xs">
-          <p className="text-emerald-600">✓ 找到遊戲：{result.path}</p>
+          <p className="text-success">✓ 找到遊戲：{result.path}</p>
           {result.warnings?.map((w) => (
-            <p key={w} className="text-amber-600">
+            <p key={w} className="text-warning">
               ⚠ {friendlyGameCheckWarning(w)}
             </p>
           ))}
@@ -275,14 +275,14 @@ export function SettingsPage() {
     if (!gamePath.data || gamePath.data.check.ok) return null
     if (isEnvGamePath) {
       return (
-        <p className="flex items-center gap-1 text-xs text-amber-600">
+        <p className="flex items-center gap-1 text-xs text-warning">
           <TriangleAlert className="size-3.5" />
           {envGamePathInvalidMessage()}
         </p>
       )
     }
     return (
-      <p className="flex items-center gap-1 text-xs text-amber-600">
+      <p className="flex items-center gap-1 text-xs text-warning">
         <TriangleAlert className="size-3.5" />
         {friendlyGameCheckProblem(gamePath.data.check.problem ?? "")}
       </p>
@@ -292,7 +292,7 @@ export function SettingsPage() {
   function renderGamePathEnvNotice() {
     if (!isEnvGamePath) return null
     return (
-      <p className="flex items-center gap-1 text-xs text-amber-600">
+      <p className="flex items-center gap-1 text-xs text-warning">
         <TriangleAlert className="size-3.5" />
         目前由環境變數 BEANFUN_GAME_EXE 指定：{gamePath.data?.effective}，這裡的設定不會生效
       </p>

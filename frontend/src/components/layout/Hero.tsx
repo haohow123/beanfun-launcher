@@ -40,10 +40,10 @@ const BANNER_FALLBACK_GRADIENT = "linear-gradient(to bottom right, #fb923c, #f59
 type StatusVisual = { dotClass: string; label: string }
 
 function statusVisualFor(isPending: boolean, isError: boolean, online: boolean | undefined): StatusVisual {
-  if (isPending) return { dotClass: "bg-slate-300", label: "檢查中…" }
-  if (isError) return { dotClass: "bg-amber-300", label: "狀態未知" }
-  if (online) return { dotClass: "bg-emerald-300", label: "伺服器開啟" }
-  return { dotClass: "bg-rose-400", label: "伺服器關閉中" }
+  if (isPending) return { dotClass: "bg-dim", label: "檢查中…" }
+  if (isError) return { dotClass: "bg-warning", label: "狀態未知" }
+  if (online) return { dotClass: "bg-success", label: "伺服器開啟" }
+  return { dotClass: "bg-danger", label: "伺服器關閉中" }
 }
 
 // settingsWarningTitle joins whichever of the two settings-page problems apply, so the gear's
@@ -76,7 +76,7 @@ function SettingsButton() {
       >
         <Settings />
       </Button>
-      {warningTitle && <TriangleAlert className="absolute -top-1 -right-1 size-3 fill-amber-400 text-amber-950" />}
+      {warningTitle && <TriangleAlert className="absolute -top-1 -right-1 size-3 fill-warning text-page" />}
     </div>
   )
 }
@@ -85,9 +85,10 @@ export function Hero({ action }: { action?: ReactNode }) {
   const status = useMapleStatusQuery()
   const visual = statusVisualFor(status.isPending, status.isError, status.data?.online)
 
+  // scheme-dark: the banner art is always dark under its scrim, so the hero keeps the dark roles in the light theme too.
   return (
     <section
-      className="relative min-h-[150px] overflow-hidden px-4 pt-5 pb-14"
+      className="relative min-h-[150px] overflow-hidden px-4 pt-5 pb-14 scheme-dark"
       style={{
         backgroundImage: `url('${BANNER_URL}'), ${BANNER_FALLBACK_GRADIENT}`,
         backgroundSize: "cover, cover",
@@ -98,11 +99,11 @@ export function Hero({ action }: { action?: ReactNode }) {
           art. Without this the white text disappears whenever the
           banner cycles to a high-key palette. Height covers H1 +
           status line + a touch of breathing room. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/55 via-black/25 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-page/55 via-page/25 to-transparent" />
       <div className="relative z-10 flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="text-lg font-bold text-white [text-shadow:0_2px_6px_rgba(0,0,0,0.55)]">新楓之谷 MapleStory</h1>
-          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-white/95 [text-shadow:0_1px_4px_rgba(0,0,0,0.55)]">
+          <h1 className="text-lg font-bold text-foreground [text-shadow:0_2px_6px_rgba(0,0,0,0.55)]">新楓之谷 MapleStory</h1>
+          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-foreground/95 [text-shadow:0_1px_4px_rgba(0,0,0,0.55)]">
             <span className={`size-1.5 shrink-0 rounded-full ${visual.dotClass}`} />
             <span>{visual.label}</span>
           </p>
