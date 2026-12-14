@@ -251,7 +251,7 @@ export function HomePage() {
     const errorText = primary === "error" ? friendlyMutationError(launchAccount.error) : undefined
 
     return (
-      <li key={cardKey(loginId, acc.sid)} className="rounded-lg border p-3 transition-colors hover:bg-muted/40">
+      <li key={cardKey(loginId, acc.sid)} className="panel p-3 transition-colors hover:bg-hover">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="text-sm font-semibold leading-tight">{acc.sname}</div>

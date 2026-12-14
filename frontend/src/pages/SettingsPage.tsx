@@ -318,7 +318,7 @@ export function SettingsPage() {
           <input
             type="text"
             aria-label="遊戲執行檔路徑"
-            className="h-7 flex-1 rounded-md border border-border bg-background px-2 text-sm placeholder:text-muted-foreground dark:border-input dark:bg-input/30"
+            className="slot h-7 flex-1 px-2 text-sm outline-none placeholder:text-muted-foreground"
             value={gamePathValue}
             placeholder={gamePathPlaceholder()}
             disabled={isEnvGamePath}
