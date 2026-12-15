@@ -51,9 +51,8 @@ describe("no-new-comments hook", () => {
     })
     expect(result.status).toBe(0)
     if (!result.stdout.trim()) return "allow"
-    const output: unknown = JSON.parse(result.stdout)
-    expect(output).toMatchObject({ hookSpecificOutput: { permissionDecision: "deny" } })
-    return "deny"
+    const output = JSON.parse(result.stdout) as { hookSpecificOutput: { permissionDecision: string } }
+    return output.hookSpecificOutput.permissionDecision
   }
 
   const slash = "/".repeat(2)
@@ -67,7 +66,13 @@ describe("no-new-comments hook", () => {
     ["PowerShell 註解", edit("x.ps1", "Get-Date", "# why\nGet-Date"), "deny"],
     ["YAML 註解", edit(".github/workflows/x.yml", "on: push", "# why\non: push"), "deny"],
     ["Go 編譯指令", edit("x.go", "package main", `${slash}go:build windows\n\npackage main`), "allow"],
-    ["lint 指令", edit("frontend/src/x.ts", "a()", `${slash} ${["oxlint", "disable", "next", "line"].join("-")} no-x -- why\na()`), "allow"],
+    ["新增跳過 lint 要問使用者", edit("frontend/src/x.ts", "a()", `${slash} ${["oxlint", "disable", "next", "line"].join("-")} no-x -- why\na()`), "ask"],
+    ["新增 nolint 要問使用者", edit("x.go", "a := 1", `a := 1 ${slash} nolint`), "ask"],
+    [
+      "保留既有的跳過 lint",
+      edit("frontend/src/x.ts", `${slash} ${["eslint", "disable"].join("-")} x\na()`, `${slash} ${["eslint", "disable"].join("-")} x\nb()`),
+      "allow",
+    ],
     ["保留既有註解", edit("x.go", `${slash} old\na := 1`, `${slash} old\na := 2`), "allow"],
     ["刪掉註解", edit("x.go", `${slash} old\na := 1`, "a := 1"), "allow"],
     ["網址不算註解", edit("frontend/src/x.ts", "a()", 'a("https:' + slash + 'example.org")'), "allow"],
