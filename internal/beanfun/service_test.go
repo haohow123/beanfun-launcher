@@ -102,14 +102,19 @@ func newTickFixture(t *testing.T, srv *httptest.Server) (*LoginService, *Beanfun
 	return s, client, init
 }
 
-// stopLoopAndCapture halts the heartbeat StartQRLogin registered and returns what it captured, so a
-// test can drive the tick itself.
-func stopLoopAndCapture(t *testing.T, s *LoginService) (*BeanfunClient, *qrLoginInit, uint64) {
+func newPendingAttempt(t *testing.T, s *LoginService) (*BeanfunClient, *qrLoginInit, uint64) {
 	t.Helper()
-	s.mgr.Stop(qrPollTaskName)
+	client, err := NewBeanfunClientWithEndpoints(s.endpoints)
+	if err != nil {
+		t.Fatalf("new client: %v", err)
+	}
+	init, err := client.initQRLogin(context.Background(), "SK")
+	if err != nil {
+		t.Fatalf("initQRLogin: %v", err)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.pendingClient, s.pendingQR, s.qrGeneration
+	return client, init, s.qrGeneration
 }
 
 func TestLoginService_StartQRLogin(t *testing.T) {
