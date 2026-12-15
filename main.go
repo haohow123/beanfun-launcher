@@ -138,9 +138,6 @@ func main() {
 		URL:              "/",
 	})
 
-	// RegisterHook, not OnWindowEvent: hooks run synchronously while
-	// listeners each get a goroutine, and the crash can land within
-	// milliseconds of readiness.
 	win.RegisterHook(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
 		diag.NoteRuntimeReady()
 	})
