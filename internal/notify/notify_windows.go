@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	toast "git.sr.ht/~jackmordaunt/go-toast/v2"
 	"git.sr.ht/~jackmordaunt/go-toast/v2/tmpl"
 	"git.sr.ht/~jackmordaunt/go-toast/v2/wintoast"
+	"github.com/haohow123/beanfun-launcher/internal/deelevate"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 	"github.com/wailsapp/wails/v3/pkg/w32"
@@ -33,6 +35,7 @@ var (
 	pushFn     = func(appID, xml string) error { return wintoast.Push(appID, xml) }
 	saveIconFn = saveExeIcon
 	cacheDirFn = os.UserCacheDir
+	asUserFn   = deelevate.Do
 )
 
 func PushServerOnline(appName string) error {
@@ -66,17 +69,17 @@ func encodeActivation(opts notifications.NotificationOptions) (string, error) {
 }
 
 func saveIcon(appName string) {
-	path, err := iconPath()
-	if err != nil {
-		slog.Warn("notify: toast icon path", "err", err)
-		return
-	}
-	if err := saveIconFn(path); err != nil {
-		slog.Warn("notify: save toast icon", "err", err)
-		return
-	}
-	if err := setIconURI(appName, path); err != nil {
-		slog.Warn("notify: set IconUri", "err", err)
+	if err := asUserFn(func() error {
+		path, err := iconPath()
+		if err != nil {
+			return fmt.Errorf("toast icon path: %w", err)
+		}
+		if err := saveIconFn(path); err != nil {
+			return fmt.Errorf("save toast icon: %w", err)
+		}
+		return setIconURI(appName, path)
+	}); err != nil {
+		slog.Warn("notify: toast icon", "err", err)
 	}
 }
 
