@@ -14,7 +14,10 @@ import (
 	"time"
 
 	"github.com/haohow123/beanfun-launcher/internal/alertsound"
+	"github.com/haohow123/beanfun-launcher/internal/deelevate"
 )
+
+var asUserFn = deelevate.Do
 
 // errNoConfigDir is returned by Save when NewFile was given an empty path
 // (DefaultPath could not resolve os.UserConfigDir()).
@@ -176,7 +179,7 @@ func (f *File) loadForWriteLocked() (Settings, error) {
 		return Settings{}, err
 	}
 	backup := f.path + ".corrupt-" + time.Now().Format("20060102-150405")
-	if err := os.Rename(f.path, backup); err != nil {
+	if err := asUserFn(func() error { return os.Rename(f.path, backup) }); err != nil {
 		return Settings{}, err
 	}
 	f.backupPath = backup
@@ -208,32 +211,34 @@ func (f *File) saveLocked(s Settings) error {
 	if f.path == "" {
 		return errNoConfigDir
 	}
-	dir := filepath.Dir(f.path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
 	b, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, "settings-*.tmp")
-	if err != nil {
-		return err
-	}
-	tmpPath := tmp.Name()
-	if err := writeAndClose(tmp, b); err != nil {
-		_ = os.Remove(tmpPath)
-		return err
-	}
-	if err := os.Chmod(tmpPath, 0o600); err != nil {
-		_ = os.Remove(tmpPath)
-		return err
-	}
-	if err := os.Rename(tmpPath, f.path); err != nil {
-		_ = os.Remove(tmpPath)
-		return err
-	}
-	return nil
+	return asUserFn(func() error {
+		dir := filepath.Dir(f.path)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return err
+		}
+		tmp, err := os.CreateTemp(dir, "settings-*.tmp")
+		if err != nil {
+			return err
+		}
+		tmpPath := tmp.Name()
+		if err := writeAndClose(tmp, b); err != nil {
+			_ = os.Remove(tmpPath)
+			return err
+		}
+		if err := os.Chmod(tmpPath, 0o600); err != nil {
+			_ = os.Remove(tmpPath)
+			return err
+		}
+		if err := os.Rename(tmpPath, f.path); err != nil {
+			_ = os.Remove(tmpPath)
+			return err
+		}
+		return nil
+	})
 }
 
 // writeAndClose writes b to f, syncs it, and closes it — the sequence a
