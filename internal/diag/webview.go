@@ -1,11 +1,5 @@
 // Package diag records what the process knew immediately before an
 // unrecoverable webview error kills it.
-//
-// go-webview2 calls os.Exit(1) on any MoveFocus error and prints the
-// error itself with fmt.Printf, which Windows -H windowsgui builds
-// detach — so the one datum that explains the crash is the one that
-// never reaches launcher.log. Installing WebviewError as
-// application.Options.ErrorHandler puts it there instead.
 package diag
 
 import (

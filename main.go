@@ -120,8 +120,6 @@ func main() {
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
-		// go-webview2 exits the process on any MoveFocus error and prints
-		// the error to a stdout that -H windowsgui detaches; this keeps it.
 		ErrorHandler: diag.WebviewError,
 	})
 	readyApp.Store(app)
