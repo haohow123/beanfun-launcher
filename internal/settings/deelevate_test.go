@@ -52,6 +52,22 @@ func TestFile_Save_RefusedLeavesFolderUntouched(t *testing.T) {
 	}
 }
 
+func TestFile_Save_RefusedCreatesNoFolder(t *testing.T) {
+	for _, tc := range saveCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			stubAsUser(t, refuseAsUser)
+			dir := filepath.Join(t.TempDir(), "beanfun-launcher")
+
+			if err := tc.save(NewFile(filepath.Join(dir, "settings.json"))); !errors.Is(err, deelevate.ErrNoDesktopUser) {
+				t.Fatalf("%s() = %v, want ErrNoDesktopUser", tc.name, err)
+			}
+			if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("settings folder stat = %v, want not exist", err)
+			}
+		})
+	}
+}
+
 func TestFile_Save_RefusedKeepsCorruptFile(t *testing.T) {
 	const bad = "{not json"
 	for _, tc := range saveCases() {

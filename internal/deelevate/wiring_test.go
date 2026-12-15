@@ -24,13 +24,18 @@ func TestMainWiring_LogFileOpenedAsUser(t *testing.T) {
 	if end := strings.Index(body, "\n}\n"); end >= 0 {
 		body = body[:end]
 	}
-	do := strings.Index(body, "deelevate.Do(")
+	do := strings.Index(body, "deelevate.Do(func() error {")
 	if do < 0 {
 		t.Fatal("setupLogging no longer calls deelevate.Do")
 	}
+	end := strings.Index(body[do:], "\n\t})")
+	if end < 0 {
+		t.Fatal("setupLogging's deelevate.Do callback has no closing })")
+	}
+	callback := body[do : do+end]
 	for _, call := range []string{"os.MkdirAll(", "os.OpenFile("} {
-		if i := strings.Index(body, call); i < do {
-			t.Errorf("setupLogging calls %s outside deelevate.Do", call)
+		if !strings.Contains(callback, call) {
+			t.Errorf("setupLogging calls %s outside the deelevate.Do callback", call)
 		}
 	}
 	if n := strings.Count(body, "os.OpenFile("); n != 1 {

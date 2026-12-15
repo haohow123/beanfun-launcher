@@ -7,6 +7,11 @@ import (
 
 var ErrNoDesktopUser = errors.New("deelevate: no desktop user to write as")
 
+var (
+	probeFn       = probe
+	impersonateFn = impersonate
+)
+
 type mode int
 
 const (
@@ -31,7 +36,7 @@ func decide(elevated, shellFound, sameUser bool) mode {
 }
 
 func Do(f func() error) error {
-	p := probe()
+	p := probeFn()
 	switch decide(p.elevated, p.shellFound, p.sameUser) {
 	case modeDirect:
 		return f()
@@ -41,5 +46,5 @@ func Do(f func() error) error {
 		}
 		return ErrNoDesktopUser
 	}
-	return impersonate(f)
+	return impersonateFn(f)
 }
