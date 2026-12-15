@@ -68,6 +68,7 @@ Use `task` (go-task) as the canonical entry point — it wraps `wails3` with thi
 - Tests are table-driven; use `httptest` for HTTP, mocks for keyring
 - Frontend: if an HTML attribute, CSS or a built-in browser feature can do it, don't emulate it in JS. The frontend runs in WebView2 (Chromium). Check the `modern-web-guidance` skill before writing UI code, and also review the files you touch for patterns its guides replace. `.claude/hooks/modern-web-reminder.mjs` reminds once per session on the first Edit or Write of a `.tsx` or `.css` file under `frontend/src`; nothing enforces the rule.
 - Colours, fonts, surfaces and the UI design rules come from [design-language](https://github.com/haohow123/design-language) (`frontend/node_modules/@haohow123/design-language/DESIGN.md`). Use its roles (`text-warning`, `bg-panel`…), never Tailwind palette colours; `npm run lint` runs `design-check-colors`. A missing role or rule goes into design-language, not this repo.
+- Before changing how a screen looks (layout, hierarchy, spacing, visual treatment), use the `frontend-design` skill or ask the `ui-designer` subagent for a proposal, and have it review the screenshots after. `.claude/hooks/modern-web-reminder.mjs` repeats this on the first UI edit of a session.
 - Browser target: the latest Evergreen WebView2 (the installer ships its bootstrapper). Use Chromium features without fallbacks for older Chromium, Firefox or Safari. `task dev` on macOS runs WKWebView (Safari's engine), which lacks some of them, so check Chromium-only UI on Windows.
 - This project tracks the latest Wails. Before starting a task, check for an open `升級 Wails 到 …` issue (`gh issue list --search 'in:title "升級 Wails 到"'`) and mention it to me if one exists. `.github/workflows/wails-version-watch.yml` opens or updates that issue every Monday. Bump the Go module, `@wailsio/runtime` and the `wails3` CLI in `.github/workflows/release.yml` together, to the same version. If the new Wails raises the `go` directive, check that the golangci-lint pinned in `.github/workflows/ci.yml` was built with at least that Go.
 
@@ -115,11 +116,12 @@ Rules:
 
 ## Subagents
 
-Three custom subagents live in `.claude/agents/`:
+Four custom subagents live in `.claude/agents/`:
 
 - **security-reviewer** — read-only audit of credential and network code. Invoke after any change to auth, secrets, or network logic.
 - **go-win32-specialist** — Win32 syscall and DLL injection expert. Invoke when working on `internal/launcher` or `internal/locale`.
 - **test-writer** — table-driven Go test generator. Invoke when adding test coverage.
+- **ui-designer** — read-only UI design proposals and reviews, with the `frontend-design` skill preloaded. Invoke before changing how a screen looks and again on the screenshots afterwards. The skill comes from the `frontend-design` plugin, which is installed per machine, not in this repo; without it the agent works from DESIGN.md alone and says so.
 
 ## Out of scope
 
