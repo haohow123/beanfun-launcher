@@ -299,12 +299,7 @@ func TestLoginService_GetAccounts_HappyPath(t *testing.T) {
 	t.Cleanup(srv.Close)
 	s := NewLoginServiceWithEndpoints(stubEndpoints(t, srv), bgtask.New())
 
-	if _, err := s.StartQRLogin(); err != nil {
-		t.Fatalf("StartQRLogin: %v", err)
-	}
-	// Drive the login to completion ourselves rather than waiting on the heartbeat StartQRLogin
-	// registered, so the assertion below does not depend on timing.
-	client, init, gen := stopLoopAndCapture(t, s)
+	client, init, gen := newPendingAttempt(t, s)
 	s.qrPollTick(context.Background(), gen, client, init)
 	got, err := s.GetAccounts("1")
 	if err != nil {

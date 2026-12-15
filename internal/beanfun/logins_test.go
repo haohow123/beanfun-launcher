@@ -32,13 +32,9 @@ func multiLoginService(t *testing.T, mainIDs ...string) *LoginService {
 	return s
 }
 
-// approveNext runs one whole QR attempt to approval and returns the client it logged in with.
 func approveNext(t *testing.T, s *LoginService) *BeanfunClient {
 	t.Helper()
-	if _, err := s.StartQRLogin(); err != nil {
-		t.Fatalf("StartQRLogin: %v", err)
-	}
-	client, init, gen := stopLoopAndCapture(t, s)
+	client, init, gen := newPendingAttempt(t, s)
 	s.qrPollTick(context.Background(), gen, client, init)
 	if st := s.cachedQRState(); st.Status != QRStatusApproved {
 		t.Fatalf("state = %+v, want approved", st)
@@ -216,15 +212,11 @@ func TestStartQRLogin_RefusesAtMaxLogins(t *testing.T) {
 	}
 }
 
-// TestApproval_DiscardedWhenFull covers an attempt already past the StartQRLogin check when the last slot is taken.
 func TestApproval_DiscardedWhenFull(t *testing.T) {
 	t.Parallel()
 	s := multiLoginService(t, "NEWONE-1")
-	if _, err := s.StartQRLogin(); err != nil {
-		t.Fatalf("StartQRLogin: %v", err)
-	}
+	client, init, gen := newPendingAttempt(t, s)
 	fillLogins(t, s, maxLogins)
-	client, init, gen := stopLoopAndCapture(t, s)
 
 	s.qrPollTick(context.Background(), gen, client, init)
 
