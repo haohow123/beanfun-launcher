@@ -16,6 +16,7 @@ import (
 	"github.com/haohow123/beanfun-launcher/internal/diag"
 	"github.com/haohow123/beanfun-launcher/internal/launcher"
 	"github.com/haohow123/beanfun-launcher/internal/maple"
+	"github.com/haohow123/beanfun-launcher/internal/notify"
 	"github.com/haohow123/beanfun-launcher/internal/settings"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -79,17 +80,13 @@ func main() {
 	launcher.SetEventEmitter(emit)
 	launcherSvc := launcher.NewLauncherService(beanfun.NewSessionAccess(loginSvc), mgr, settingsFile)
 
-	// notifSvc is kept registered purely for its Windows ServiceStartup
-	// side effect (AUMID + COM activator registration, IconUri write)
-	// that pushServerOnlineToast relies on; the actual send bypasses it
-	// so alertsound.Play stays the only source of sound.
 	notifSvc := notifications.New()
 
 	alertSvc := alertsound.NewService(settingsFile)
 
 	notifyServerOnline := func() {
 		alertSvc.PlaySelected()
-		if err := pushServerOnlineToast(appName); err != nil {
+		if err := notify.PushServerOnline(appName); err != nil {
 			slog.Warn("notify: push toast failed", "err", err)
 		}
 	}
