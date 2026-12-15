@@ -25,7 +25,7 @@ the card.
 
 ```mermaid
 flowchart TB
-    subgraph card [Account card — rounded-lg border, hover bg-muted/40]
+    subgraph card [Account card — .panel, no hover since the card is not clickable]
         direction TB
         subgraph header [Header row — flex items-start justify-between gap-3]
             direction LR
@@ -41,13 +41,15 @@ flowchart TB
 
 ### Status pill colour map
 
-| State        | Label        | Tailwind                                                   |
-|--------------|--------------|------------------------------------------------------------|
-| `pending`    | 帶入中…       | `bg-blue-500/15 text-blue-700 dark:text-blue-300`           |
-| `success`    | ✓ 已送出      | `bg-emerald-500/15 text-emerald-700 dark:text-emerald-300`  |
-| `fallback`   | 手動貼上      | `bg-amber-500/15 text-amber-700 dark:text-amber-300`        |
-| `no-window`  | 請先按啟動    | `bg-muted text-muted-foreground`                            |
-| `error`      | 失敗         | `bg-destructive/15 text-destructive`                        |
+| State       | Label      | Classes (design-language roles)                            |
+|-------------|------------|------------------------------------------------------------|
+| `launching` | 進入中…     | `border-info/40 bg-info/15 text-info`                      |
+| `running`   | 遊戲執行中  | `border-success/40 bg-success/15 text-success`             |
+| `fallback`  | 手動貼上    | `border-warning/40 bg-warning/15 text-warning`             |
+| `error`     | 失敗       | `border-destructive/40 bg-destructive/15 text-destructive` |
+| `idle`      | (no pill)  | —                                                          |
+
+The roles switch with the light/dark theme, so no `dark:` classes.
 
 ---
 
@@ -183,7 +185,7 @@ flowchart TB
         subgraph body [Body — flex-col gap-3 px-4 pb-4]
             direction TB
             spawn["[ 啟動(可切換帳號) ] full-width"]
-            notice["(optional) amber banner<br/>'<label> 的登入已失效' + ✕"]
+            notice["(optional) warning banner<br/>'<label> 的登入已失效' + ✕"]
             subgraph g1 [LoginGroup — expanded]
                 direction TB
                 h1row["header row — flex items-center gap-2<br/>▾ chevron · label · ✎ · N 個遊戲帳號 · [登出] right"]
@@ -216,7 +218,7 @@ flowchart TB
 - **Logout**: each header's 登出 ends that login only; the hero
   button becomes 全部登出.
 - **Session ended**: keep-alive ending one login removes only that
-  group and shows the amber banner; when the last login ends, the app
+  group and shows the warning banner; when the last login ends, the app
   returns to LoginPage with 「<label> 的登入已失效，請重新掃碼」.
 - **Add account** opens LoginPage over the home screen with a
   「← 返回」 link; a successful scan adds a group instead of replacing

@@ -8,7 +8,7 @@
     "build:dev": "vite build --minify false --mode development",
     "build": "vite build --mode production",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint",
+    "lint": "oxlint && design-check-colors src",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
-    "@fontsource-variable/geist": "^5.3.1",
+    "@haohow123/design-language": "github:haohow123/design-language#v0.2.2",
     "@tanstack/react-query": "^5.108.7",
     "@wailsio/runtime": "3.0.0-beta.32",
     "class-variance-authority": "^0.7.1",

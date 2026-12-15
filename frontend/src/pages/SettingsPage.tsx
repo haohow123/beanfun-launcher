@@ -19,10 +19,17 @@ import {
   useSelectAlertSoundMutation,
 } from "@/queries/alertSound"
 import { useGamePathQuery, useSetGamePathMutation, useTestGamePathMutation } from "@/queries/gamePath"
+import { type Appearance, useAppearanceQuery, useSetAppearanceMutation } from "@/queries/settings"
 import { settingsOpenAtom } from "@/state/settings"
 
 // GROUP_HEADING_ID links the radiogroup wrapper to the visible h2 heading it names.
 const GROUP_HEADING_ID = "alert-sound-group-heading"
+
+const APPEARANCES: { value: Appearance; label: string }[] = [
+  { value: "light", label: "淺色" },
+  { value: "dark", label: "深色" },
+  { value: "", label: "系統" },
+]
 
 // "none" is deliberately absent so 無聲 renders without a heading.
 const GROUP_LABELS: Record<string, string> = {
@@ -54,6 +61,10 @@ export function SettingsPage() {
   const onGamePathError = (err: unknown) => setGamePathError(friendlyError(err))
   const setGamePathMutation = useSetGamePathMutation({ onError: onGamePathError })
   const testGamePathMutation = useTestGamePathMutation()
+
+  const appearance = useAppearanceQuery()
+  const [appearanceError, setAppearanceError] = useState<string>()
+  const setAppearanceMutation = useSetAppearanceMutation({ onError: (err) => setAppearanceError(friendlyError(err)) })
 
   // Flushes a pending edit before navigating away so a save failure surfaces here, not after unmount.
   async function goBack() {
@@ -190,7 +201,7 @@ export function SettingsPage() {
           <span className="flex-1 text-sm">{opt.label}</span>
         </label>
         {opt.missing && (
-          <span className="flex items-center gap-1 text-xs text-amber-600">
+          <span className="flex items-center gap-1 text-xs text-warning">
             <TriangleAlert className="size-3.5" />
             找不到檔案
           </span>
@@ -255,9 +266,9 @@ export function SettingsPage() {
     if (result.ok) {
       return (
         <div className="flex flex-col gap-0.5 text-xs">
-          <p className="text-emerald-600">✓ 找到遊戲：{result.path}</p>
+          <p className="text-success">✓ 找到遊戲：{result.path}</p>
           {result.warnings?.map((w) => (
-            <p key={w} className="text-amber-600">
+            <p key={w} className="text-warning">
               ⚠ {friendlyGameCheckWarning(w)}
             </p>
           ))}
@@ -275,14 +286,14 @@ export function SettingsPage() {
     if (!gamePath.data || gamePath.data.check.ok) return null
     if (isEnvGamePath) {
       return (
-        <p className="flex items-center gap-1 text-xs text-amber-600">
+        <p className="flex items-center gap-1 text-xs text-warning">
           <TriangleAlert className="size-3.5" />
           {envGamePathInvalidMessage()}
         </p>
       )
     }
     return (
-      <p className="flex items-center gap-1 text-xs text-amber-600">
+      <p className="flex items-center gap-1 text-xs text-warning">
         <TriangleAlert className="size-3.5" />
         {friendlyGameCheckProblem(gamePath.data.check.problem ?? "")}
       </p>
@@ -292,7 +303,7 @@ export function SettingsPage() {
   function renderGamePathEnvNotice() {
     if (!isEnvGamePath) return null
     return (
-      <p className="flex items-center gap-1 text-xs text-amber-600">
+      <p className="flex items-center gap-1 text-xs text-warning">
         <TriangleAlert className="size-3.5" />
         目前由環境變數 BEANFUN_GAME_EXE 指定：{gamePath.data?.effective}，這裡的設定不會生效
       </p>
@@ -308,6 +319,34 @@ export function SettingsPage() {
         <h1 className="text-base font-semibold">設定</h1>
       </div>
 
+      <section className="border-b p-4">
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-sm font-medium">外觀</legend>
+          <div className="grid grid-cols-3 gap-1 rounded-lg border border-rim bg-slot p-1">
+            {APPEARANCES.map(({ value, label }) => (
+              <label
+                key={label}
+                className="cursor-pointer rounded-md py-1 text-center text-sm hover:bg-hover has-[:checked]:bg-highlight has-[:checked]:text-on-highlight has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-0 has-[:focus-visible]:outline-highlight has-[:disabled]:cursor-default has-[:disabled]:opacity-50"
+              >
+                <input
+                  type="radio"
+                  name="appearance"
+                  className="sr-only"
+                  checked={appearance.data === value}
+                  disabled={appearance.isPending}
+                  onChange={() => {
+                    setAppearanceError(undefined)
+                    setAppearanceMutation.mutate(value)
+                  }}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {appearanceError && <p className="mt-2 text-xs text-destructive">{appearanceError}</p>}
+      </section>
+
       <section ref={gamePathSectionRef} className="flex flex-col gap-2 border-b p-4">
         <div>
           <h2 className="text-sm font-medium">遊戲位置</h2>
@@ -318,7 +357,7 @@ export function SettingsPage() {
           <input
             type="text"
             aria-label="遊戲執行檔路徑"
-            className="h-7 flex-1 rounded-md border border-border bg-background px-2 text-sm placeholder:text-muted-foreground dark:border-input dark:bg-input/30"
+            className="slot h-7 flex-1 px-2 text-sm outline-none placeholder:text-muted-foreground"
             value={gamePathValue}
             placeholder={gamePathPlaceholder()}
             disabled={isEnvGamePath}

@@ -30,20 +30,20 @@ function statusPillFor(s: PrimaryStatus): { label: string; className: string } |
     case "launching":
       return {
         label: "進入中…",
-        className: "bg-blue-500/15 text-blue-700 dark:text-blue-300",
+        className: "border-info/40 bg-info/15 text-info",
       }
     case "running":
       return {
         label: "遊戲執行中",
-        className: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+        className: "border-success/40 bg-success/15 text-success",
       }
     case "fallback":
       return {
         label: "手動貼上",
-        className: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+        className: "border-warning/40 bg-warning/15 text-warning",
       }
     case "error":
-      return { label: "失敗", className: "bg-destructive/15 text-destructive" }
+      return { label: "失敗", className: "border-destructive/40 bg-destructive/15 text-destructive" }
     default:
       return null
   }
@@ -251,13 +251,13 @@ export function HomePage() {
     const errorText = primary === "error" ? friendlyMutationError(launchAccount.error) : undefined
 
     return (
-      <li key={cardKey(loginId, acc.sid)} className="rounded-lg border p-3 transition-colors hover:bg-muted/40">
+      <li key={cardKey(loginId, acc.sid)} className="panel p-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="text-sm font-semibold leading-tight">{acc.sname}</div>
             <code className="mt-0.5 block break-all text-xs text-muted-foreground">{acc.sid}</code>
           </div>
-          {pill && <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", pill.className)}>{pill.label}</span>}
+          {pill && <span className={cn("shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium", pill.className)}>{pill.label}</span>}
         </div>
 
         {errorText && (
@@ -268,7 +268,7 @@ export function HomePage() {
         )}
 
         {fallback && (
-          <div className="mt-2 flex items-center gap-2 rounded-md bg-muted/50 px-2 py-1">
+          <div className="mt-2 flex items-center gap-2 rounded-lg border border-rim bg-slot px-2 py-1">
             <code className="flex-1 select-all break-all font-mono text-sm">{fallback.otp}</code>
             <Button variant="outline" size="sm" onClick={() => copyFallback(fallback)}>
               {copiedKey === cardKey(fallback.loginId, fallback.sid) ? "✓" : "複製"}
@@ -328,7 +328,7 @@ export function HomePage() {
         </div>
 
         {notice && (
-          <div className="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/15 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
+          <div className="flex items-center gap-2 rounded-md border border-warning/40 bg-warning/15 px-3 py-2 text-sm text-warning">
             <span className="min-w-0 flex-1">{notice.label} 的登入已失效</span>
             <Button variant="ghost" size="sm" aria-label="關閉通知" onClick={() => setNotice(null)}>
               ✕
