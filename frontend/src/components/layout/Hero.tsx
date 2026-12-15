@@ -40,10 +40,10 @@ const BANNER_FALLBACK_GRADIENT = "linear-gradient(to bottom right, #fb923c, #f59
 type StatusVisual = { dotClass: string; label: string }
 
 function statusVisualFor(isPending: boolean, isError: boolean, online: boolean | undefined): StatusVisual {
-  if (isPending) return { dotClass: "bg-slate-300", label: "檢查中…" }
-  if (isError) return { dotClass: "bg-amber-300", label: "狀態未知" }
-  if (online) return { dotClass: "bg-emerald-300", label: "伺服器開啟" }
-  return { dotClass: "bg-rose-400", label: "伺服器關閉中" }
+  if (isPending) return { dotClass: "bg-dim", label: "檢查中…" }
+  if (isError) return { dotClass: "bg-warning", label: "狀態未知" }
+  if (online) return { dotClass: "bg-success", label: "伺服器開啟" }
+  return { dotClass: "bg-danger", label: "伺服器關閉中" }
 }
 
 // settingsWarningTitle joins whichever of the two settings-page problems apply, so the gear's
@@ -76,7 +76,7 @@ function SettingsButton() {
       >
         <Settings />
       </Button>
-      {warningTitle && <TriangleAlert className="absolute -top-1 -right-1 size-3 fill-amber-400 text-amber-950" />}
+      {warningTitle && <TriangleAlert className="absolute -top-1 -right-1 size-3 fill-warning text-page" />}
     </div>
   )
 }
@@ -94,25 +94,23 @@ export function Hero({ action }: { action?: ReactNode }) {
         backgroundPosition: "left center, center",
       }}
     >
-      {/* Top dark scrim — locks text legibility against bright banner
-          art. Without this the white text disappears whenever the
-          banner cycles to a high-key palette. Height covers H1 +
-          status line + a touch of breathing room. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/55 via-black/25 to-transparent" />
-      <div className="relative z-10 flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-lg font-bold text-white [text-shadow:0_2px_6px_rgba(0,0,0,0.55)]">新楓之谷 MapleStory</h1>
-          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-white/95 [text-shadow:0_1px_4px_rgba(0,0,0,0.55)]">
-            <span className={`size-1.5 shrink-0 rounded-full ${visual.dotClass}`} />
-            <span>{visual.label}</span>
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <SettingsButton />
-          {action}
+      <div data-testid="hero-on-image" className="text-foreground scheme-dark">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-page/70 via-page/45 to-transparent" />
+        <div className="relative z-10 flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-lg font-bold text-foreground text-shadow-md text-shadow-scrim/55">新楓之谷 MapleStory</h1>
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-foreground/95 text-shadow-sm text-shadow-scrim/55">
+              <span className={`size-2 shrink-0 rounded-full ${visual.dotClass}`} />
+              <span>{visual.label}</span>
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <SettingsButton />
+            {action}
+          </div>
         </div>
       </div>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-b from-transparent to-background" />
+      <div data-testid="hero-fade" className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-b from-transparent to-background" />
     </section>
   )
 }

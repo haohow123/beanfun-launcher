@@ -116,7 +116,8 @@ func main() {
 			application.NewService(settings.NewService(settingsFile)),
 		},
 		Assets: application.AssetOptions{
-			Handler: application.AssetFileServerFS(assets),
+			Handler:    application.AssetFileServerFS(assets),
+			Middleware: settings.ColorSchemeMiddleware(settingsFile),
 		},
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
@@ -137,7 +138,7 @@ func main() {
 			Backdrop:                application.MacBackdropTranslucent,
 			TitleBar:                application.MacTitleBarHiddenInset,
 		},
-		BackgroundColour: application.NewRGB(27, 38, 54),
+		BackgroundColour: windowBackground(settingsFile.LoadAppearance()),
 		URL:              "/",
 	})
 

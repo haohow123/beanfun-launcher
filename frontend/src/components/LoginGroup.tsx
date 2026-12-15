@@ -97,7 +97,7 @@ export function LoginGroup({ login, logoutPending, onLogout, renderCard }: Login
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={handleNameKeyDown}
           onBlur={saveName}
-          className="h-7 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-sm placeholder:text-muted-foreground dark:border-input dark:bg-input/30"
+          className="slot h-7 min-w-0 flex-1 px-2 text-sm outline-none placeholder:text-muted-foreground"
         />
       )
     }
