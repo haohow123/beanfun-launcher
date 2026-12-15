@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/haohow123/beanfun-launcher/internal/deelevate"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 	"golang.org/x/sys/windows/registry"
 )
@@ -22,13 +23,14 @@ type pushCall struct {
 
 func stubSeams(t *testing.T) (cache string, saved *[]string, pushed *[]pushCall) {
 	t.Helper()
-	origPush, origSave, origCache := pushFn, saveIconFn, cacheDirFn
-	t.Cleanup(func() { pushFn, saveIconFn, cacheDirFn = origPush, origSave, origCache })
+	origPush, origSave, origCache, origAsUser := pushFn, saveIconFn, cacheDirFn, asUserFn
+	t.Cleanup(func() { pushFn, saveIconFn, cacheDirFn, asUserFn = origPush, origSave, origCache, origAsUser })
 
 	cache = t.TempDir()
 	saved = &[]string{}
 	pushed = &[]pushCall{}
 	cacheDirFn = func() (string, error) { return cache, nil }
+	asUserFn = func(f func() error) error { return f() }
 	saveIconFn = func(path string) error {
 		*saved = append(*saved, path)
 		return os.WriteFile(path, []byte("png"), 0o600)
@@ -106,6 +108,67 @@ func TestPushServerOnline_SetsIconURIWhenMissing(t *testing.T) {
 	want := filepath.Join(cache, "beanfun-launcher", "toast-icon.png")
 	if got := registryIconURI(t, appName); got != want {
 		t.Fatalf("IconUri = %q, want %q", got, want)
+	}
+}
+
+func aumidKeyExists(t *testing.T, appName string) bool {
+	t.Helper()
+	key, err := registry.OpenKey(registry.CURRENT_USER, aumidKeyPath+appName, registry.QUERY_VALUE)
+	if errors.Is(err, registry.ErrNotExist) {
+		return false
+	}
+	if err != nil {
+		t.Fatalf("open AUMID key: %v", err)
+	}
+	_ = key.Close()
+	return true
+}
+
+func TestPushServerOnline_SkipsIconWithoutDesktopUser(t *testing.T) {
+	cache, saved, pushed := stubSeams(t)
+	appName := testAppName(t)
+	asUserFn = func(func() error) error { return deelevate.ErrNoDesktopUser }
+
+	if err := PushServerOnline(appName); err != nil {
+		t.Fatalf("PushServerOnline: %v", err)
+	}
+
+	if len(*saved) != 0 {
+		t.Fatalf("saved icons = %v, want none", *saved)
+	}
+	if _, err := os.Stat(filepath.Join(cache, "beanfun-launcher")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("icon folder stat = %v, want not exist", err)
+	}
+	if aumidKeyExists(t, appName) {
+		t.Fatal("AUMID key was created without a desktop user")
+	}
+	if len(*pushed) != 1 {
+		t.Fatalf("pushes = %d, want 1", len(*pushed))
+	}
+}
+
+func TestPushServerOnline_WritesIconInsideAsUser(t *testing.T) {
+	cache, saved, _ := stubSeams(t)
+	appName := testAppName(t)
+	want := filepath.Join(cache, "beanfun-launcher", "toast-icon.png")
+	calls := 0
+	asUserFn = func(f func() error) error {
+		calls++
+		if len(*saved) != 0 || aumidKeyExists(t, appName) {
+			t.Fatal("icon written before asUserFn ran f")
+		}
+		err := f()
+		if len(*saved) != 1 || registryIconURI(t, appName) != want {
+			t.Fatalf("after f: saved = %v, IconUri = %q; want 1 save and %q", *saved, registryIconURI(t, appName), want)
+		}
+		return err
+	}
+
+	if err := PushServerOnline(appName); err != nil {
+		t.Fatalf("PushServerOnline: %v", err)
+	}
+	if calls != 1 {
+		t.Fatalf("asUserFn calls = %d, want 1", calls)
 	}
 }
 
