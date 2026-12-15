@@ -13,6 +13,7 @@ import (
 	"github.com/haohow123/beanfun-launcher/internal/alertsound"
 	"github.com/haohow123/beanfun-launcher/internal/beanfun"
 	"github.com/haohow123/beanfun-launcher/internal/bgtask"
+	"github.com/haohow123/beanfun-launcher/internal/deelevate"
 	"github.com/haohow123/beanfun-launcher/internal/diag"
 	"github.com/haohow123/beanfun-launcher/internal/launcher"
 	"github.com/haohow123/beanfun-launcher/internal/maple"
@@ -184,18 +185,21 @@ func setupLogging() *os.File {
 		return nil
 	}
 	dir := filepath.Join(cache, "beanfun-launcher")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		slog.Error("MkdirAll failed; logging to stderr only", "dir", dir, "err", err)
-		return nil
-	}
 	// One file per release tag (e.g. launcher-v0.1.0-alpha.13.log).
 	// Same-version sessions append to the same file; a new alpha
 	// build writes to its own file. Keeps logs separated by build
 	// so the user doesn't have to hand-prune between version tests.
 	path := filepath.Join(dir, fmt.Sprintf("launcher-%s.log", version))
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-	if err != nil {
-		slog.Error("OpenFile failed; logging to stderr only", "path", path, "err", err)
+	var f *os.File
+	if err := deelevate.Do(func() error {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return err
+		}
+		var err error
+		f, err = os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+		return err
+	}); err != nil {
+		slog.Error("log file unavailable; logging to stderr only", "path", path, "err", err)
 		return nil
 	}
 	// Wrap stderr in a best-effort writer that always reports success.
