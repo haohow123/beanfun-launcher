@@ -12,7 +12,6 @@ import (
 	"github.com/haohow123/beanfun-launcher/internal/bgtask"
 )
 
-// swappableLogin hands out client and, like LoginService, only ends the session when the caller's client is still current.
 type swappableLogin struct {
 	mu      sync.Mutex
 	current *beanfun.BeanfunClient
@@ -46,7 +45,6 @@ func (l *swappableLogin) swap(c *beanfun.BeanfunClient) {
 	l.mu.Unlock()
 }
 
-// TestLauncherService_SessionExpired_EndsOnlyTheSnapshotClient pins all three FetchOTP call sites passing the Snapshot client, so a login that replaces it mid-request survives.
 func TestLauncherService_SessionExpired_EndsOnlyTheSnapshotClient(t *testing.T) {
 	withEnv(t, gameExeEnvVar, "")
 	withFakeRegistry(t, "", false)

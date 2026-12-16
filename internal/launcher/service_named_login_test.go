@@ -17,7 +17,6 @@ type endedCall struct {
 	client *beanfun.BeanfunClient
 }
 
-// recordingLogin serves a distinct client per login id and records every EndSessionIfCurrent call.
 type recordingLogin struct {
 	byID  map[string]*beanfun.BeanfunClient
 	ended []endedCall
@@ -76,7 +75,6 @@ func TestLauncherService_SpawnGameAndGetOTP_UseTheNamedLoginsClient(t *testing.T
 			}}
 			svc := NewLauncherService(login, bgtask.New(), &fakeGamePathStore{path: exe})
 
-			// SpawnGame stops at the stubbed spawn, after the OTP fetch, so no watcher goroutine outlives the test.
 			if err := call(svc); err != nil && !errors.Is(err, errSpawn) {
 				t.Fatalf("%s = %v, want nil or the stubbed spawn error", name, err)
 			}

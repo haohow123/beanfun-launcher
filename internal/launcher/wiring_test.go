@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// TestMainInstallsEmitterBeforeService guards the startup path where NewLauncherService attaches a
-// watcher to an already-running game and that watcher emits before the app is ready.
 func TestMainInstallsEmitterBeforeService(t *testing.T) {
 	t.Parallel()
 	b, err := os.ReadFile("../../main.go")

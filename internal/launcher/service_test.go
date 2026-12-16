@@ -11,8 +11,6 @@ import (
 	"github.com/haohow123/beanfun-launcher/internal/bgtask"
 )
 
-// fakeSpawn records the path and args last passed to spawnFn so tests
-// can assert the spawn shape without invoking CreateProcessW.
 type fakeSpawn struct {
 	called   bool
 	lastPath string
@@ -27,8 +25,6 @@ func (f *fakeSpawn) spawn(_ context.Context, path string, args []string) error {
 	return f.err
 }
 
-// withFakeSpawn swaps the package-level spawnFn for the test, with
-// automatic restore via t.Cleanup.
 func withFakeSpawn(t *testing.T) *fakeSpawn {
 	t.Helper()
 	orig := spawnFn
@@ -38,7 +34,6 @@ func withFakeSpawn(t *testing.T) *fakeSpawn {
 	return fake
 }
 
-// withEnv sets an env var and restores it on test cleanup.
 func withEnv(t *testing.T, key, value string) {
 	t.Helper()
 	orig, hadOrig := os.LookupEnv(key)
@@ -72,10 +67,6 @@ func TestLauncherService_Launch_NoSession(t *testing.T) {
 }
 
 func TestLauncherService_Launch_GameExeMissing_NoSessionStillTakesPrecedence(t *testing.T) {
-	// Documents the check order: no session takes precedence over
-	// missing env var. A user who logs out and tries to launch
-	// shouldn't see "set BEANFUN_GAME_EXE first" — they should see
-	// "log in first".
 	withFakeSpawn(t)
 	withEnv(t, gameExeEnvVar, "")
 
@@ -91,8 +82,6 @@ func TestLauncherService_Launch_GameExeMissing_NoSessionStillTakesPrecedence(t *
 }
 
 func TestLauncherService_SpawnGame_NoSession(t *testing.T) {
-	// SpawnGame is the argv-based M10.1 path. Session check fires
-	// before any other validation just like Launch.
 	withFakeSpawn(t)
 	withEnv(t, gameExeEnvVar, "C:\\Game.exe")
 
@@ -108,8 +97,6 @@ func TestLauncherService_SpawnGame_NoSession(t *testing.T) {
 }
 
 func TestLauncherService_SpawnGame_GameExeMissing_NoSessionStillTakesPrecedence(t *testing.T) {
-	// Same check-order invariant as Launch: session error wins over
-	// env-var error so the user sees "log in" not "set env var".
 	withFakeSpawn(t)
 	withEnv(t, gameExeEnvVar, "")
 
@@ -125,10 +112,6 @@ func TestLauncherService_SpawnGame_GameExeMissing_NoSessionStillTakesPrecedence(
 }
 
 func TestLauncherService_LaunchAccount_NoSession(t *testing.T) {
-	// LaunchAccount is the SpawnGame+Launch façade. On non-Windows
-	// findGameWindowFn returns 0, so we route into SpawnGame's path —
-	// session check must fire before any other validation, same as
-	// the underlying SpawnGame/Launch tests above.
 	withFakeSpawn(t)
 	withEnv(t, gameExeEnvVar, "C:\\Game.exe")
 
@@ -144,9 +127,6 @@ func TestLauncherService_LaunchAccount_NoSession(t *testing.T) {
 }
 
 func TestLauncherService_GetGameState_NoWindow(t *testing.T) {
-	// findGameWindowFn returns 0 on macOS / Linux (the test platform)
-	// because inject_other.go binds it to a stub. GetGameState should
-	// reflect that as Running=false.
 	mgr := bgtask.New()
 	login := beanfun.NewLoginService(mgr)
 	svc := NewLauncherService(beanfun.NewSessionAccess(login), mgr, nil)
@@ -159,15 +139,6 @@ func TestLauncherService_GetGameState_NoWindow(t *testing.T) {
 		t.Errorf("GetGameState.Hwnd = %d, want 0", state.Hwnd)
 	}
 }
-
-// Happy-path coverage for the spawn arg construction lives in the
-// beanfun package's TestBeanfunClient_FetchOTP_HappyPath — that
-// exercises the OTP wire format end-to-end against an httptest
-// server. The LauncherService glue is intentionally thin (snapshot
-// session, fetch OTP, build args, spawn, zero) so per-piece tests
-// cover it: beanfun/otp_test.go for FetchOTP, this file for
-// no-session + env-var checks, and the real-Beanfun smoke (`task
-// dev` → click account → game window) for the integration.
 
 func TestFrontendErrorNeedles(t *testing.T) {
 	t.Parallel()

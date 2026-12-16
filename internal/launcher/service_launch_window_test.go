@@ -11,7 +11,6 @@ import (
 
 type windowImageFn = func(hwnd uintptr) (uint32, string, error)
 
-// withWindowImage drives both window seams from fn, checking the path with verifyGameSignatureFn (set to accept any signature), and restores them via t.Cleanup.
 func withWindowImage(t *testing.T, fn windowImageFn) {
 	t.Helper()
 	origPath, origVerdict := windowImagePathFn, windowImageVerdictFn
@@ -27,7 +26,6 @@ func withWindowImage(t *testing.T, fn windowImageFn) {
 	withSignature(t, signatureOK)
 }
 
-// launchHarness wires Launch to a window with hwnd 1 and records inject calls and OTP endpoint hits.
 type launchHarness struct {
 	svc        *LauncherService
 	otpHits    atomic.Int32
@@ -157,7 +155,6 @@ func TestLauncherService_Launch_VerifiesTheWindowImagePath(t *testing.T) {
 	}
 }
 
-// A window whose running image is not the file at its image path must be refused before any OTP is fetched.
 func TestLauncherService_Launch_ImageMismatch_NeverFetchesOTPOrInjects(t *testing.T) {
 	h := newLaunchHarness(t, func(uintptr) (uint32, string, error) { return 7, "MapleStory.exe", nil })
 	windowImageVerdictFn = func(uintptr) (uint32, string, signatureVerdict, error) {
