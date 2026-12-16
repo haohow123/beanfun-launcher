@@ -410,7 +410,13 @@ func TestBeanfunClient_FetchOTP_V2ServerRejects(t *testing.T) {
 		Account{SID: "s", SSN: "1", SName: "n"})
 	var le *LoginError
 	if !errors.As(err, &le) || le.Kind != KindOTPServerRejected {
-		t.Errorf("got %v, want KindOTPServerRejected", err)
+		t.Fatalf("got %v, want KindOTPServerRejected", err)
+	}
+	if strings.Contains(err.Error(), "denied by server") {
+		t.Errorf("error %q carries the server's message", err)
+	}
+	if !strings.Contains(err.Error(), "result = 0, message len=16") {
+		t.Errorf("error %q, want the result code and message length", err)
 	}
 }
 

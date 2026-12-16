@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -157,5 +158,32 @@ func TestPollQRLoginStatus_RequestShape(t *testing.T) {
 	}
 	if captured.Get("Origin") == "" {
 		t.Errorf("Origin not set")
+	}
+}
+
+func TestPollQRLoginStatus_ServerMessageLeavesResponseOutOfError(t *testing.T) {
+	t.Parallel()
+	const secret = "POLL_SECRET_456"
+	for _, body := range []string{
+		`{"ResultMessage":"` + secret + `"}`,
+		`{"Token":"` + secret + `"}`,
+	} {
+		t.Run(body, func(t *testing.T) {
+			t.Parallel()
+			c, _ := newTestClient(t, pollStubMux(func(w http.ResponseWriter, _ *http.Request) {
+				writeJSON(w, body)
+			}))
+			_, err := c.pollQRLoginStatus(context.Background(), &qrLoginInit{SKey: "SK"})
+			var le *LoginError
+			if !errors.As(err, &le) || le.Kind != KindServerMessage {
+				t.Fatalf("got %v, want KindServerMessage", err)
+			}
+			if strings.Contains(err.Error(), secret) {
+				t.Errorf("error %q carries the response body", err)
+			}
+			if want := "len=" + strconv.Itoa(len(body)); !strings.Contains(err.Error(), want) {
+				t.Errorf("error %q, want %q", err, want)
+			}
+		})
 	}
 }

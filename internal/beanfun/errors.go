@@ -104,11 +104,8 @@ func ErrQRInitResult(msg string) *LoginError {
 	return &LoginError{Kind: KindQRInitResult, Msg: "QR init failed: " + msg}
 }
 
-// ErrServerMessage is returned when CheckLoginStatus replies with an
-// unrecognised ResultMessage (or none). Body preview included for
-// operator diagnostics.
-func ErrServerMessage(rawBody string) *LoginError {
-	return &LoginError{Kind: KindServerMessage, Msg: "unexpected server message: " + truncate(rawBody, 200)}
+func ErrServerMessage(body []byte) *LoginError {
+	return &LoginError{Kind: KindServerMessage, Msg: "unexpected server message" + bodyShape(body)}
 }
 
 // ErrSendLoginNoFormData is returned when Login/SendLogin's HTML body
@@ -154,11 +151,8 @@ func ErrOTPInit(msg string, cause error) *LoginError {
 	return &LoginError{Kind: KindOTPInit, Msg: "OTP init: " + msg, Cause: cause}
 }
 
-// ErrOTPServerRejected is returned when get_webstart_otp_v2.ashx
-// answers with a result other than 1, or omits a required field. The
-// server's own message is included verbatim for diagnostics.
-func ErrOTPServerRejected(rawPayload string) *LoginError {
-	return &LoginError{Kind: KindOTPServerRejected, Msg: "OTP server rejected: " + truncate(rawPayload, 200)}
+func ErrOTPServerRejected(reason string) *LoginError {
+	return &LoginError{Kind: KindOTPServerRejected, Msg: "OTP server rejected: " + reason}
 }
 
 // ErrOTPDecrypt covers all DES-ECB decryption failures: short payload,
@@ -206,15 +200,6 @@ func truncate(s string, n int) string {
 // tight enough to keep launcher.log lines readable.
 const bodyPreviewLimit = 500
 
-// withBody appends a truncated response-body preview to an error
-// message. Use at every parse-failure site so the log captures what
-// the server actually returned — saves us from re-instrumenting each
-// time a new failure mode surfaces.
-//
-//	return ErrOTPInit("missing key" + withBody(bodyStr))
-//
-// Empty body strings produce an empty suffix so callers don't have
-// to guard. Bytes slices can be passed via withBodyBytes.
 func withBody(body string) string {
 	if body == "" {
 		return ""
@@ -233,9 +218,8 @@ func handoffMissDetail(miss handoffMiss, body string) string {
 	return detail
 }
 
-// withBodyBytes is the []byte variant of withBody.
-func withBodyBytes(body []byte) string {
-	return withBody(string(body))
+func bodyShape(body []byte) string {
+	return " (" + describeBody(string(body)) + ")"
 }
 
 // isSessionExpiredBody reports whether body looks like Beanfun's

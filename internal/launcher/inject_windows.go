@@ -141,7 +141,7 @@ func postKey(hwnd uintptr, vk uintptr) error {
 func postMessage(hwnd uintptr, msg uint32, wparam, lparam uintptr) error {
 	ret, _, callErr := procPostMessageW.Call(hwnd, uintptr(msg), wparam, lparam)
 	if ret == 0 {
-		return fmt.Errorf("PostMessageW(hwnd=0x%X, msg=0x%X, wparam=0x%X): %w", hwnd, msg, wparam, callErr)
+		return fmt.Errorf("PostMessageW(hwnd=0x%X, msg=0x%X): %w", hwnd, msg, callErr)
 	}
 	return nil
 }

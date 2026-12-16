@@ -187,10 +187,11 @@ func (c *BeanfunClient) otpFetchV2(ctx context.Context, sn string, launchTicket 
 		return "", ErrOTPServerRejected("missing result field")
 	}
 	if *env.Result != 1 {
-		if env.Message != nil && *env.Message != "" {
-			return "", ErrOTPServerRejected(*env.Message)
+		messageLen := 0
+		if env.Message != nil {
+			messageLen = len(*env.Message)
 		}
-		return "", ErrOTPServerRejected(fmt.Sprintf("result = %d", *env.Result))
+		return "", ErrOTPServerRejected(fmt.Sprintf("result = %d, message len=%d", *env.Result, messageLen))
 	}
 	if env.Data == nil || *env.Data == "" {
 		return "", ErrOTPServerRejected("missing data field")
