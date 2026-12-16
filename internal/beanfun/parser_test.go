@@ -113,15 +113,11 @@ func TestExtractLaunchHandoff(t *testing.T) {
 			data:   "8abcdefghij",
 		},
 		{name: "absent", body: `<script>var other = 1;</script>`, miss: handoffMissAbsent},
-		// Token on the page but not in the `var x = {…}` shape the regex wants. Distinguishing this
-		// from "absent" is the point: the blob may still be there, so it must never reach a preview.
 		{
 			name: "present but unmatched",
 			body: `<script>window.m_objData = buildData();</script>`,
 			miss: handoffMissUnmatched,
 		},
-		// A nested literal makes the regex capture an unbalanced fragment, so it degrades to
-		// malformed-json rather than unmatched. Also preview-free, so the gate still holds.
 		{
 			name:      "nested literal",
 			body:      `var m_objData = {"region": "TW", "extra": {"k": 1}, "sn": "abc", "data": "8abc"};`,
@@ -140,8 +136,6 @@ func TestExtractLaunchHandoff(t *testing.T) {
 			if miss != tt.miss {
 				t.Fatalf("miss = %q, want %q", miss, tt.miss)
 			}
-			// The root cause is the point: a parse failure that reports only a category is what made
-			// the original log line untraceable.
 			if (cause != nil) != tt.wantCause {
 				t.Errorf("cause = %v, want non-nil = %v", cause, tt.wantCause)
 			}

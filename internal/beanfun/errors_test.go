@@ -123,8 +123,6 @@ func TestDescribeBody(t *testing.T) {
 	}
 }
 
-// TestDescribeBody_NoPageText pins the property that matters: whatever the
-// page contains, none of it is reproduced.
 func TestDescribeBody_NoPageText(t *testing.T) {
 	t.Parallel()
 	const planted = "PLANTEDSECRET9999"
@@ -137,9 +135,6 @@ func TestDescribeBody_NoPageText(t *testing.T) {
 	}
 }
 
-// TestErrHTTP_RedactsWebTokenInWrappedURL covers the path redactURLError
-// cannot reach: fmt.Errorf snapshots its message at construction, so only the
-// render-time scrubber can strip a credential from an already-wrapped error.
 func TestErrHTTP_RedactsWebTokenInWrappedURL(t *testing.T) {
 	t.Parallel()
 	const tok = "WEBTOKENSECRET123"
@@ -155,11 +150,6 @@ func TestErrHTTP_RedactsWebTokenInWrappedURL(t *testing.T) {
 	}
 }
 
-// TestFrontendErrorNeedles pins the substrings the frontend matches on
-// against errors this package owns. The contract is untyped and crosses
-// two languages, so this is the only side of it that can fail a test.
-// errGameAlreadyRunning lives in internal/launcher and is covered by the
-// test of the same name there.
 func TestFrontendErrorNeedles(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -213,21 +203,17 @@ func TestHandoffMissDetail_NeverReproducesBody(t *testing.T) {
 	}
 }
 
-// TestErrOTPInit_SurfacesRootCause is the reason this constructor takes a cause at all: a wrapped
-// error that renders only its own prose cannot be traced. The rendered message must carry the
-// underlying failure, and errors.As must reach it.
 func TestErrOTPInit_SurfacesRootCause(t *testing.T) {
 	t.Parallel()
 
-	// A real json failure rather than a synthetic one, so the test also documents what encoding/json
-	// actually discloses: the offending byte and offset, never a field value.
 	var h struct {
 		SN string `json:"sn"`
 	}
-	cause := json.Unmarshal([]byte(`{"sn": oops}`), &h)
-	if cause == nil {
+	jsonErr := json.Unmarshal([]byte(`{"sn": oops}`), &h)
+	if jsonErr == nil {
 		t.Fatal("fixture did not produce a json error")
 	}
+	cause := jsonShape(jsonErr)
 
 	err := ErrOTPInit("m_objData malformed-json in game_start_step2.aspx (len=64 markers=none)", cause)
 
@@ -243,7 +229,6 @@ func TestErrOTPInit_SurfacesRootCause(t *testing.T) {
 		t.Errorf("Unwrap returned %v, want the cause", errors.Unwrap(err))
 	}
 
-	// A nil cause must stay renderable — most call sites have no underlying error.
 	if bare := ErrOTPInit("absent in game_start_step2.aspx", nil); !strings.Contains(bare.Error(), "OTP init: absent") {
 		t.Errorf("nil-cause message = %q", bare.Error())
 	}
