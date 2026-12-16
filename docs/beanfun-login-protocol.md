@@ -407,7 +407,13 @@ Two things are read from the HTML:
   before anything else.
 - `var m_objData = {"region":…,"sn":…,"data":…}` — the literal the page
   hands to Gamania's native launcher. Parsed as JSON, not scraped field
-  by field. Missing or unparseable → `KindOTPInit`.
+  by field. Missing or unparseable → `KindOTPInit`, naming the reason:
+  - `absent`: no `m_objData` on the page.
+  - `present-but-unmatched`: `m_objData` is there but not as a
+    `var m_objData = {…}` literal, so the blob may still be on the page.
+  - `malformed-json`: the literal matched but is not valid JSON. A nested
+    object lands here, because the pattern stops at the first `}`.
+  - `empty-fields`: valid JSON with `sn` or `data` empty.
 
 Observed field shapes (capture, 2026-08-18): `region` is the literal
 `TW;Production`; `sn` is a 36-char GUID and is byte-identical to the

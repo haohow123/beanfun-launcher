@@ -23,7 +23,7 @@ returns to the frontend is logged by `diag.BoundMethodError`.
 
 | What | How it stays out |
 | --- | --- |
-| `SKey`, `WebToken`, cookies | `Session.String()` prints them as `***`. URLs go through `redactedURL`, which replaces the whole query with `?<redacted>`. Errors wrapping a URL are scrubbed when rendered. |
+| `SKey`, `WebToken`, cookies | `Session.String()` prints them as `***`. URLs go through `redactedURL`, which replaces the whole query with `?<redacted>`. Errors wrapping a URL lose its query through `redactURLError`, and `LoginError.Error()` scrubs credential parameters again when rendered, because a cause that `fmt.Errorf` already wrapped keeps the URL in its fixed text. |
 | OTP, launch ticket, handoff blob | Logged as lengths only (`data_len`, `handoff_data_len`). |
 | QR token / DeepLink | QR init errors carry the response's length and markers, not its text. |
 | Server response text | Errors and log lines about a response carry only its byte count, or `describeBody`'s `len=<bytes> markers=<names>`, where the markers are fixed names (`session-expired`, `ip-blocked`), not text from the page. |

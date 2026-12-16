@@ -169,9 +169,6 @@ func TestLauncherService_GetGameState_NoWindow(t *testing.T) {
 // no-session + env-var checks, and the real-Beanfun smoke (`task
 // dev` → click account → game window) for the integration.
 
-// TestFrontendErrorNeedles pins the substring frontend/src/lib/errors.ts
-// matches on for this package's errors; the beanfun package has a test of
-// the same name for its own.
 func TestFrontendErrorNeedles(t *testing.T) {
 	t.Parallel()
 	const needle = "already running"
