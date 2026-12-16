@@ -13,7 +13,10 @@ func TestPostMessage_ErrorLeavesTypedCharOut(t *testing.T) {
 	if err == nil {
 		t.Fatal("PostMessageW to an invalid window succeeded")
 	}
-	if strings.Contains(strings.ToUpper(err.Error()), "7A") {
-		t.Errorf("error %q carries the typed character", err)
+	msg := strings.ToUpper(err.Error())
+	for _, typed := range []string{"7A", "122", "'Z'"} {
+		if strings.Contains(msg, typed) {
+			t.Errorf("error %q carries the typed character as %s", err, typed)
+		}
 	}
 }

@@ -445,3 +445,31 @@ func TestZero(t *testing.T) {
 		}
 	}
 }
+
+func TestOTPRejectReason_OnlyKnownMessagesVerbatim(t *testing.T) {
+	t.Parallel()
+	known := "Invalid_Start_Ticket"
+	unknown := "OTP_SECRET_789"
+	tests := []struct {
+		name    string
+		message *string
+		want    string
+		wantNot string
+	}{
+		{"known message kept", &known, `result = 0, message "Invalid_Start_Ticket"`, ""},
+		{"unknown message reduced to length", &unknown, "result = 0, message len=14", unknown},
+		{"no message", nil, "result = 0, no message", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got := otpRejectReason(0, tt.message)
+			if got != tt.want {
+				t.Errorf("reason = %q, want %q", got, tt.want)
+			}
+			if tt.wantNot != "" && strings.Contains(got, tt.wantNot) {
+				t.Errorf("reason %q carries the server's message", got)
+			}
+		})
+	}
+}
