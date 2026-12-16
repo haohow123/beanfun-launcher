@@ -24,25 +24,32 @@ there, the write is limited to what the user could do anyway.
 
 - The log file: `main.go`, see [logging.md](logging.md).
 - `settings.json` and its corrupt-file backup: `internal/settings`.
-- The toast icon and its `IconUri` registry value: `internal/notify`.
+- The toast icon and the `IconUri` registry value that points at it:
+  `internal/notify`, which rewrites the value Wails set at startup.
 
 `deelevate.Do` fails closed with `ErrNoDesktopUser` when there is no shell
-window, or when the shell runs as a different user.
+window, when the shell runs as a different user, or when its token cannot
+be read.
 
 ## Writes still done as administrator (accepted risk, #168)
 
-Two writes come from code the launcher does not control, so `deelevate.Do`
-cannot wrap them:
+Two sources of writes are code the launcher does not control, so
+`deelevate.Do` cannot wrap them:
 
 - **WebView2 user data folder**, `%APPDATA%\beanfun-launcher.exe`. Wails
   builds this path when no `WebviewUserDataPath` is set
   (`internal/webview2/pkg/edge/chromium.go` in Wails v3.1.0), and
   WebView2's own processes (`msedgewebview2.exe`) write it.
-- **Wails notification registry values** under `HKCU`. Every startup
-  writes `HKCU\Software\Classes\CLSID\{GUID}\LocalServer32` =
-  `"<exe>" %1`, and the `AppUserModelId\beanfun-launcher` values are
-  written when missing (`pkg/services/notifications/notifications_windows.go`
-  in Wails v3.1.0).
+- **Wails notification registry values** under `HKCU`
+  (`pkg/services/notifications/notifications_windows.go` in Wails v3.1.0,
+  and `wintoast/registry.go` in go-toast v2.0.3, which it calls):
+  - Every startup writes
+    `Software\Classes\CLSID\{GUID}\LocalServer32` = `"<exe>" %1`, and
+    `DisplayName`, `CustomActivator` and `IconUri` under
+    `Software\Classes\AppUserModelId\beanfun-launcher`. Only the first
+    `CustomActivator` GUID is written just when missing.
+  - Every shutdown writes the `Categories` value under
+    `Software\beanfun-launcher\NotificationCategories`.
 
 The worst case, not verified on Windows: a program running as the same
 user, without admin rights, replaces the folder with a junction or the key
@@ -52,7 +59,8 @@ lands somewhere that program could not write itself.
 This is accepted, for these reasons:
 
 - The attacker must already be running code as the user. At that point it
-  can read keystrokes, the screen and browser cookies without the launcher.
+  can typically read keystrokes, the screen and browser cookies without
+  the launcher.
 - What it gains is the step from the user to administrator. Microsoft
   treats UAC as defense in depth, not a security boundary, and does not
   service UAC bypasses
@@ -65,7 +73,7 @@ This is accepted, for these reasons:
   same-user callers, which costs more than the step it protects.
 - Moving the user data folder somewhere only administrators can write was
   rejected: WebView2's low-integrity processes must be able to write it,
-  Microsoft says not to change its ACLs, and it could not be tested.
+  Microsoft says not to change its ACLs, and it was not tested on Windows.
 
 Revisit this when one of these changes:
 
