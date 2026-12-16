@@ -16,7 +16,6 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
- * Appearance returns "light", "dark", or "" to follow the system.
  * @returns {$CancellablePromise<string>}
  */
 export function Appearance() {
@@ -24,7 +23,6 @@ export function Appearance() {
 }
 
 /**
- * SetAppearance saves "light", "dark", or "" to follow the system.
  * @param {string} a
  * @returns {$CancellablePromise<void>}
  */
