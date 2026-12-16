@@ -27,6 +27,7 @@ returns to the frontend is logged by `diag.BoundMethodError`.
 | OTP, launch ticket, handoff blob | Logged as lengths only (`data_len`, `handoff_data_len`). |
 | QR token / DeepLink | QR init errors carry the response's length and markers, not its text. |
 | Server response text | Errors and log lines about a response carry only its byte count, or `describeBody`'s `len=<bytes> markers=<names>`, where the markers are fixed names (`session-expired`, `ip-blocked`), not text from the page. |
+| Bytes from a malformed response | JSON errors give the offset, or the field and Go type that did not fit, never the offending character or number. Hex errors in OTP decryption say `invalid byte` or `odd length`. |
 | Characters typed into the game | `PostMessageW` errors name the window and the message, never `wparam`. |
 
 One exception: an OTP rejection keeps the server's message when it is
@@ -36,11 +37,10 @@ is logged as its length.
 
 ## Written on purpose
 
-- **Game account IDs** go through `MaskSID`, which keeps the last four
-  characters, or none for an ID of four characters or fewer.
-- **The Beanfun account ID** is logged in full when a sign-in
-  completes, as `main_account_id`, so a login can be traced to its
-  account. See PRIVACY.md. #181 tracks whether to keep it.
+- **Account IDs** go through `MaskSID`, which keeps the last four
+  characters, or none for an ID of four characters or fewer. That
+  covers game accounts and the Beanfun account ID logged as
+  `main_account_id` when a sign-in completes.
 - **Local file paths and signer details**: the game executable, the
   WAV files you added, the settings file, and the game executable's
   signature check result.
@@ -58,6 +58,10 @@ whatever the dependency wrote.
   `TestRedactedURL`, `TestScrubCredentialParams`, `TestMaskSID`,
   `TestErrHTTP_RedactsSessionKeyInURL`,
   `TestErrHTTP_RedactsWebTokenInWrappedURL`.
+- Account IDs: `TestMainIDLoggedMaskedAndNotSentToFrontend`.
+- Malformed responses: `TestErrJSON_LeavesResponseBytesOut`,
+  `TestExtractLaunchHandoff_MalformedLeavesBytesOut`,
+  `TestDESDecryptHex_ErrorLeavesBytesOut`.
 - Response text: `TestInitQRLogin_FailureLeavesResponseOutOfError`,
   `TestPollQRLoginStatus_ServerMessageLeavesResponseOutOfError`,
   `TestHandoffMissDetail_NeverReproducesBody`,

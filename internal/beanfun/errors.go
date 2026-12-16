@@ -1,6 +1,7 @@
 package beanfun
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -89,7 +90,30 @@ func scrubCredentialParams(msg string) string {
 }
 
 func ErrJSON(cause error) *LoginError {
-	return &LoginError{Kind: KindJSON, Msg: "JSON decode failed", Cause: cause}
+	return &LoginError{Kind: KindJSON, Msg: "JSON decode failed", Cause: jsonShape(cause)}
+}
+
+type jsonShapeError struct{ err error }
+
+func jsonShape(err error) error {
+	if err == nil {
+		return nil
+	}
+	return jsonShapeError{err}
+}
+
+func (e jsonShapeError) Unwrap() error { return e.err }
+
+func (e jsonShapeError) Error() string {
+	var syntax *json.SyntaxError
+	if errors.As(e.err, &syntax) {
+		return fmt.Sprintf("invalid JSON at offset %d", syntax.Offset)
+	}
+	var mismatch *json.UnmarshalTypeError
+	if errors.As(e.err, &mismatch) {
+		return fmt.Sprintf("JSON field %q does not fit %s", mismatch.Field, mismatch.Type)
+	}
+	return "invalid JSON"
 }
 
 func ErrBodyTooLarge(limitBytes int64) *LoginError {

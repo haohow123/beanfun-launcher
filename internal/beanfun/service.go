@@ -619,7 +619,7 @@ func (s *LoginService) advanceQRState(ctx context.Context, gen uint64, client *B
 			return qrErrorState(prev, ErrTooManyLogins()), true
 		}
 		s.notifyLoginsChanged(infos)
-		slog.Info("LoginService: login complete", "session", sess, "main_account_id", mainID, "logins", len(infos))
+		slog.Info("LoginService: login complete", "session", sess, "main_account_id", MaskSID(mainID), "logins", len(infos))
 		return QRState{Status: QRStatusApproved}, true
 	default:
 		return QRState{Status: prev.Status, Error: "unknown poll outcome"}, false
