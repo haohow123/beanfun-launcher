@@ -2,6 +2,8 @@ module github.com/haohow123/beanfun-launcher
 
 go 1.26.0
 
+toolchain go1.26.12
+
 require (
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3
 	github.com/wailsapp/wails/v3 v3.1.0
