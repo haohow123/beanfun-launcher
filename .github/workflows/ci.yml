@@ -100,6 +100,17 @@ jobs:
           version: v2.15.0
           args: ./internal/...
 
+      - name: Bindings match the Go source
+        run: |
+          go install "github.com/wailsapp/wails/v3/cmd/wails3@$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)"
+          GOOS=windows wails3 generate bindings -clean=true
+          if [ -n "$(git status --porcelain frontend/bindings)" ]; then
+            git status --porcelain frontend/bindings
+            git diff frontend/bindings
+            echo "::error::frontend/bindings is out of date. Run 'wails3 generate bindings -clean=true' and commit the result."
+            exit 1
+          fi
+
   go-test:
     name: Go test
     needs: frontend
