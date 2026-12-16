@@ -81,7 +81,7 @@ export function LoginPage({ onBack }: { onBack?: () => void }) {
       return <p className="text-sm text-foreground">登入成功,載入中…</p>
     }
     if (expired) {
-      return <p className="text-sm text-warning">QR code 已過期,請按「重新產生 QR code」</p>
+      return <p className="text-sm text-warning">QR code 已過期，請按「重新產生 QR code」</p>
     }
     const failure = statusFailure()
     if (failure !== undefined) {
