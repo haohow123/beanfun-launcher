@@ -56,8 +56,8 @@ export function SettingsStatusBanner() {
   }
 
   return (
-    <output className="mx-6 mt-3 flex items-center gap-2 rounded-md border border-warning/40 bg-warning/15 px-3 py-2 text-sm text-warning">
-      <span className="min-w-0 flex-1 break-words">{content.text}</span>
+    <output className="mx-4 mt-3 mb-3 flex items-center gap-2 rounded-md border border-warning/40 bg-warning/15 px-3 py-2 text-sm text-warning">
+      <span className="min-w-0 flex-1 break-words text-pretty">{content.text}</span>
       {content.retry && (
         <Button variant="ghost" size="sm" onClick={reload}>
           重新讀取

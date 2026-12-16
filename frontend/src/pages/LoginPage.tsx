@@ -81,7 +81,7 @@ export function LoginPage({ onBack }: { onBack?: () => void }) {
       return <p className="text-sm text-foreground">登入成功,載入中…</p>
     }
     if (expired) {
-      return <p className="text-sm text-warning">QR code 已過期,請按下方按鈕重新產生</p>
+      return <p className="text-sm text-warning">QR code 已過期，請按「重新產生 QR code」</p>
     }
     const failure = statusFailure()
     if (failure !== undefined) {
@@ -113,7 +113,7 @@ export function LoginPage({ onBack }: { onBack?: () => void }) {
         {notice && <p className="text-sm text-warning">{notice.label} 的登入已失效，請重新掃碼</p>}
         {renderQR()}
         {renderStatus()}
-        <Button variant="outline" size="sm" onClick={regenerate} disabled={minting || approved}>
+        <Button variant={expired ? "default" : "outline"} size="sm" onClick={regenerate} disabled={minting || approved}>
           重新產生 QR code
         </Button>
       </section>
