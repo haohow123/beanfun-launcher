@@ -28,6 +28,8 @@ var ErrUnreadable = errors.New("settings: file unreadable")
 
 var errCorrupt = errors.New("settings: file corrupt")
 
+var ErrNotSaved = errors.New("settings: not saved")
+
 // Problem values reported by Status.
 const (
 	ProblemNone       = ""
@@ -169,7 +171,6 @@ func (f *File) loadLocked() (Settings, error) {
 	return s, nil
 }
 
-// loadForWriteLocked refuses to proceed on an unreadable file and moves a corrupt one aside before returning Defaults().
 func (f *File) loadForWriteLocked() (Settings, error) {
 	s, err := f.loadLocked()
 	switch {
@@ -180,7 +181,7 @@ func (f *File) loadForWriteLocked() (Settings, error) {
 	}
 	backup := f.path + ".corrupt-" + time.Now().Format("20060102-150405")
 	if err := asUserFn(func() error { return os.Rename(f.path, backup) }); err != nil {
-		return Settings{}, err
+		return Settings{}, fmt.Errorf("%w: %w", ErrNotSaved, err)
 	}
 	f.backupPath = backup
 	slog.Warn("settings: backed up corrupt file", "backup", backup)
@@ -208,6 +209,13 @@ func (f *File) Save(s Settings) error {
 }
 
 func (f *File) saveLocked(s Settings) error {
+	if err := f.writeLocked(s); err != nil {
+		return fmt.Errorf("%w: %w", ErrNotSaved, err)
+	}
+	return nil
+}
+
+func (f *File) writeLocked(s Settings) error {
 	if f.path == "" {
 		return errNoConfigDir
 	}

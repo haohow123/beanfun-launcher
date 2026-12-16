@@ -6,13 +6,10 @@ import (
 	"testing"
 )
 
-// wiringRequired are the lines in main.go that install this package. CI
-// scopes vet, lint and test to ./internal/... and only cross-compiles the
-// root package, so a source scan is the only thing that catches the
-// wiring being dropped.
 var wiringRequired = []string{
 	"diag.MarkStart()",
 	"ErrorHandler: diag.WebviewError",
+	"MarshalError: diag.BoundMethodError",
 	"RegisterHook(events.Common.WindowRuntimeReady",
 	"diag.NoteRuntimeReady()",
 }

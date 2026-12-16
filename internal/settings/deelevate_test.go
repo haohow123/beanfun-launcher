@@ -110,3 +110,20 @@ func TestFile_Save_RunsWritesThroughAsUser(t *testing.T) {
 		t.Fatalf("LoadGameExePath = %q, want /x/MapleStory.exe", got)
 	}
 }
+
+func TestFile_Save_RefusedIsNotSaved(t *testing.T) {
+	for _, start := range []string{goodSettingsJSON, "{not json"} {
+		for _, tc := range saveCases() {
+			t.Run(tc.name, func(t *testing.T) {
+				stubAsUser(t, refuseAsUser)
+				path := filepath.Join(t.TempDir(), "settings.json")
+				writeFile(t, path, start)
+
+				err := tc.save(NewFile(path))
+				if !errors.Is(err, ErrNotSaved) || !errors.Is(err, deelevate.ErrNoDesktopUser) {
+					t.Fatalf("%s() = %v, want ErrNotSaved wrapping ErrNoDesktopUser", tc.name, err)
+				}
+			})
+		}
+	}
+}

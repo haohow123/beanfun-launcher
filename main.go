@@ -121,6 +121,7 @@ func main() {
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 		ErrorHandler: diag.WebviewError,
+		MarshalError: diag.BoundMethodError,
 	})
 	readyApp.Store(app)
 

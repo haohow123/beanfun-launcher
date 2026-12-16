@@ -1,0 +1,43 @@
+import { execFileSync } from "node:child_process"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { describe, expect, it } from "vitest"
+import { FRIENDLY, UNKNOWN_ERROR, friendlyError } from "./errors"
+
+const repo = join(import.meta.dirname, "..", "..", "..")
+
+function goSources(): string {
+  return execFileSync("git", ["ls-files", "-z", "--", "*.go"], { cwd: repo, encoding: "utf8" })
+    .split("\0")
+    .filter((file) => file !== "" && !file.endsWith("_test.go"))
+    .map((file) => readFileSync(join(repo, file), "utf8"))
+    .join("\n")
+}
+
+describe("friendlyError", () => {
+  it("每個對應的關鍵字都還出現在 Go 原始碼裡", () => {
+    const sources = goSources()
+    expect(sources.length).toBeGreaterThan(10_000)
+    const missing = FRIENDLY.map(([needle]) => needle).filter((needle) => !sources.includes(needle))
+    expect(missing).toEqual([])
+  })
+
+  it("認不得的錯誤只顯示通用訊息，不顯示原文", () => {
+    const raw = `rename ${["C:", "Users", "someone", "AppData", "settings.json"].join("\\")}: Access is denied.`
+    expect(friendlyError(new Error(raw))).toBe(UNKNOWN_ERROR)
+    expect(friendlyError("boom")).toBe(UNKNOWN_ERROR)
+  })
+
+  it.each([
+    ["settings: not saved: rename a b: Access is denied.", "設定沒有存成功，請再試一次"],
+    ["settings: not saved: deelevate: no desktop user to write as", "找不到目前登入的 Windows 使用者，這次沒有存檔。請用自己的 Windows 帳號開啟 launcher"],
+    [
+      "beanfun: login name not saved: settings: not saved: deelevate: no desktop user to write as",
+      "找不到目前登入的 Windows 使用者，這次沒有存檔。請用自己的 Windows 帳號開啟 launcher",
+    ],
+    ["beanfun: login name not saved: settings: file unreadable: open x: Access is denied.", "設定檔目前讀不到，這次沒有存檔，請稍後再試"],
+    ["beanfun: login name not saved: settings: not saved: write x: disk full", "名稱沒有存成功，請再試一次"],
+  ])("包了好幾層的錯誤取最具體的那一層：%s", (message, want) => {
+    expect(friendlyError(new Error(message))).toBe(want)
+  })
+})
