@@ -33,7 +33,6 @@ func copyFile(t *testing.T, src, dst string) {
 	}
 }
 
-// samePath compares two existing paths after expanding 8.3 short names, which CI temp directories use.
 func samePath(t *testing.T, a, b string) bool {
 	t.Helper()
 	return strings.EqualFold(longPath(t, a), longPath(t, b))
@@ -53,7 +52,6 @@ func longPath(t *testing.T, p string) string {
 	return windows.UTF16ToString(buf[:n])
 }
 
-// startCopyOf runs a private copy of ping.exe from dir so the test can rename the folder under it.
 func startCopyOf(t *testing.T, dir string) (exe string, pid uint32) {
 	t.Helper()
 	src := filepath.Join(os.Getenv("SystemRoot"), "System32", "PING.EXE")
@@ -73,7 +71,6 @@ func startCopyOf(t *testing.T, dir string) (exe string, pid uint32) {
 	return exe, uint32(cmd.Process.Pid)
 }
 
-// The genuine image passes the identity step, so the verdict comes from the signature step (a catalog-signed copy has no embedded signature).
 func TestProcessImageVerdict_SameFile_ReachesSignatureCheck(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "game")
 	if err := os.Mkdir(dir, 0o700); err != nil {
@@ -93,7 +90,6 @@ func TestProcessImageVerdict_SameFile_ReachesSignatureCheck(t *testing.T) {
 	}
 }
 
-// Renaming the folder of a running exe and putting another copy at the old path must not pass as the running image.
 func TestProcessImageVerdict_FolderRenamedAndReplaced_ImageMismatch(t *testing.T) {
 	base := t.TempDir()
 	dir := filepath.Join(base, "game")

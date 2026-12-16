@@ -24,7 +24,6 @@ func TestVerifySignature_Unsigned(t *testing.T) {
 	}
 }
 
-// skipOrFailOnCI skips locally but fails on CI so a green run proves the Win32 path executed.
 func skipOrFailOnCI(t *testing.T, msg string) {
 	t.Helper()
 	if os.Getenv("CI") == "true" {
@@ -33,7 +32,6 @@ func skipOrFailOnCI(t *testing.T, msg string) {
 	t.Skip(msg)
 }
 
-// embeddedSignedFile returns the first candidate whose signer subject is readable.
 func embeddedSignedFile(t *testing.T) (path, org string) {
 	t.Helper()
 	candidates := []string{

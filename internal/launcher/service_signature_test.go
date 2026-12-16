@@ -16,7 +16,6 @@ import (
 	"github.com/haohow123/beanfun-launcher/internal/bgtask"
 )
 
-// desECBHex DES-ECB encrypts plaintext (NUL-padded to a block) with an 8-byte key and returns lowercase hex.
 func desECBHex(t *testing.T, key, plaintext string) string {
 	t.Helper()
 	padded := []byte(plaintext)
@@ -34,7 +33,6 @@ func desECBHex(t *testing.T, key, plaintext string) string {
 	return hex.EncodeToString(out)
 }
 
-// launchBlob builds the step-1 handoff blob with selector 0, whose substitution table is the first of beanfun's four.
 func launchBlob(t *testing.T) string {
 	t.Helper()
 	const table = "bac987d65e432f10"
@@ -49,13 +47,11 @@ func launchBlob(t *testing.T) string {
 	return "0" + enc.String()
 }
 
-// otpServer serves the two routes a successful FetchOTP touches.
 func otpServer(t *testing.T) *beanfun.BeanfunClient {
 	t.Helper()
 	return countingOTPServer(t, new(atomic.Int32))
 }
 
-// countingOTPServer is otpServer that also counts every request it receives.
 func countingOTPServer(t *testing.T, hits *atomic.Int32) *beanfun.BeanfunClient {
 	t.Helper()
 	const otpKey = "ABCD1234"
@@ -85,7 +81,6 @@ func countingOTPServer(t *testing.T, hits *atomic.Int32) *beanfun.BeanfunClient 
 	return client
 }
 
-// TestLauncherService_SpawnGame_SignatureRejectedAfterOTP_NeverCallsSpawnFn pins the second verification that runs once the OTP is in hand.
 func TestLauncherService_SpawnGame_SignatureRejectedAfterOTP_NeverCallsSpawnFn(t *testing.T) {
 	fake := withFakeSpawn(t)
 	withEnv(t, gameExeEnvVar, "")

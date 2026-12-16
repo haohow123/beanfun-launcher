@@ -115,7 +115,7 @@ func TestLauncherService_SpawnGame_MissingGameExe_WithSession_NeverCallsSpawnFn(
 
 	mgr := bgtask.New()
 	svc := NewLauncherService(withLoggedInSession(), mgr, nil)
-	*findCalls = 0 // NewLauncherService's own startup probe doesn't count
+	*findCalls = 0
 
 	err := svc.SpawnGame("1", beanfun.Account{SID: "s", SSN: "1", SName: "n"})
 	var le *LauncherError
@@ -138,7 +138,7 @@ func TestLauncherService_SpawnGameClean_MissingGameExe_WithSession_NeverCallsSpa
 
 	mgr := bgtask.New()
 	svc := NewLauncherService(withLoggedInSession(), mgr, nil)
-	*findCalls = 0 // NewLauncherService's own startup probe doesn't count
+	*findCalls = 0
 
 	err := svc.SpawnGameClean()
 	var le *LauncherError

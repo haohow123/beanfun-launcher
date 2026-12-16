@@ -7,23 +7,14 @@ import (
 	"time"
 )
 
-// emittedEvent records a single eventEmitFn call so tests can assert
-// the watcher emitted (or didn't) the expected payload.
 type emittedEvent struct {
 	name string
 	data any
 }
 
-// fakeWatcher swaps the four watcher indirection vars
-// (findGameWindowFn, windowPIDFn, waitForProcessExitFn, eventEmitFn)
-// with test-controlled functions. Same swap-and-restore pattern as
-// fakeSpawn in service_test.go.
 type fakeWatcher struct {
 	mu sync.Mutex
 
-	// hwndSeq is consumed by successive findGameWindow() calls; once
-	// exhausted, the last element is returned forever (so "never
-	// appears" cases pass []uintptr{0}).
 	hwndSeq     []uintptr
 	hwndCallIdx int
 
@@ -37,8 +28,6 @@ func (f *fakeWatcher) findGameWindow() uintptr {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if len(f.hwndSeq) == 0 {
-		// Phase 1 isn't supposed to call findGameWindow in the
-		// already-present-hwnd case; default 0 is safe if it does.
 		return 0
 	}
 	if f.hwndCallIdx >= len(f.hwndSeq) {
@@ -70,9 +59,6 @@ func (f *fakeWatcher) firstEmit() (emittedEvent, bool) {
 	return f.emits[0], true
 }
 
-// withFakeWatcher installs the test fakes + shortens the phase-1
-// timeout/poll so timeout cases finish in milliseconds instead of
-// waiting an actual minute. Restores everything on test cleanup.
 func withFakeWatcher(t *testing.T, fake *fakeWatcher) {
 	t.Helper()
 	origWindow := findGameWindowFn
@@ -102,7 +88,7 @@ func withFakeWatcher(t *testing.T, fake *fakeWatcher) {
 func TestRunGameWatcher_HappyPath(t *testing.T) {
 	done := make(chan struct{})
 	fake := &fakeWatcher{
-		hwndSeq: []uintptr{0, 5678}, // 0 first poll, then window appears
+		hwndSeq: []uintptr{0, 5678},
 		pidFn: func(hwnd uintptr) (uint32, error) {
 			if hwnd != 5678 {
 				t.Errorf("windowPIDFn got hwnd=%d, want 5678", hwnd)
@@ -125,7 +111,6 @@ func TestRunGameWatcher_HappyPath(t *testing.T) {
 		close(watcherDone)
 	}()
 
-	// Give the watcher time to find the window + enter phase 2.
 	time.Sleep(30 * time.Millisecond)
 	close(done)
 	<-watcherDone
@@ -148,7 +133,7 @@ func TestRunGameWatcher_HappyPath(t *testing.T) {
 
 func TestRunGameWatcher_Phase1Timeout(t *testing.T) {
 	fake := &fakeWatcher{
-		hwndSeq: []uintptr{0}, // never appears
+		hwndSeq: []uintptr{0},
 		pidFn: func(uintptr) (uint32, error) {
 			t.Error("windowPIDFn should not be called when window never appears")
 			return 0, nil
@@ -196,7 +181,6 @@ func TestRunGameWatcher_CtxCancelMidWait(t *testing.T) {
 		close(watcherDone)
 	}()
 
-	// Let phase 2 begin, then cancel mid-wait.
 	time.Sleep(20 * time.Millisecond)
 	cancel()
 	<-watcherDone
@@ -209,8 +193,6 @@ func TestRunGameWatcher_CtxCancelMidWait(t *testing.T) {
 func TestRunGameWatcher_AlreadyPresentHwnd(t *testing.T) {
 	done := make(chan struct{})
 	fake := &fakeWatcher{
-		// Phase 1 is skipped when initialHwnd != 0; hwndSeq stays
-		// empty to prove findGameWindow isn't called.
 		pidFn: func(hwnd uintptr) (uint32, error) {
 			if hwnd != 9999 {
 				t.Errorf("windowPIDFn got hwnd=%d, want 9999 (the initialHwnd)", hwnd)
