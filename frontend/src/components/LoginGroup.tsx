@@ -145,7 +145,14 @@ export function LoginGroup({ login, logoutPending, onLogout, renderCard }: Login
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon-sm" aria-expanded={expanded} aria-label={expanded ? `收合 ${login.label}` : `展開 ${login.label}`} onClick={toggle}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="aria-expanded:bg-transparent aria-expanded:hover:bg-muted"
+          aria-expanded={expanded}
+          aria-label={expanded ? `收合 ${login.label}` : `展開 ${login.label}`}
+          onClick={toggle}
+        >
           {expanded ? <ChevronDown /> : <ChevronRight />}
         </Button>
         {renderName()}

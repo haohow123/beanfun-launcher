@@ -231,6 +231,9 @@ export function SettingsPage() {
     if (options.isError) {
       return <p className="p-3 text-sm text-destructive">載入失敗:{friendlyError(options.error)}</p>
     }
+    if (options.data.length === 0) {
+      return <p className="p-3 text-sm text-muted-foreground">沒有可用的提示音，請按「加入音檔…」</p>
+    }
     const rows: ReactNode[] = []
     let lastGroup: string | undefined
     for (const opt of options.data) {
