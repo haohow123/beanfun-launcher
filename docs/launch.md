@@ -22,15 +22,17 @@ account into a running, logged-in game. The game-path checks are in
 
 ## The login check comes first
 
-Every entry point checks for a login before anything else: before the
-game path, before looking for a game window, before any request. Without
-one it returns `ErrLoginRequired`, so a logged-out user is told to log in,
-not to fix a game path they may not need to touch. `LaunchAccount` gets
-this from whichever of `Launch` and `SpawnGame` it calls.
+`SpawnGame`, `SpawnGameClean`, `Launch` and `GetOTP` check for a login
+before anything else: before the game path, before looking for a game
+window, before any request. Without one they return `ErrLoginRequired`,
+so a logged-out user is told to log in, not to fix a game path they may
+not need to touch. `LaunchAccount` only looks for a window and then
+calls `Launch` or `SpawnGame`, which run the check.
 
-Tests: `TestLauncherService_*_NoSession` and
-`TestLauncherService_*_GameExeMissing_NoSessionStillTakesPrecedence` in
-`internal/launcher/service_test.go`.
+Tests (`internal/launcher/service_test.go`): `_NoSession` for `Launch`,
+`SpawnGame` and `LaunchAccount`;
+`_GameExeMissing_NoSessionStillTakesPrecedence` for `Launch` and
+`SpawnGame`.
 
 ## A session that expires during a launch
 
@@ -45,6 +47,35 @@ again.
 
 Test: `TestLauncherService_SessionExpired_EndsOnlyTheSnapshotClient` in
 `internal/launcher/service_expired_test.go`.
+
+## Game exit watcher
+
+After a spawn, `runGameWatcher` (`internal/launcher/watcher.go`) tells the
+frontend when the game is gone by emitting `game:state-changed` with
+`Running: false`. It has two phases:
+
+1. Wait for the game window, polling every 500 ms for up to 60 s. If no
+   window appears, it emits `Running: false`, so the UI does not stay in
+   the running state `SpawnGame` reported. When the watcher starts with a
+   known window, this phase is skipped and the window is not looked up.
+2. Wait for the window's process to exit, then emit `Running: false`. If
+   the wait fails for any reason other than cancellation, it emits anyway.
+
+The watcher does not emit `Running: true`; `SpawnGame` already did. A
+cancelled watcher (a newer spawn replaced it, or the app is shutting
+down) returns without emitting.
+
+Tests: `TestRunGameWatcher_*` in `internal/launcher/watcher_test.go`.
+
+## Startup
+
+`NewLauncherService` looks for a game window, and if one is open, starts
+the exit watcher on it, so restarting the launcher while the game runs
+still ends in a correct state. That watcher can emit at once, so
+`main.go` must call `launcher.SetEventEmitter` before
+`launcher.NewLauncherService`; otherwise the event goes to the no-op
+emitter and is lost. `TestMainInstallsEmitterBeforeService` checks the
+order in `main.go`.
 
 ## Errors the frontend matches
 
