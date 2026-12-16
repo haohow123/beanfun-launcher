@@ -10,7 +10,6 @@ import (
 	"testing"
 )
 
-// finalizeMuxHooks lets tests override behaviour per step.
 type finalizeMuxHooks struct {
 	step1Status       int    // 0 = use 200
 	step2Status       int    // 0 = use 200
@@ -24,8 +23,6 @@ type finalizeMuxHooks struct {
 	step4BodyRecorded *string
 }
 
-// fullFinalizeMux stubs the 4 routes finalize touches. It allows the
-// test to inject failures per step and capture each request body.
 func fullFinalizeMux(t *testing.T, hooks *finalizeMuxHooks) *http.ServeMux {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -60,9 +57,6 @@ func fullFinalizeMux(t *testing.T, hooks *finalizeMuxHooks) *http.ServeMux {
 			if hooks.step3SetCookie {
 				http.SetCookie(w, &http.Cookie{Name: "bfWebToken", Value: "step3-token", Path: "/"})
 			}
-			// 200 is accepted by our finalize code (it accepts 2xx-3xx).
-			// Using 200 instead of 302 avoids a CI flake we observed
-			// with bare WriteHeader(302) responses (no Location set).
 			w.WriteHeader(http.StatusOK)
 			return
 		}
@@ -117,7 +111,6 @@ func TestFinalizeQRLogin_Step1HandshakeFailureSkipsRest(t *testing.T) {
 	if !errors.As(err, &le) || le.Kind != KindHTTP {
 		t.Errorf("got %v, want KindHTTP", err)
 	}
-	// steps 3+4 should never run after step 1 fails
 	if hooks.step3Recorder != nil {
 		t.Error("step 3 should have been skipped")
 	}
@@ -178,7 +171,6 @@ func TestFinalizeQRLogin_Step2Step3HeadersAndOrdering(t *testing.T) {
 	if hooks.step3Recorder == nil || hooks.step4Recorder == nil {
 		t.Fatal("step 3 or step 4 not recorded — ordering may have been off")
 	}
-	// Step 3's Referer should be LoginBase with trailing slash.
 	wantReferer := srv.URL + "/"
 	if got := hooks.step3Recorder.Header.Get("Referer"); got != wantReferer {
 		t.Errorf("step 3 Referer = %q, want %q", got, wantReferer)
@@ -213,7 +205,6 @@ func TestFinalizeQRLogin_Step4FormFields(t *testing.T) {
 	if got := form.Get("ServiceAccountSN"); got != "0" {
 		t.Errorf("step 4 ServiceAccountSN = %q, want 0", got)
 	}
-	// ServiceCode + ServiceRegion are present but empty
 	if _, ok := form["ServiceCode"]; !ok {
 		t.Error("step 4 missing ServiceCode field")
 	}
@@ -244,7 +235,6 @@ func TestFinalizeQRLogin_Step3FormCarriesScrapedFields(t *testing.T) {
 	if form.Get("AuthKey") != "AUTH_INNER_456" {
 		t.Errorf("step 3 AuthKey = %q, want AUTH_INNER_456 (inner from SendLogin)", form.Get("AuthKey"))
 	}
-	// btn_submit (type=submit) should be excluded by extractHiddenInputs
 	if _, ok := form["btn_submit"]; ok {
 		t.Error("step 3 form should not include submit button")
 	}

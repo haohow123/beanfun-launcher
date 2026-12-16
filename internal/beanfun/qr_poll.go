@@ -27,10 +27,6 @@ type qrCheckResponse struct {
 	ResultMessage *string `json:"ResultMessage"`
 }
 
-// pollQRLoginStatus runs one POST /QRLogin/CheckLoginStatus and
-// returns the dispatched outcome. The caller drives the poll cadence
-// (every 2 seconds is what the frontend uses). See
-// docs/beanfun-login-protocol.md § Step 3.
 func (c *BeanfunClient) pollQRLoginStatus(ctx context.Context, init *qrLoginInit) (qrPollOutcome, error) {
 	indexURL, err := c.loginURLWithSKey("Login/Index", init.SKey)
 	if err != nil {
