@@ -16,9 +16,6 @@ import (
 	"github.com/haohow123/beanfun-launcher/internal/bgtask"
 )
 
-// fullInitMux stubs the 3 routes needed for a complete StartQRLogin:
-// portal default.aspx → redirects to a URL carrying pSKey, plus the
-// two login.beanfun.com endpoints.
 func fullInitMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/beanfun_block/bflogin/default.aspx", func(w http.ResponseWriter, r *http.Request) {
@@ -36,10 +33,6 @@ func fullInitMux() *http.ServeMux {
 	return mux
 }
 
-// serviceTestMux composes init + poll + finalize stubs so that one
-// httptest server can drive a full poll sequence end-to-end.
-// pollResult is the ResultMessage to return; if "" the poll route is
-// not mounted (forces test to call only StartQRLogin).
 func serviceTestMux(pollResult string, setStep4Cookie bool) *http.ServeMux {
 	mux := fullInitMux()
 	if pollResult != "" {
@@ -47,7 +40,6 @@ func serviceTestMux(pollResult string, setStep4Cookie bool) *http.ServeMux {
 			writeJSON(w, pollResponseBody(pollResult))
 		})
 	}
-	// Finalize routes — only matter when poll says "Success".
 	mux.HandleFunc("/QRLogin/QRLogin", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
@@ -69,9 +61,6 @@ func serviceTestMux(pollResult string, setStep4Cookie bool) *http.ServeMux {
 	return mux
 }
 
-// pollSequenceMux serves one ResultMessage per poll call so a running loop can advance through
-// states; the last entry repeats. serviceTestMux serves a single fixed result and cannot express a
-// transition.
 func pollSequenceMux(results []string, setStep4Cookie bool) (*http.ServeMux, *atomic.Int32) {
 	var calls atomic.Int32
 	mux := serviceTestMux("", setStep4Cookie)
@@ -85,8 +74,6 @@ func pollSequenceMux(results []string, setStep4Cookie bool) (*http.ServeMux, *at
 	return mux, &calls
 }
 
-// newTickFixture builds a service plus a client and pendingQR without going through StartQRLogin, so
-// no heartbeat is registered and a test can drive qrPollTick with no concurrent tick racing it.
 func newTickFixture(t *testing.T, srv *httptest.Server) (*LoginService, *BeanfunClient, *qrLoginInit) {
 	t.Helper()
 	eps := stubEndpoints(t, srv)
@@ -137,8 +124,6 @@ func TestLoginService_StartQRLogin(t *testing.T) {
 
 func TestLoginService_QRStatus_NoActiveSession(t *testing.T) {
 	t.Parallel()
-	// No StartQRLogin → pendingQR is nil → expect Expired (a graceful
-	// signal for the frontend to call StartQRLogin again).
 	srv := httptest.NewServer(http.NewServeMux())
 	t.Cleanup(srv.Close)
 	s := NewLoginServiceWithEndpoints(stubEndpoints(t, srv), bgtask.New())
@@ -179,7 +164,6 @@ func TestLoginService_QRStatus_PollExpiredClearsState(t *testing.T) {
 	if pending != nil {
 		t.Error("pendingQR should be cleared after Expired")
 	}
-	// The cache keeps reporting Expired without another poll.
 	if got2 := s.QRStatusNow(); got2.Status != QRStatusExpired {
 		t.Errorf("after Expired, got %q, want %q (state should stay cleared)", got2.Status, QRStatusExpired)
 	}
@@ -197,7 +181,6 @@ func TestLoginService_QRStatus_PollApprovedRunsFinalize(t *testing.T) {
 	if got := s.QRStatusNow(); got.Status != QRStatusApproved {
 		t.Fatalf("got %q, want %q", got.Status, QRStatusApproved)
 	}
-	// Session must be stashed and carry the token from step 4.
 	_, sess := s.snapshot("1")
 	s.mu.Lock()
 	pending := s.pendingQR
@@ -211,7 +194,6 @@ func TestLoginService_QRStatus_PollApprovedRunsFinalize(t *testing.T) {
 	if pending != nil {
 		t.Error("pendingQR should be cleared after Approved")
 	}
-	// Stringer should redact secrets.
 	if strings.Contains(sess.String(), "FULL_FLOW_TOKEN") {
 		t.Error("Session.String() leaked WebToken")
 	}
@@ -223,8 +205,6 @@ func TestLoginService_QRStatus_PollServerError(t *testing.T) {
 	t.Cleanup(srv.Close)
 	s, client, init := newTickFixture(t, srv)
 
-	// An unrecognised message is not terminal: the loop keeps going and the cache carries the
-	// message. The LoginError kind does not survive the cache, and never crossed IPC either.
 	if delay := s.qrPollTick(context.Background(), 0, client, init); delay != qrPollInterval {
 		t.Errorf("delay = %v, want %v", delay, qrPollInterval)
 	}
@@ -261,8 +241,6 @@ func TestMintCooldown(t *testing.T) {
 	}
 }
 
-// TestArmCooldownIgnoresOtherErrors is the guard against locking the
-// button on every ordinary failure.
 func TestArmCooldownIgnoresOtherErrors(t *testing.T) {
 	withShortCooldown(t, time.Minute)
 	srv := httptest.NewServer(http.NewServeMux())
@@ -299,22 +277,15 @@ func TestStartQRLoginInCooldownMakesNoRequest(t *testing.T) {
 	s.armCooldownIfBlocked(ErrIPBlocked())
 
 	_, err := s.StartQRLogin()
-	// Errorf, not Fatalf: the request-count assertion below is the one
-	// this test exists for, and a Fatalf here would skip it.
 	var le *LoginError
 	if !errors.As(err, &le) || le.Kind != KindIPBlocked {
 		t.Errorf("got %v, want KindIPBlocked", err)
 	}
-	// The point of this test: refusing locally is worthless if the
-	// request still went out.
 	if got := requests.Load(); got != 0 {
 		t.Errorf("StartQRLogin issued %d request(s) while in cooldown, want 0", got)
 	}
 }
 
-// TestQRPollLoopStopsOnIPBlock replaces the old poll-in-cooldown test. The subject moved:
-// the loop, not the frontend, now owns the cadence, so what has to be true is that a blocked poll
-// ends the loop after exactly one request instead of re-arming the cooldown forever.
 func TestQRPollLoopStopsOnIPBlock(t *testing.T) {
 	withShortCooldown(t, time.Minute)
 
@@ -346,10 +317,6 @@ func TestQRPollLoopStopsOnIPBlock(t *testing.T) {
 	}
 }
 
-// TestKeepAliveTick covers the delay decision for all three response
-// shapes. The cooldown column is the point: true for a block and false
-// for a 500 is the difference between the block being noticed and the
-// block informing anything.
 func TestKeepAliveTick(t *testing.T) {
 	const echoPath = "/beanfun_block/generic_handlers/echo_token.ashx"
 	tests := []struct {
@@ -464,8 +431,6 @@ func TestKeepAliveTick(t *testing.T) {
 	}
 }
 
-// TestEndSessionIfCurrent_StaleClientIgnored: a tick from a superseded client must not log out the
-// login that replaced it.
 func TestEndSessionIfCurrent_StaleClientIgnored(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.NewServeMux())
@@ -510,7 +475,6 @@ func TestSessionEndedEventLiteral(t *testing.T) {
 	}
 }
 
-// TestKeepAliveIntervals pins the absolute cadence and the ordering the blocked interval exists for.
 func TestKeepAliveIntervals(t *testing.T) {
 	if keepAliveIntervalOK != 8*time.Minute {
 		t.Errorf("keepAliveIntervalOK = %v, want 8m", keepAliveIntervalOK)
@@ -525,8 +489,6 @@ func TestKeepAliveIntervals(t *testing.T) {
 		t.Errorf("blocked interval %v must exceed the healthy interval %v",
 			keepAliveIntervalBlocked, keepAliveIntervalOK)
 	}
-	// Shorter than the cooldown and every blocked ping would push it out again, which is the bug
-	// this replaced.
 	if keepAliveIntervalBlocked <= 60*time.Second {
 		t.Errorf("blocked interval %v must exceed the 60s cooldown", keepAliveIntervalBlocked)
 	}
@@ -536,9 +498,6 @@ func TestKeepAliveIntervals(t *testing.T) {
 	}
 }
 
-// TestArmCooldownOnlyExtends pins the extend-only rule: a caller arming a short cooldown must not
-// shorten one that is already longer. With a single 60s constant this is invisible today, so
-// without a test the rule would be free to regress.
 func TestArmCooldownOnlyExtends(t *testing.T) {
 	s := NewLoginService(bgtask.New())
 
@@ -557,8 +516,6 @@ func TestArmCooldownOnlyExtends(t *testing.T) {
 	}
 }
 
-// TestQRPollTick is the tick's contract. The delay column alone cannot tell approved from expired
-// (both end the loop), so status and error are asserted separately from it.
 func TestQRPollTick(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -602,8 +559,6 @@ func TestQRPollTick(t *testing.T) {
 	}
 }
 
-// TestQRPollTick_PendingThenApproved is the transition the old fixed-result mux could not express:
-// the same loop must keep polling on Wait Login and then finish the login when the answer changes.
 func TestQRPollTick_PendingThenApproved(t *testing.T) {
 	t.Parallel()
 	mux, polls := pollSequenceMux([]string{"Wait Login", "Success"}, true)
@@ -633,15 +588,12 @@ func TestQRPollTick_PendingThenApproved(t *testing.T) {
 	}
 }
 
-// TestQRPollTick_StaleGenerationDiscarded covers the window bgtask.Stop leaves open: it cancels
-// without waiting, so a tick from a superseded attempt can still finish and must not write.
 func TestQRPollTick_StaleGenerationDiscarded(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(serviceTestMux("Success", true))
 	t.Cleanup(srv.Close)
 	s, client, init := newTickFixture(t, srv)
 
-	// A newer attempt has started since this tick was registered.
 	s.mu.Lock()
 	s.qrGeneration = 5
 	s.mu.Unlock()
@@ -660,8 +612,6 @@ func TestQRPollTick_StaleGenerationDiscarded(t *testing.T) {
 	}
 }
 
-// TestReset_DiscardsInFlightQRApproval covers a QR tick that captured its generation before Reset
-// and finishes after it: the approval must be dropped instead of reviving the session.
 func TestReset_DiscardsInFlightQRApproval(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(serviceTestMux("Success", true))
@@ -683,8 +633,6 @@ func TestReset_DiscardsInFlightQRApproval(t *testing.T) {
 	}
 }
 
-// TestCancelQRLogin_DiscardsInFlightApprovalAndKeepsLogins covers the back button: an approval that
-// finishes after the cancel must not be installed, and the logins already present stay as they were.
 func TestCancelQRLogin_DiscardsInFlightApprovalAndKeepsLogins(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(serviceTestMux("Success", true))
@@ -712,8 +660,6 @@ func TestCancelQRLogin_DiscardsInFlightApprovalAndKeepsLogins(t *testing.T) {
 	}
 }
 
-// TestQRErrorState_ScrubsCredentials pins the one thing on this path that could leak: a transport
-// error carries the full request URL, and that URL's query is where the session key lives.
 func TestQRErrorState_ScrubsCredentials(t *testing.T) {
 	t.Parallel()
 	prev := QRState{Status: QRStatusPending}
@@ -735,8 +681,6 @@ func TestQRErrorState_ScrubsCredentials(t *testing.T) {
 		t.Errorf("Error = %q, want the redaction marker", got.Error)
 	}
 
-	// A bare url.Error is the case ScrubCredentials alone has to catch: ErrHTTP redacts the URL in
-	// place at construction, so anything already wrapped is safe without this call.
 	raw := &url.Error{
 		Op:  "Post",
 		URL: "https://tw.newlogin.beanfun.com/QRLogin/CheckLoginStatus?pSKey=SECRET456",
@@ -747,8 +691,6 @@ func TestQRErrorState_ScrubsCredentials(t *testing.T) {
 	}
 }
 
-// TestQRStatusNowMakesNoRequest is the claim: the read side is a cache lookup, so the
-// frontend's existing 2s refetch costs nothing.
 func TestQRStatusNowMakesNoRequest(t *testing.T) {
 	t.Parallel()
 	var requests atomic.Int32
@@ -779,8 +721,6 @@ func TestQRStateChangedEventLiteral(t *testing.T) {
 	}
 }
 
-// TestOnQRStateChanged_PayloadIsScrubbed is the one security check on the push path: the payload's
-// error string is the only field that could carry a session key to the frontend.
 func TestOnQRStateChanged_PayloadIsScrubbed(t *testing.T) {
 	t.Parallel()
 	var got []QRState
@@ -804,8 +744,6 @@ func TestOnQRStateChanged_PayloadIsScrubbed(t *testing.T) {
 	}
 }
 
-// TestOnQRStateChanged_SuppressesRepeats covers the push-shaped-poll trap: an unscanned QR answers
-// Wait Login every tick, and emitting each one would be the poll we just removed.
 func TestOnQRStateChanged_SuppressesRepeats(t *testing.T) {
 	t.Parallel()
 	var calls int
@@ -826,8 +764,6 @@ func TestOnQRStateChanged_SuppressesRepeats(t *testing.T) {
 	}
 }
 
-// TestOnQRStateChanged_StaleGenerationDoesNotEmit pairs with the write guard: a superseded tick must
-// not push either.
 func TestOnQRStateChanged_StaleGenerationDoesNotEmit(t *testing.T) {
 	t.Parallel()
 	var calls int

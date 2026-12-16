@@ -120,7 +120,9 @@ Otherwise pass the input through verbatim.
 
 ## Step 3 — `QRLogin/CheckLoginStatus`
 
-Polled every 2 seconds by the frontend while the QR is on screen.
+Polled every 2 seconds by the backend until the login ends or the QR
+attempt is cancelled; see
+[qr-login-polling.md](qr-login-polling.md).
 
 ```
 POST https://login.beanfun.com/QRLogin/CheckLoginStatus
@@ -157,6 +159,9 @@ Dispatch:
 ## Step 4 — `QRLogin/QRLogin`
 
 Plain handshake — primes server-side session state. Body is discarded.
+
+Steps 4–7 run in order, and the first one that fails ends the finalize:
+the later steps are not sent.
 
 ```
 GET https://login.beanfun.com/QRLogin/QRLogin

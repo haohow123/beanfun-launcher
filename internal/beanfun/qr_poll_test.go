@@ -101,7 +101,6 @@ func TestPollQRLoginStatus_VerificationTokenHeader(t *testing.T) {
 			var sent bool
 			c, _ := newTestClient(t, pollStubMux(func(w http.ResponseWriter, r *http.Request) {
 				_, sent = r.Header["Requestverificationtoken"]
-				// fallback: normalised lookup
 				if v := r.Header.Get("RequestVerificationToken"); v != "" {
 					captured = v
 					sent = true

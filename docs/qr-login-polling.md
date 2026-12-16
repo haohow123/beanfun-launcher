@@ -1,0 +1,103 @@
+# QR login: polling, IP-lock cooldown and keep-alive
+
+How the launcher waits for a QR scan, backs off when beanfun locks the IP,
+and keeps a login alive. The code is in `internal/beanfun/service.go`. The
+requests themselves are described in
+[beanfun-login-protocol.md](beanfun-login-protocol.md).
+
+## The poll loop
+
+`StartQRLogin` fetches a new QR and registers the `beanfun-qr-poll`
+heartbeat (`internal/bgtask`). The heartbeat polls `CheckLoginStatus`
+right away, then every 2 seconds, with a 30-second timeout per poll.
+Starting a new QR stops only the previous QR loop; existing logins and
+their keep-alives stay.
+
+The backend owns the cadence. The frontend does not poll:
+
+- `QRStatusNow` returns the cached state and sends no request, so calling
+  it costs nothing.
+- Every change is pushed as the `beanfun:qr-state-changed` event. The
+  frontend still reads `QRStatusNow` once, because a change can be pushed
+  before its listener is registered.
+
+Before the first `StartQRLogin`, and after a cancel or reset, the state is
+`expired`, which tells the frontend to call `StartQRLogin`.
+
+What each poll does:
+
+| Result | State | Loop |
+|---|---|---|
+| `Wait Login` | `pending` | keeps polling |
+| `Failed` | `retry` | keeps polling |
+| `Token Expired` | `expired` | ends; the cached state stays `expired` with no further request |
+| `Success`, login installed | `approved` | ends |
+| `Success`, but 5 logins already exist and none has the same account | previous status + error | ends |
+| `Success`, but finalizing fails | previous status + error | keeps polling, unless the failure is an IP lock |
+| Unknown or missing `ResultMessage`, bad JSON, transport error | previous status + error | keeps polling |
+| IP lock (`KindIPBlocked`) | previous status + error | ends after that one request, and arms the cooldown |
+
+The loop's return value only says whether to poll again; `approved` and
+`expired` both end the loop, so the state is what tells them apart.
+
+The state carries a status and an error string, never the `LoginError`
+kind. The error string is the only field that could carry a session key
+to the frontend, so it goes through `ScrubCredentials` (see
+[logging.md](logging.md)).
+
+## Push events
+
+A state is pushed only when it differs from the last one. An unscanned QR
+answers `Wait Login` on every poll, and pushing each one would be a poll
+in another form.
+
+## Superseded attempts
+
+`StartQRLogin`, `CancelQRLogin` and `Reset` each start a new generation,
+and a poll belongs to the generation it was registered in.
+`bgtask.Stop` cancels a poll without waiting for it, so a poll can finish
+after its attempt was replaced. A poll from an older generation:
+
+- writes no state and pushes no event;
+- does not install its login, even when beanfun approved it, and logs a
+  warning instead;
+- on `Token Expired`, does not clear the newer attempt's pending QR.
+
+`CancelQRLogin` is the back button: it ends the QR attempt and keeps the
+existing logins. `Reset` also logs out every login.
+
+## IP-lock cooldown
+
+When beanfun answers with its IP-lock page at any step (session key, QR
+init, poll, finalize, or a keep-alive ping), the launcher arms a 60-second
+cooldown. The lock itself clears in 2–3 minutes. While the cooldown runs,
+`StartQRLogin` returns the IP-lock error without sending any request:
+refusing locally is pointless if the request still goes out.
+
+- Only `KindIPBlocked` arms it. Other failures (missing session key,
+  login required, session expired, transport errors) do not, or every
+  ordinary failure would lock the QR button.
+- Arming only extends: a shorter cooldown never shortens a longer one
+  that is already running.
+
+## Keep-alive
+
+Each login has its own heartbeat, `beanfun-keepalive:<login id>`, which
+pings `echo_token.ashx` (see the protocol's § Keep-alive). After each
+ping:
+
+| Ping result | Next ping | Cooldown | Login |
+|---|---|---|---|
+| Logged in | 8 min | no | kept |
+| Logged out | none, the loop ends | no | ended, `beanfun:session-ended` with reason `expired` |
+| Any other error, such as HTTP 500 | 10 s | no | kept |
+| IP lock | 10 min | armed | kept, since the lock clears on its own |
+
+The 10-minute blocked interval must stay longer than the 60-second
+cooldown, so a new QR login is possible once the cooldown ends instead of
+every blocked ping pushing it out again. It must also stay longer than
+the healthy and failure intervals, so a block always backs off.
+
+A ping ends a login only if that login still uses the client the ping
+came from. Scanning the same account again replaces its client, and a
+ping still running on the old client must not log out the new one.

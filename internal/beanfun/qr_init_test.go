@@ -10,8 +10,6 @@ import (
 	"testing"
 )
 
-// initStubMux creates a mux with /Login/Index and /Login/InitLogin
-// handlers wired up. Either may be nil to fall through to 404.
 func initStubMux(indexHandler, initLoginHandler http.HandlerFunc) *http.ServeMux {
 	mux := http.NewServeMux()
 	if indexHandler != nil {
