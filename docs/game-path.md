@@ -12,7 +12,8 @@ the settings page saves one. The code is in `internal/launcher`
 1. The `BEANFUN_GAME_EXE` environment variable.
 2. The path saved on the settings page.
 3. The registry: `HKLM\SOFTWARE\Gamania\MAPLESTORY`, value `Path`, which
-   holds the install folder. The launcher appends `MapleStory.exe`.
+   holds the install folder. The launcher appends `MapleStory.exe`. The
+   macOS dev build has no registry, so this source never has a value there.
 
 Each source is used on its own. The environment variable wins whether or
 not the registry has a value, so its lookup must never wait on a registry
@@ -40,8 +41,10 @@ set `OK=false` with a problem code. They run in this order and stop at the
 first failure:
 
 1. Empty path: `no game path`.
-2. Not a local path (`localpath.Check`: a drive-letter path on a local
-   drive, so no UNC share or mapped network drive): `not a local file`.
+2. Not a local path: `not a local file`. On Windows `localpath.Check`
+   accepts only a drive-letter path on a local drive, so no UNC share or
+   mapped network drive. The macOS dev build accepts any absolute path
+   that does not start with `//`.
 3. The extension is not `.exe`, compared without case, so
    `MapleStory.EXE` passes and `.lnk`, `.url` and `.bat` fail:
    `game path is not an exe`. This needs only the string, no disk access.
@@ -63,6 +66,11 @@ A path that passes can still carry warnings, which do not change `OK`:
 - `game data not found`: the folder has neither a `Data` folder nor a
   `Data.wz` file.
 
+Before a launch, `SpawnGame` and `SpawnGameClean` run the check through
+`resolveCheckedGameExe`, after the login check and before looking for an
+open game window or starting the game. A failed check ends the launch
+there.
+
 `errFromGameCheck` turns each problem code into the matching
 `LauncherError`, so the settings page and a launch report the same error
 for the same cause.
@@ -72,8 +80,8 @@ for the same cause.
 `SetGamePath` cleans the value (see above), then:
 
 - An empty value clears the saved path.
-- A value that is not a local path, or does not end in `.exe`, is rejected
-  and nothing is saved.
+- A value that fails `localpath.Check` (step 2 above), or does not end in
+  `.exe`, is rejected and nothing is saved.
 - Otherwise it saves `filepath.Clean` of the value.
 
 It does not require the file to exist. The test button and the guard
