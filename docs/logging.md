@@ -39,8 +39,9 @@ is logged as its length.
 
 - **Account IDs** go through `MaskSID`, which keeps the last four
   characters, or none for an ID of four characters or fewer. That
-  covers game accounts and the Beanfun account ID logged as
-  `main_account_id` when a sign-in completes.
+  covers game accounts, the Beanfun account ID logged as
+  `main_account_id` when a sign-in completes, and the `AccountID` in
+  `Session.String()`.
 - **Local file paths and signer details**: the game executable, the
   WAV files you added, the settings file, and the game executable's
   signature check result.

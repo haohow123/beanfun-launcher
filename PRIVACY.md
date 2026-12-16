@@ -51,9 +51,9 @@ personal data beyond what is strictly required to operate.
   or `%LOCALAPPDATA%\beanfun-launcher\` (Windows) records
   operational events with all token values redacted. Each sign-in
   records the last four characters of the Beanfun account ID
-  (`MainAccountID`, which Beanfun returns after sign-in), enough to
-  tell your logins apart without naming the account. The file is
-  local — never uploaded, never shared.
+  (`MainAccountID`, which Beanfun returns after sign-in), or none for
+  an ID of four characters or fewer, so the log does not name the
+  account. The file is local — never uploaded, never shared.
 - **Settings file** at `~/Library/Application Support/beanfun-launcher/settings.json`
   (macOS) or `%APPDATA%\beanfun-launcher\settings.json` (Windows)
   stores the chosen alert sound, the paths of WAV files you added,
