@@ -127,6 +127,13 @@ Four custom subagents live in `.claude/agents/`:
 - **test-writer** — table-driven Go test generator. Invoke when adding test coverage.
 - **ui-designer** — read-only UI design proposals and reviews, with the `frontend-design` skill preloaded. Invoke before changing how a screen looks and again on the screenshots afterwards. The skill comes from the `frontend-design` plugin, which is installed per machine, not in this repo; without it the agent works from DESIGN.md alone and says so.
 
+## Token budget
+
+Tokens are limited, and a subagent review costs more than a turn of the main conversation.
+
+- Scale reviews to risk. A PR that changes only docs or test comments gets one reviewer, on sonnet. A pure CSS or copy change gets no separate reviewer: run the checks and have `ui-designer` review the screenshots. A change touching credentials, network or privileges keeps the full review, including `security-reviewer`.
+- After a PR merges, write the next step down where a new session will find it, then tell me this is a good point to `/clear`.
+
 ## Out of scope
 
 - Cross-platform support (macOS is dev-only; Linux not targeted)
