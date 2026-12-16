@@ -9,7 +9,6 @@ import (
 	"github.com/haohow123/beanfun-launcher/internal/localpath"
 )
 
-// fakeStore is an in-memory PrefsStore for Service tests.
 type fakeStore struct {
 	prefs   Prefs
 	saveErr error
@@ -27,7 +26,6 @@ func (f *fakeStore) SavePrefs(p Prefs) error {
 	return nil
 }
 
-// withFakeCatalog swaps listBuiltinFn, restoring it in t.Cleanup.
 func withFakeCatalog(t *testing.T, names []string, err error) {
 	t.Helper()
 	orig := listBuiltinFn
@@ -35,8 +33,6 @@ func withFakeCatalog(t *testing.T, names []string, err error) {
 	t.Cleanup(func() { listBuiltinFn = orig })
 }
 
-// withAllStatsMissing swaps statFn to report every path as not found,
-// restoring it in t.Cleanup.
 func withAllStatsMissing(t *testing.T) {
 	t.Helper()
 	orig := statFn
@@ -69,7 +65,6 @@ func TestService_Options(t *testing.T) {
 	}
 }
 
-// Windows Logon stays first in its group even though it sorts after Windows Background.
 func TestService_Options_GroupsAndOrdersBuiltins(t *testing.T) {
 	withFakeCatalog(t, []string{
 		"tada.wav", "Alarm02.wav", "Windows Background.wav", "Ring01.wav",
@@ -160,8 +155,6 @@ func TestService_Select_SaveError(t *testing.T) {
 	}
 }
 
-// TestService_Select_DefaultNotSelectable asserts KindDefault (the internal
-// SystemDefault fallback) cannot be chosen through Select.
 func TestService_Select_DefaultNotSelectable(t *testing.T) {
 	withFakeCatalog(t, nil, nil)
 	store := &fakeStore{}
@@ -176,9 +169,6 @@ func TestService_Select_DefaultNotSelectable(t *testing.T) {
 	}
 }
 
-// TestService_Select_BuiltinCaseInsensitiveStoresCatalogCasing asserts a
-// case-insensitive builtin match persists the catalogue's own file-name
-// casing, not whatever casing the caller passed in.
 func TestService_Select_BuiltinCaseInsensitiveStoresCatalogCasing(t *testing.T) {
 	withFakeCatalog(t, []string{"Alarm01.wav"}, nil)
 	svc := NewService(&fakeStore{})
@@ -206,8 +196,6 @@ func TestService_Preview(t *testing.T) {
 	}
 }
 
-// writeWAV writes a minimal valid RIFF/WAVE file under t.TempDir() and
-// returns its absolute path.
 func writeWAV(t *testing.T, name string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), name)
@@ -350,9 +338,6 @@ func TestService_AddCustom_RejectsSymlink(t *testing.T) {
 	}
 }
 
-// TestService_CustomSymlink_Missing asserts a symlink already in the saved
-// Custom list (bypassing AddCustom) is reported Missing without statFn ever
-// resolving through it.
 func TestService_CustomSymlink_Missing(t *testing.T) {
 	withFakeCatalog(t, nil, nil)
 	target := writeWAV(t, "real.wav")
@@ -468,9 +453,6 @@ func TestNewService_SanitizesUNCFromPrefs(t *testing.T) {
 	}
 }
 
-// TestNewService_KindDefaultBecomesDefaultSound asserts a persisted
-// KindDefault selection (from before this Kind was removed from the UI) is
-// sanitized into DefaultSound on load.
 func TestNewService_KindDefaultBecomesDefaultSound(t *testing.T) {
 	withFakeCatalog(t, nil, nil)
 	store := &fakeStore{prefs: Prefs{Selected: Sound{Kind: KindDefault}}}
@@ -481,10 +463,6 @@ func TestNewService_KindDefaultBecomesDefaultSound(t *testing.T) {
 	}
 }
 
-// TestNewService_SanitizesDotDotAndDedupesCustom asserts sanitizePrefs Cleans
-// a "/a/../ding.wav"-shaped entry to its canonical form, that a second entry
-// differing only by case dedupes against it, and that the cleaned path (not
-// the raw dotted one) is what RemoveCustom and Selected agree on.
 func TestNewService_SanitizesDotDotAndDedupesCustom(t *testing.T) {
 	withFakeCatalog(t, nil, nil)
 	clean := writeWAV(t, "ding.wav")
@@ -627,9 +605,6 @@ func TestService_RemoveCustom_SaveError(t *testing.T) {
 	}
 }
 
-// TestService_AddCustom_CaseInsensitiveDuplicate swaps localpath.CheckFn,
-// validateWAVFn, and localpath.LstatFn so a Windows-style drive path can be
-// exercised (and deduped case-insensitively) without a matching file on disk.
 func TestService_AddCustom_CaseInsensitiveDuplicate(t *testing.T) {
 	withFakeCatalog(t, nil, nil)
 	origCheck := localpath.CheckFn
@@ -667,8 +642,6 @@ func TestService_AddCustom_CaseInsensitiveDuplicate(t *testing.T) {
 	}
 }
 
-// TestService_Select_CustomCaseInsensitive asserts checkSelectableLocked's
-// custom-list lookup matches regardless of case, matching Windows path semantics.
 func TestService_Select_CustomCaseInsensitive(t *testing.T) {
 	withFakeCatalog(t, nil, nil)
 	origCheck := localpath.CheckFn
@@ -684,8 +657,6 @@ func TestService_Select_CustomCaseInsensitive(t *testing.T) {
 	}
 }
 
-// TestService_RemoveCustom_SelectedCaseInsensitive asserts RemoveCustom
-// clears a selection that differs from the removed path only by case.
 func TestService_RemoveCustom_SelectedCaseInsensitive(t *testing.T) {
 	withFakeCatalog(t, nil, nil)
 	origCheck := localpath.CheckFn
@@ -712,9 +683,6 @@ func TestService_RemoveCustom_SelectedCaseInsensitive(t *testing.T) {
 	}
 }
 
-// TestService_PlaySelected_DefaultFailureDoesNotRetry asserts that when the
-// selection already is DefaultSound and it fails to play, PlaySelected goes
-// straight to the SystemDefault alias instead of replaying DefaultSound.
 func TestService_PlaySelected_DefaultFailureDoesNotRetry(t *testing.T) {
 	withFakeCatalog(t, nil, nil)
 	origPlay := playFn
@@ -747,11 +715,6 @@ func TestService_PlaySelected_DefaultFailureDoesNotRetry(t *testing.T) {
 	}
 }
 
-// TestService_CustomBecomesRemoteAfterLoad asserts the local-drive check is
-// re-evaluated live (not just cached from sanitizePrefs at load time): once
-// localpath.IsRemoteDriveFn starts reporting the drive as remote, Options/Selected mark
-// the entry Missing without ever calling statFn, and PlaySelected falls back
-// to the default sound.
 func TestService_CustomBecomesRemoteAfterLoad(t *testing.T) {
 	withFakeCatalog(t, nil, nil)
 	calls := withFakePlayer(t, "/media/dir")
@@ -776,7 +739,6 @@ func TestService_CustomBecomesRemoteAfterLoad(t *testing.T) {
 	}}
 	svc := NewService(store)
 
-	// Simulate the drive turning into a mapped network drive after load.
 	localpath.IsRemoteDriveFn = func(string) bool { return true }
 
 	opts, err := svc.Options()
@@ -828,10 +790,6 @@ func TestService_PlaySelected_MissingFallsBackToDefault(t *testing.T) {
 	}
 }
 
-// TestService_PlaySelected_DefaultAlsoUnplayableFallsBackToSystemDefault
-// asserts that when the selected sound is missing AND DefaultSound
-// (Windows Logon.wav) itself fails to play, PlaySelected cascades to the
-// SystemDefault alias as the final fallback.
 func TestService_PlaySelected_DefaultAlsoUnplayableFallsBackToSystemDefault(t *testing.T) {
 	withFakeCatalog(t, nil, nil)
 	withAllStatsMissing(t)
