@@ -11,7 +11,6 @@ import (
 
 var errTestUnreadable = errors.New("settings: file unreadable")
 
-// scriptedStore returns loadErrs[i] on the i-th LoadPrefs call (nil past the end) and the real prefs otherwise.
 type scriptedStore struct {
 	fakeStore
 	real     Prefs

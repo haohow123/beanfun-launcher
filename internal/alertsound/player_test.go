@@ -9,14 +9,11 @@ import (
 	"github.com/haohow123/beanfun-launcher/internal/localpath"
 )
 
-// call records one playFn invocation.
 type call struct {
 	target string
 	alias  bool
 }
 
-// withFakePlayer swaps playFn/mediaDirFn with test-controlled fakes reporting
-// to the returned slice, restoring the originals in t.Cleanup.
 func withFakePlayer(t *testing.T, dir string) *[]call {
 	t.Helper()
 	origPlay := playFn
@@ -39,7 +36,6 @@ func withFakePlayer(t *testing.T, dir string) *[]call {
 func TestPlay(t *testing.T) {
 	const dir = "/media/dir"
 	withFakeLstat(t, func(string) (os.FileInfo, error) { return fakeFileInfo{}, nil })
-	// A host-native absolute path: a Unix one is rejected by the Windows local-path rule.
 	customPath := filepath.Join(t.TempDir(), "ding.wav")
 
 	tests := []struct {
@@ -88,8 +84,6 @@ func TestPlay(t *testing.T) {
 	}
 }
 
-// TestPlay_CustomUNC_WindowsRules exercises the real Windows UNC rejection
-// via localpath.CheckWindowsPath, not IsAbs's accidental false-on-Unix.
 func TestPlay_CustomUNC_WindowsRules(t *testing.T) {
 	origCheck := localpath.CheckFn
 	localpath.CheckFn = localpath.CheckWindowsPath
@@ -106,8 +100,6 @@ func TestPlay_CustomUNC_WindowsRules(t *testing.T) {
 	}
 }
 
-// TestPlay_CustomSymlink_Rejected asserts resolve's KindCustom branch rejects
-// a symlink before it ever reaches playFn.
 func TestPlay_CustomSymlink_Rejected(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "real.wav")
