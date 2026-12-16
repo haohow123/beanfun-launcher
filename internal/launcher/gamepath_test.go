@@ -2,8 +2,6 @@ package launcher
 
 import "testing"
 
-// withFakeRegistry swaps the package-level registry probe for the
-// test, with automatic restore via t.Cleanup.
 func withFakeRegistry(t *testing.T, value string, found bool) {
 	t.Helper()
 	orig := readGameExeFromRegistryFn
@@ -21,9 +19,6 @@ func TestResolveGameExe_EnvVarWins(t *testing.T) {
 	}
 }
 
-// TestResolveGameExe_SettingBeatsRegistry pins that the settings-page path
-// beats the registry, so swapping resolveGameExe's setting/registry
-// branches fails it.
 func TestResolveGameExe_SettingBeatsRegistry(t *testing.T) {
 	withEnv(t, gameExeEnvVar, "")
 	withFakeRegistry(t, `C:\registry\path.exe`, true)
@@ -54,9 +49,6 @@ func TestResolveGameExe_NoneFound(t *testing.T) {
 	}
 }
 
-// TestResolveGameExe_EnvVar_TrimsAndUnquotes pins resolveGameExe cleaning up
-// a BEANFUN_GAME_EXE value a user set from a shell with surrounding
-// whitespace or a quoted path.
 func TestResolveGameExe_EnvVar_TrimsAndUnquotes(t *testing.T) {
 	withEnv(t, gameExeEnvVar, `  "C:\custom\path.exe"  `)
 	withFakeRegistry(t, "", false)
@@ -68,9 +60,6 @@ func TestResolveGameExe_EnvVar_TrimsAndUnquotes(t *testing.T) {
 }
 
 func TestResolveGameExe_EnvVarBeatsRegistryEvenIfRegistryEmpty(t *testing.T) {
-	// Sanity: env-var-set path wins even if the registry probe would
-	// return false. Stops anyone "fixing" the resolver by accidentally
-	// gating env-var resolution on a registry hit.
 	withEnv(t, gameExeEnvVar, `D:\override.exe`)
 	withFakeRegistry(t, "", false)
 

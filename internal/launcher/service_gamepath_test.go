@@ -11,7 +11,6 @@ import (
 	"github.com/haohow123/beanfun-launcher/internal/localpath"
 )
 
-// fakeGamePathStore is an in-memory GamePathStore for Service tests.
 type fakeGamePathStore struct {
 	path string
 }
@@ -23,13 +22,10 @@ func (f *fakeGamePathStore) SaveGameExePath(p string) error {
 	return nil
 }
 
-// fakeLoginSnapshotter returns a fixed, non-nil client/session pair so a
-// test can reach Spawn*'s game-path guard without a real Beanfun login.
 type fakeLoginSnapshotter struct {
 	client  *beanfun.BeanfunClient
 	session *beanfun.Session
-	// byID, when set, overrides client per loginID.
-	byID map[string]*beanfun.BeanfunClient
+	byID    map[string]*beanfun.BeanfunClient
 }
 
 func (f fakeLoginSnapshotter) Snapshot(loginID string) (*beanfun.BeanfunClient, *beanfun.Session) {
@@ -43,14 +39,10 @@ func (f fakeLoginSnapshotter) EndSessionIfCurrent(string, *beanfun.BeanfunClient
 
 func (f fakeLoginSnapshotter) HasLogin() bool { return f.client != nil || len(f.byID) > 0 }
 
-// withLoggedInSession returns a loginSnapshotter whose Snapshot() always
-// reports a non-nil client and session.
 func withLoggedInSession() loginSnapshotter {
 	return fakeLoginSnapshotter{client: &beanfun.BeanfunClient{}, session: &beanfun.Session{}}
 }
 
-// withCountingFindGameWindow swaps findGameWindowFn for a call-counting
-// stub returning 0, restoring the original via t.Cleanup.
 func withCountingFindGameWindow(t *testing.T) *int {
 	t.Helper()
 	orig := findGameWindowFn
@@ -74,7 +66,6 @@ func withLocalGameExe(t *testing.T) string {
 	return path
 }
 
-// TestLauncherService_ResolveCheckedGameExe_Missing pins the gate firing without a live session.
 func TestLauncherService_ResolveCheckedGameExe_Missing(t *testing.T) {
 	withEnv(t, gameExeEnvVar, "")
 	withFakeRegistry(t, "", false)
@@ -116,7 +107,6 @@ func TestLauncherService_ResolveCheckedGameExe_OK(t *testing.T) {
 	}
 }
 
-// TestLauncherService_SpawnGame_MissingGameExe_WithSession_NeverCallsSpawnFn pins the game-path guard firing when a session is present.
 func TestLauncherService_SpawnGame_MissingGameExe_WithSession_NeverCallsSpawnFn(t *testing.T) {
 	fake := withFakeSpawn(t)
 	withEnv(t, gameExeEnvVar, "")
@@ -140,7 +130,6 @@ func TestLauncherService_SpawnGame_MissingGameExe_WithSession_NeverCallsSpawnFn(
 	}
 }
 
-// TestLauncherService_SpawnGameClean_MissingGameExe_WithSession_NeverCallsSpawnFn mirrors the SpawnGame test above against SpawnGameClean.
 func TestLauncherService_SpawnGameClean_MissingGameExe_WithSession_NeverCallsSpawnFn(t *testing.T) {
 	fake := withFakeSpawn(t)
 	withEnv(t, gameExeEnvVar, "")
@@ -188,10 +177,6 @@ func TestLauncherService_GamePath(t *testing.T) {
 	}
 }
 
-// TestLauncherService_GamePath_InvalidSetting_NotLocal_NoFallbackToRegistry
-// pins that an invalid persisted setting is surfaced as a failing check
-// against the setting itself, rather than silently falling back to a
-// working registry detection.
 func TestLauncherService_GamePath_InvalidSetting_NotLocal_NoFallbackToRegistry(t *testing.T) {
 	withEnv(t, gameExeEnvVar, "")
 	withFakeRegistry(t, `C:\registry\MapleStory.exe`, true)
@@ -248,8 +233,6 @@ func TestLauncherService_SetGamePath_RejectsUNC(t *testing.T) {
 	}
 }
 
-// TestLauncherService_SetGamePath_RejectsNonExe pins SetGamePath rejecting a
-// path whose extension isn't .exe without persisting it.
 func TestLauncherService_SetGamePath_RejectsNonExe(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "MapleStory.lnk")
@@ -272,7 +255,6 @@ func TestLauncherService_SetGamePath_RejectsNonExe(t *testing.T) {
 	}
 }
 
-// TestLauncherService_SetGamePath_SavesCleaned uses a host-native dirty path so the cleanup assertion holds on every CI host.
 func TestLauncherService_SetGamePath_SavesCleaned(t *testing.T) {
 	dir := t.TempDir()
 	want := filepath.Join(dir, "MapleStory.exe")
@@ -294,9 +276,6 @@ func TestLauncherService_SetGamePath_SavesCleaned(t *testing.T) {
 	}
 }
 
-// TestLauncherService_SetGamePath_TrimsWhitespace pins SetGamePath trimming
-// surrounding whitespace before the localpath check and save, since a
-// pasted path commonly carries it.
 func TestLauncherService_SetGamePath_TrimsWhitespace(t *testing.T) {
 	path := withLocalGameExe(t)
 	store := &fakeGamePathStore{}
@@ -312,9 +291,6 @@ func TestLauncherService_SetGamePath_TrimsWhitespace(t *testing.T) {
 	}
 }
 
-// TestLauncherService_SetGamePath_UnquotesExplorerPath pins SetGamePath
-// stripping the double quotes Explorer's "Copy as path" wraps around a path,
-// so the saved value is still recognised as a local file.
 func TestLauncherService_SetGamePath_UnquotesExplorerPath(t *testing.T) {
 	path := withLocalGameExe(t)
 	store := &fakeGamePathStore{}
@@ -344,9 +320,6 @@ func TestLauncherService_TestGamePath_ExplicitPath(t *testing.T) {
 	}
 }
 
-// TestLauncherService_TestGamePath_TrimsWhitespace pins TestGamePath
-// trimming surrounding whitespace off an explicit candidate path before
-// checking it.
 func TestLauncherService_TestGamePath_TrimsWhitespace(t *testing.T) {
 	path := withLocalGameExe(t)
 	mgr := bgtask.New()
@@ -359,8 +332,6 @@ func TestLauncherService_TestGamePath_TrimsWhitespace(t *testing.T) {
 	}
 }
 
-// TestLauncherService_TestGamePath_UnquotesExplorerPath pins TestGamePath
-// stripping the double quotes Explorer's "Copy as path" wraps around a path.
 func TestLauncherService_TestGamePath_UnquotesExplorerPath(t *testing.T) {
 	path := withLocalGameExe(t)
 	mgr := bgtask.New()

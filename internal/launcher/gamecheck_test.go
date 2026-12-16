@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-// withSignature swaps verifyGameSignatureFn for a fixed verdict, restoring the original via t.Cleanup.
 func withSignature(t *testing.T, verdict signatureVerdict) {
 	t.Helper()
 	orig := verifyGameSignatureFn
@@ -66,9 +65,6 @@ func TestCheckGameExe_Missing(t *testing.T) {
 	}
 }
 
-// TestCheckGameExe_Directory uses a .exe-suffixed directory name so the
-// extension check (which runs first) doesn't shadow the directory check
-// this test pins.
 func TestCheckGameExe_Directory(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "MapleStory.exe")
@@ -105,9 +101,6 @@ func TestCheckGameExe_Symlink(t *testing.T) {
 	}
 }
 
-// TestCheckGameExe_Symlink_RejectsBeforeStat pins RejectLink running before
-// any Stat call, so a symlink to a UNC share never triggers an implicit SMB
-// connection.
 func TestCheckGameExe_Symlink_RejectsBeforeStat(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "real.exe")
@@ -139,8 +132,6 @@ func TestCheckGameExe_Symlink_RejectsBeforeStat(t *testing.T) {
 	}
 }
 
-// TestCheckGameExe_NotExe pins the extension gate: anything but .exe
-// (case-insensitive) is a hard failure, checked before any disk access.
 func TestCheckGameExe_NotExe(t *testing.T) {
 	withSignature(t, signatureOK)
 	dir := t.TempDir()
@@ -228,9 +219,6 @@ func TestCheckGameExe_WarnUnexpectedName(t *testing.T) {
 	}
 }
 
-// TestCheckGameExe_LowercaseName_NoWarning pins the gameExeName comparison
-// being case-insensitive, since Windows file systems are case-preserving
-// but not case-sensitive.
 func TestCheckGameExe_LowercaseName_NoWarning(t *testing.T) {
 	withSignature(t, signatureOK)
 	dir := t.TempDir()
