@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/des"
 	"encoding/hex"
+	"errors"
 	"fmt"
 )
 
@@ -29,7 +30,7 @@ func decryptOTPPayload(payload string) ([]byte, error) {
 func desECBDecryptHex(key []byte, cipherHex string) ([]byte, error) {
 	cipherBytes, err := hex.DecodeString(cipherHex)
 	if err != nil {
-		return nil, ErrOTPDecrypt("hex decode: " + err.Error())
+		return nil, ErrOTPDecrypt("hex decode: " + hexErrorShape(err))
 	}
 	if len(cipherBytes)%des.BlockSize != 0 {
 		return nil, ErrOTPDecrypt(fmt.Sprintf("cipher not block-aligned (%d bytes)", len(cipherBytes)))
@@ -43,4 +44,15 @@ func desECBDecryptHex(key []byte, cipherHex string) ([]byte, error) {
 		block.Decrypt(plain[i:i+des.BlockSize], cipherBytes[i:i+des.BlockSize])
 	}
 	return bytes.Trim(plain, "\x00"), nil
+}
+
+func hexErrorShape(err error) string {
+	var invalid hex.InvalidByteError
+	if errors.As(err, &invalid) {
+		return "invalid byte"
+	}
+	if errors.Is(err, hex.ErrLength) {
+		return "odd length"
+	}
+	return "malformed"
 }

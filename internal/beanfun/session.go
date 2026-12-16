@@ -28,6 +28,6 @@ func (s *Session) String() string {
 	}
 	return fmt.Sprintf(
 		"Session{SKey:***, WebToken:***, AccountID:%q, ServiceCode:%q, ServiceRegion:%q}",
-		s.AccountID, s.ServiceCode, s.ServiceRegion,
+		MaskSID(s.AccountID), s.ServiceCode, s.ServiceRegion,
 	)
 }

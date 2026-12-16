@@ -248,3 +248,75 @@ func TestErrOTPInit_SurfacesRootCause(t *testing.T) {
 		t.Errorf("nil-cause message = %q", bare.Error())
 	}
 }
+
+func TestErrJSON_LeavesResponseBytesOut(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		body string
+		leak string
+		want string
+	}{
+		{"syntax error", `{"Result": Q}`, "'Q'", "invalid JSON at offset 12"},
+		{"number too large", `{"Result": 123456789012345678901234567890}`, "123456789012345678901234567890", `JSON field "Result" does not fit int`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var target struct{ Result int }
+			cause := json.Unmarshal([]byte(tt.body), &target)
+			if cause == nil {
+				t.Fatal("fixture did not produce a json error")
+			}
+			err := ErrJSON(cause)
+			if strings.Contains(err.Error(), tt.leak) {
+				t.Errorf("error %q carries response bytes %q", err, tt.leak)
+			}
+			if !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error %q, want %q", err, tt.want)
+			}
+			if !errors.Is(err, cause) {
+				t.Error("errors.Is could not reach the json error through the wrapper")
+			}
+		})
+	}
+}
+
+func TestExtractLaunchHandoff_MalformedLeavesBytesOut(t *testing.T) {
+	t.Parallel()
+	body := `<script>var m_objData = {"sn": Q};</script>`
+	_, miss, err := extractLaunchHandoff(body)
+	if miss != handoffMissMalformed {
+		t.Fatalf("miss = %q, want %q", miss, handoffMissMalformed)
+	}
+	if err == nil || strings.Contains(err.Error(), "'Q'") {
+		t.Errorf("error %v, want one without the offending byte", err)
+	}
+}
+
+func TestDESDecryptHex_ErrorLeavesBytesOut(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name   string
+		cipher string
+		want   string
+	}{
+		{"invalid byte", "QQQQQQQQQQQQQQQQ", "hex decode: invalid byte"},
+		{"odd length", "abc", "hex decode: odd length"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := desECBDecryptHex([]byte("12345678"), tt.cipher)
+			if err == nil {
+				t.Fatal("decrypt accepted malformed hex")
+			}
+			if strings.Contains(err.Error(), "Q") || strings.Contains(err.Error(), "U+") {
+				t.Errorf("error %q carries the offending byte", err)
+			}
+			if !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error %q, want %q", err, tt.want)
+			}
+		})
+	}
+}

@@ -10,18 +10,20 @@ func TestSession_String_RedactsSecrets(t *testing.T) {
 	s := &Session{
 		SKey:          "super-secret-skey-abc123",
 		WebToken:      "super-secret-token-xyz789",
-		AccountID:     "alice",
+		AccountID:     "alice-account-9876",
 		ServiceCode:   "610074",
 		ServiceRegion: "T9",
 	}
 	out := s.String()
-	if strings.Contains(out, "super-secret") {
-		t.Errorf("String() leaked a secret value: %q", out)
+	for _, secret := range []string{"super-secret", "alice-account"} {
+		if strings.Contains(out, secret) {
+			t.Errorf("String() leaked %q: %q", secret, out)
+		}
 	}
 	if !strings.Contains(out, "***") {
 		t.Errorf("String() should mark redacted fields with ***: %q", out)
 	}
-	for _, want := range []string{"alice", "610074", "T9"} {
+	for _, want := range []string{"***9876", "610074", "T9"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("String() missing non-secret field %q: %q", want, out)
 		}

@@ -369,8 +369,7 @@ func TestSessionEnded_JSONShape(t *testing.T) {
 	}
 }
 
-// TestMainIDLoggedButNotSentToFrontend pins that the raw MainAccountID is logged locally yet never reaches anything the frontend receives.
-func TestMainIDLoggedButNotSentToFrontend(t *testing.T) {
+func TestMainIDLoggedMaskedAndNotSentToFrontend(t *testing.T) {
 	const secret = "SECRETMAINID1234"
 	logs := captureLogs(t)
 	s := multiLoginService(t, secret)
@@ -388,10 +387,11 @@ func TestMainIDLoggedButNotSentToFrontend(t *testing.T) {
 	s.endSessionIfCurrent("1", c)
 	listed, _ := json.Marshal(s.ListLogins())
 
-	if !strings.Contains(logs.String(), `main_account_id=`+secret) {
-		t.Errorf("login complete log line lacks main_account_id=%s: %s", secret, logs.String())
+	if !strings.Contains(logs.String(), `main_account_id=***1234`) {
+		t.Errorf("login complete log line lacks main_account_id=***1234: %s", logs.String())
 	}
 	for name, text := range map[string]string{
+		"log":     logs.String(),
 		"emitted": strings.Join(emitted, "\n"),
 		"listed":  string(listed),
 	} {
