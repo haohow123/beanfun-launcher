@@ -26,7 +26,7 @@ returns to the frontend is logged by `diag.BoundMethodError`.
 | `SKey`, `WebToken`, cookies | `Session.String()` prints them as `***`. URLs go through `redactedURL`, which replaces the whole query with `?<redacted>`. Errors wrapping a URL are scrubbed when rendered. |
 | OTP, launch ticket, handoff blob | Logged as lengths only (`data_len`, `handoff_data_len`). |
 | QR token / DeepLink | QR init errors carry the response's length and markers, not its text. |
-| Server response text | Every error and log line about a response uses `describeBody`: `len=<bytes> markers=<names>`, where the markers are fixed names (`session-expired`, `ip-blocked`), not text from the page. |
+| Server response text | Errors and log lines about a response carry only its byte count, or `describeBody`'s `len=<bytes> markers=<names>`, where the markers are fixed names (`session-expired`, `ip-blocked`), not text from the page. |
 | Characters typed into the game | `PostMessageW` errors name the window and the message, never `wparam`. |
 
 One exception: an OTP rejection keeps the server's message when it is
@@ -37,11 +37,13 @@ is logged as its length.
 ## Written on purpose
 
 - **Game account IDs** go through `MaskSID`, which keeps the last four
-  characters.
+  characters, or none for an ID of four characters or fewer.
 - **The Beanfun account ID** is logged in full when a sign-in
   completes, as `main_account_id`, so a login can be traced to its
-  account. See
-  PRIVACY.md. #181 tracks whether to keep it.
+  account. See PRIVACY.md. #181 tracks whether to keep it.
+- **Local file paths and signer details**: the game executable, the
+  WAV files you added, the settings file, and the game executable's
+  signature check result.
 
 ## Errors from dependencies
 
