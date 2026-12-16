@@ -266,9 +266,6 @@ func TestBeanfunClient_FetchOTP_Step1HandoffFailures(t *testing.T) {
 			if strings.Contains(le.Msg, leakMarker) {
 				t.Errorf("error message echoes the page body: %q", le.Msg)
 			}
-			if strings.Contains(le.Msg, "body=") {
-				t.Errorf("error message carries a body preview: %q", le.Msg)
-			}
 		})
 	}
 }

@@ -51,7 +51,8 @@ The permissiveness is deliberate. At the WPF-era the portal emitted
 name on the way in, regardless of which spelling we extracted.
 
 Failure: if the regex misses, the final URL is logged at WARN with
-its query values redacted and the body's length and markers, and
+its query string replaced by `?<redacted>` and the body's length and
+markers, and
 `KindMissingSessionKey` is returned.
 
 ## Step 1 — `Login/Index`
