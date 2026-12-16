@@ -164,16 +164,6 @@ func main() {
 //	Windows: %LOCALAPPDATA%\beanfun-launcher\launcher-<version>.log
 //	macOS:   ~/Library/Caches/beanfun-launcher/launcher-<version>.log
 //	Linux:   ~/.cache/beanfun-launcher/launcher-<version>.log
-//
-// Credentials are redacted where they are emitted: beanfun.Session.String(),
-// query-stripped URLs and scrubbed error strings in the login flow,
-// describeBody in place of page previews, MaskSID for account identifiers,
-// and len-only logging of OTP tokens. diag.WebviewError logs whatever
-// Wails and go-webview2 hand it, scrubbed through the same backstop, but
-// their message shapes are not ours to audit. Not covered: raw server text
-// still reaches the log inside error messages — withBodyBytes on QR-init
-// parse failures, ErrServerMessage, ErrOTPServerRejected — and this file
-// has no size bound, so it grows for the life of a release tag.
 func setupLogging() *os.File {
 	cache, err := os.UserCacheDir()
 	if err != nil {

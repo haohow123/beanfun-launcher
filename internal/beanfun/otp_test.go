@@ -266,9 +266,6 @@ func TestBeanfunClient_FetchOTP_Step1HandoffFailures(t *testing.T) {
 			if strings.Contains(le.Msg, leakMarker) {
 				t.Errorf("error message echoes the page body: %q", le.Msg)
 			}
-			if strings.Contains(le.Msg, "body=") {
-				t.Errorf("error message carries a body preview: %q", le.Msg)
-			}
 		})
 	}
 }
@@ -410,7 +407,13 @@ func TestBeanfunClient_FetchOTP_V2ServerRejects(t *testing.T) {
 		Account{SID: "s", SSN: "1", SName: "n"})
 	var le *LoginError
 	if !errors.As(err, &le) || le.Kind != KindOTPServerRejected {
-		t.Errorf("got %v, want KindOTPServerRejected", err)
+		t.Fatalf("got %v, want KindOTPServerRejected", err)
+	}
+	if strings.Contains(err.Error(), "denied by server") {
+		t.Errorf("error %q carries the server's message", err)
+	}
+	if !strings.Contains(err.Error(), "result = 0, message len=16") {
+		t.Errorf("error %q, want the result code and message length", err)
 	}
 }
 
@@ -437,5 +440,33 @@ func TestZero(t *testing.T) {
 		if v != 0 {
 			t.Errorf("b[%d] = %d, want 0", i, v)
 		}
+	}
+}
+
+func TestOTPRejectReason_OnlyKnownMessagesVerbatim(t *testing.T) {
+	t.Parallel()
+	known := "Invalid_Start_Ticket"
+	unknown := "OTP_SECRET_789"
+	tests := []struct {
+		name    string
+		message *string
+		want    string
+		wantNot string
+	}{
+		{"known message kept", &known, `result = 0, message "Invalid_Start_Ticket"`, ""},
+		{"unknown message reduced to length", &unknown, "result = 0, message len=14", unknown},
+		{"no message", nil, "result = 0, no message", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got := otpRejectReason(0, tt.message)
+			if got != tt.want {
+				t.Errorf("reason = %q, want %q", got, tt.want)
+			}
+			if tt.wantNot != "" && strings.Contains(got, tt.wantNot) {
+				t.Errorf("reason %q carries the server's message", got)
+			}
+		})
 	}
 }

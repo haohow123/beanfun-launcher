@@ -51,7 +51,9 @@ The permissiveness is deliberate. At the WPF-era the portal emitted
 name on the way in, regardless of which spelling we extracted.
 
 Failure: if the regex misses, the final URL is logged at WARN with
-a 500-byte body preview, and `KindMissingSessionKey` is returned.
+its query string replaced by `?<redacted>` and the body's length and
+markers, and
+`KindMissingSessionKey` is returned.
 
 ## Step 1 — `Login/Index`
 
@@ -150,7 +152,7 @@ Dispatch:
   to `Token Expired` if no further action).
 - `"Token Expired"` → `Expired`. Caller restarts via `StartQRLogin`.
 - `"Success"` → `Approved`. Caller proceeds to finalize.
-- Any other / missing field → `KindServerMessage` with raw body preview.
+- Any other / missing field → `KindServerMessage` with the body's length and markers, never its text.
 
 ## Step 4 — `QRLogin/QRLogin`
 
@@ -481,10 +483,11 @@ Response:
 { "result": 1, "data": "<40 chars>", "message": null }
 ```
 
-`result != 1` → `KindOTPServerRejected` carrying the server's own
-`message`. Two rejections seen in practice: `Query String Error` (sent
-to the retired endpoint) and `Invalid_Start_Ticket` (ticket stale, or
-posted without the session that minted it).
+`result != 1` → `KindOTPServerRejected` carrying the result code. The
+server's `message` is included only when it is one of the two
+rejections seen in practice, `Query String Error` (sent to the retired
+endpoint) and `Invalid_Start_Ticket` (ticket stale, or posted without
+the session that minted it); any other message is logged as its length.
 
 ### Step 9.4 — DES-ECB decrypt (local)
 

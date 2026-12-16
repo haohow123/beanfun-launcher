@@ -104,11 +104,8 @@ func ErrQRInitResult(msg string) *LoginError {
 	return &LoginError{Kind: KindQRInitResult, Msg: "QR init failed: " + msg}
 }
 
-// ErrServerMessage is returned when CheckLoginStatus replies with an
-// unrecognised ResultMessage (or none). Body preview included for
-// operator diagnostics.
-func ErrServerMessage(rawBody string) *LoginError {
-	return &LoginError{Kind: KindServerMessage, Msg: "unexpected server message: " + truncate(rawBody, 200)}
+func ErrServerMessage(body []byte) *LoginError {
+	return &LoginError{Kind: KindServerMessage, Msg: "unexpected server message" + bodyShape(body)}
 }
 
 // ErrSendLoginNoFormData is returned when Login/SendLogin's HTML body
@@ -154,11 +151,8 @@ func ErrOTPInit(msg string, cause error) *LoginError {
 	return &LoginError{Kind: KindOTPInit, Msg: "OTP init: " + msg, Cause: cause}
 }
 
-// ErrOTPServerRejected is returned when get_webstart_otp_v2.ashx
-// answers with a result other than 1, or omits a required field. The
-// server's own message is included verbatim for diagnostics.
-func ErrOTPServerRejected(rawPayload string) *LoginError {
-	return &LoginError{Kind: KindOTPServerRejected, Msg: "OTP server rejected: " + truncate(rawPayload, 200)}
+func ErrOTPServerRejected(reason string) *LoginError {
+	return &LoginError{Kind: KindOTPServerRejected, Msg: "OTP server rejected: " + reason}
 }
 
 // ErrOTPDecrypt covers all DES-ECB decryption failures: short payload,
@@ -189,53 +183,12 @@ func ErrIPBlocked() *LoginError {
 	return &LoginError{Kind: KindIPBlocked, Msg: "ip temporarily blocked by beanfun; retry in a few minutes"}
 }
 
-// truncate returns up to n bytes of s with a "…" marker if it was
-// shortened. Used for body previews in diagnostic logs and error
-// messages — small enough to fit on one terminal line, big enough to
-// identify the page.
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + "…"
-}
-
-// bodyPreviewLimit caps how much of a server response is appended
-// to a parse-failure error message. Generous enough to identify the
-// page type (login redirect / throttle notice / actual payload) but
-// tight enough to keep launcher.log lines readable.
-const bodyPreviewLimit = 500
-
-// withBody appends a truncated response-body preview to an error
-// message. Use at every parse-failure site so the log captures what
-// the server actually returned — saves us from re-instrumenting each
-// time a new failure mode surfaces.
-//
-//	return ErrOTPInit("missing key" + withBody(bodyStr))
-//
-// Empty body strings produce an empty suffix so callers don't have
-// to guard. Bytes slices can be passed via withBodyBytes.
-func withBody(body string) string {
-	if body == "" {
-		return ""
-	}
-	return " :: body=" + truncate(body, bodyPreviewLimit)
-}
-
-// handoffMissDetail describes a failed launch-blob extraction for the log. The body preview is
-// attached only when the page carried no m_objData at all — every other reason means the blob was
-// there, and a preview could reproduce part of it.
 func handoffMissDetail(miss handoffMiss, body string) string {
-	detail := fmt.Sprintf("m_objData %s in game_start_step2.aspx (%s)", miss, describeBody(body))
-	if miss == handoffMissAbsent {
-		return detail + withBody(body)
-	}
-	return detail
+	return fmt.Sprintf("m_objData %s in game_start_step2.aspx (%s)", miss, describeBody(body))
 }
 
-// withBodyBytes is the []byte variant of withBody.
-func withBodyBytes(body []byte) string {
-	return withBody(string(body))
+func bodyShape(body []byte) string {
+	return " (" + describeBody(string(body)) + ")"
 }
 
 // isSessionExpiredBody reports whether body looks like Beanfun's

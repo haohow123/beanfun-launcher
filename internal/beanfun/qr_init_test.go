@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -274,5 +275,42 @@ func TestInitQRLogin_Step2RequestHeaders(t *testing.T) {
 	}
 	if capturedQuery != "pSKey=SK" {
 		t.Errorf("query = %q, want pSKey=SK", capturedQuery)
+	}
+}
+
+func TestInitQRLogin_FailureLeavesResponseOutOfError(t *testing.T) {
+	t.Parallel()
+	const secret = "QRTOKEN_SECRET_123"
+	deeplink := "https://example.invalid/?url=" + secret
+	cases := []struct {
+		name string
+		body map[string]any
+	}{
+		{"missing Result", map[string]any{"DeepLink": deeplink}},
+		{"non-zero Result", map[string]any{"Result": -1, "ResultData": map[string]any{"DeepLink": deeplink}}},
+		{"missing ResultData", map[string]any{"Result": 0, "DeepLink": deeplink}},
+		{"missing QRImage", map[string]any{"Result": 0, "ResultData": map[string]any{"DeepLink": deeplink}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			body, _ := json.Marshal(tc.body)
+			mux := initStubMux(
+				func(w http.ResponseWriter, _ *http.Request) { writeHTML(w, happyIndexBody("X")) },
+				func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, string(body)) },
+			)
+			c, _ := newTestClient(t, mux)
+			_, err := c.initQRLogin(context.Background(), "SK")
+			var le *LoginError
+			if !errors.As(err, &le) || le.Kind != KindQRInitResult {
+				t.Fatalf("got %v, want KindQRInitResult", err)
+			}
+			if strings.Contains(err.Error(), secret) {
+				t.Errorf("error %q carries the QR token", err)
+			}
+			if want := fmt.Sprintf("len=%d", len(body)); !strings.Contains(err.Error(), want) {
+				t.Errorf("error %q, want %q", err, want)
+			}
+		})
 	}
 }

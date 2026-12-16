@@ -78,7 +78,7 @@ func (c *BeanfunClient) pollQRLoginStatus(ctx context.Context, init *qrLoginInit
 		return 0, ErrJSON(err)
 	}
 	if env.ResultMessage == nil {
-		return 0, ErrServerMessage(string(body))
+		return 0, ErrServerMessage(body)
 	}
 	switch strings.TrimSpace(*env.ResultMessage) {
 	case "Failed":
@@ -90,6 +90,6 @@ func (c *BeanfunClient) pollQRLoginStatus(ctx context.Context, init *qrLoginInit
 	case "Success":
 		return pollOutcomeApproved, nil
 	default:
-		return 0, ErrServerMessage(string(body))
+		return 0, ErrServerMessage(body)
 	}
 }

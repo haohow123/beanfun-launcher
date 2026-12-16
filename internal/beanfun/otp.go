@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 )
 
@@ -187,10 +188,7 @@ func (c *BeanfunClient) otpFetchV2(ctx context.Context, sn string, launchTicket 
 		return "", ErrOTPServerRejected("missing result field")
 	}
 	if *env.Result != 1 {
-		if env.Message != nil && *env.Message != "" {
-			return "", ErrOTPServerRejected(*env.Message)
-		}
-		return "", ErrOTPServerRejected(fmt.Sprintf("result = %d", *env.Result))
+		return "", ErrOTPServerRejected(otpRejectReason(*env.Result, env.Message))
 	}
 	if env.Data == nil || *env.Data == "" {
 		return "", ErrOTPServerRejected("missing data field")
@@ -199,4 +197,16 @@ func (c *BeanfunClient) otpFetchV2(ctx context.Context, sn string, launchTicket 
 		"status", resp.StatusCode,
 		"data_len", len(*env.Data))
 	return *env.Data, nil
+}
+
+var knownOTPRejections = []string{"Query String Error", "Invalid_Start_Ticket"}
+
+func otpRejectReason(result int, message *string) string {
+	if message == nil {
+		return fmt.Sprintf("result = %d, no message", result)
+	}
+	if slices.Contains(knownOTPRejections, *message) {
+		return fmt.Sprintf("result = %d, message %q", result, *message)
+	}
+	return fmt.Sprintf("result = %d, message len=%d", result, len(*message))
 }

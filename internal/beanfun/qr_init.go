@@ -100,16 +100,16 @@ func (c *BeanfunClient) initQRLogin(ctx context.Context, skey string) (*qrLoginI
 		return nil, ErrJSON(err)
 	}
 	if env.Result == nil {
-		return nil, ErrQRInitResult("missing Result field" + withBodyBytes(initBody))
+		return nil, ErrQRInitResult("missing Result field" + bodyShape(initBody))
 	}
 	if *env.Result != 0 {
-		return nil, ErrQRInitResult(fmt.Sprintf("Result = %d (expected 0)", *env.Result) + withBodyBytes(initBody))
+		return nil, ErrQRInitResult(fmt.Sprintf("Result = %d (expected 0)", *env.Result) + bodyShape(initBody))
 	}
 	if env.ResultData == nil {
-		return nil, ErrQRInitResult("missing ResultData field" + withBodyBytes(initBody))
+		return nil, ErrQRInitResult("missing ResultData field" + bodyShape(initBody))
 	}
 	if env.ResultData.QRImage == nil || *env.ResultData.QRImage == "" {
-		return nil, ErrQRInitResult("missing or empty QRImage" + withBodyBytes(initBody))
+		return nil, ErrQRInitResult("missing or empty QRImage" + bodyShape(initBody))
 	}
 
 	deeplink := ""
