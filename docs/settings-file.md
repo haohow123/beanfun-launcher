@@ -17,12 +17,14 @@ README.md and PRIVACY.md.
 - `alertSound.selected.kind` is one this build does not know: only the
   alert sound goes back to its default. The game path and the other fields
   are kept, because they are set separately on the settings page.
-- The game path is trimmed of surrounding whitespace, the same cleaning
-  `SetGamePath` does when saving ([game-path.md](game-path.md)). Otherwise
-  it is kept as written, even when it is not a valid path: `checkGameExe`
-  reports the problem to the user, instead of the path silently
-  disappearing.
-- Login names with a blank ID or blank name are dropped.
+- The game path is trimmed of surrounding whitespace. Unlike
+  `SetGamePath` ([game-path.md](game-path.md)), loading does not strip
+  quotes. Otherwise the path is kept as written, even when it is not a
+  valid path: `checkGameExe` reports the problem to the user, instead of
+  the path silently disappearing.
+- Login IDs and names are trimmed, and entries with a blank ID or blank
+  name are dropped. `SaveLoginName` cleans the same way, so saving an
+  empty name removes the entry.
 - An unknown appearance falls back to following the system.
 
 Tests (`internal/settings/settings_test.go`): `TestFile_Load_MissingFile`,
@@ -30,8 +32,8 @@ Tests (`internal/settings/settings_test.go`): `TestFile_Load_MissingFile`,
 `TestFile_Load_UnknownKind_KeepsGameExePath`,
 `TestFile_Load_GameExePath_Trimmed`,
 `TestFile_Load_InvalidGameExePath_Retained`,
-`TestFile_Load_DropsBlankLoginNames`; `TestFile_Appearance`
-(`appearance_test.go`).
+`TestFile_Load_DropsBlankLoginNames`, `TestFile_LoginNames`;
+`TestFile_Appearance` (`appearance_test.go`).
 
 ## Writing
 
@@ -53,8 +55,9 @@ an unknown alert sound kind.
 - The write runs as the desktop user ([elevation.md](elevation.md)).
 
 Tests: `TestFile_SaveGameExePath_OtherSectionUntouched`,
-`TestFile_SaveAppearance_OtherFieldsUntouched`,
 `TestFile_Load_UnknownKind_KeepsGameExePath`, `TestFile_Save_Permissions`,
-`TestFile_Save_NoLeftoverTempFile`; in `settings_failure_test.go`:
+`TestFile_Save_NoLeftoverTempFile`;
+`TestFile_SaveAppearance_OtherFieldsUntouched` (`appearance_test.go`); in
+`settings_failure_test.go`:
 `TestFile_Save_UnreadableFileIsNotOverwritten`,
 `TestFile_Save_CorruptFileIsBackedUp`, `TestFile_Status`.
