@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// TestCheck_WindowsHost exercises Check with the real IsRemoteDriveFn
-// (unlike TestCheckWindowsPath, which fakes it to run on any host OS).
 func TestCheck_WindowsHost(t *testing.T) {
 	tests := []struct {
 		name    string

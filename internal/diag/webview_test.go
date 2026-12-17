@@ -9,8 +9,6 @@ import (
 	"time"
 )
 
-// resetForTest restores package state and the two seams; callers must
-// not be parallel because both are package-level.
 func resetForTest(t *testing.T) *bytes.Buffer {
 	t.Helper()
 	origNow, origFrames, origLogger := nowFn, framesFn, slog.Default()
@@ -51,9 +49,6 @@ func TestIsFatal(t *testing.T) {
 	}
 }
 
-// TestFatalFrameLiteral pins the dependency's function name against a
-// literal. Every other test builds its synthetic frames from fatalFrame
-// itself, so they move with it and cannot catch a typo here.
 func TestFatalFrameLiteral(t *testing.T) {
 	t.Parallel()
 	const want = "edge.(*Chromium).errorCallback"
@@ -93,9 +88,6 @@ func TestWebviewError_FatalRecord(t *testing.T) {
 	}
 }
 
-// TestWebviewError_OrdinaryError guards the classification: Wails routes
-// its own errors through the same handler, and recording each as a
-// multi-frame crash would bury the real one.
 func TestWebviewError_OrdinaryError(t *testing.T) {
 	buf := resetForTest(t)
 	framesFn = func() []string {
@@ -119,8 +111,6 @@ func TestWebviewError_OrdinaryError(t *testing.T) {
 	}
 }
 
-// TestCapturedFrames_IncludesCaller pins that the real capture keeps our
-// own caller, which is what isFatal relies on in production.
 func TestCapturedFrames_IncludesCaller(t *testing.T) {
 	t.Parallel()
 	frames := capturedFrames()
@@ -132,9 +122,6 @@ func TestCapturedFrames_IncludesCaller(t *testing.T) {
 	}
 }
 
-// TestWebviewError_ScrubsCredentials guards the backstop: this handler is
-// the one sink in the codebase that logs an error produced outside the
-// repo, so nothing upstream of it can be relied on to have scrubbed it.
 func TestWebviewError_ScrubsCredentials(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -184,9 +171,6 @@ func TestScrubbed_NilError(t *testing.T) {
 	}
 }
 
-// TestNoteRuntimeReady_Idempotent guards against a reload overwriting the
-// first readiness stamp, which would misreport the timing in a crash
-// record — WindowRuntimeReady fires again after every reload.
 func TestNoteRuntimeReady_Idempotent(t *testing.T) {
 	resetForTest(t)
 	base := time.Date(2026, 8, 20, 3, 46, 30, 0, time.UTC)

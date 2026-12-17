@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// TestCheck_DevRules exercises the dev-only (non-Windows) build's CheckFn
-// directly, unaffected by whichever OS built this test binary.
 func TestCheck_DevRules(t *testing.T) {
 	orig := CheckFn
 	CheckFn = checkDevPath
