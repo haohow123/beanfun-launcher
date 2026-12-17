@@ -17,7 +17,10 @@ with `MapleService.ServerStatus()`; no frontend call triggers a probe.
 1. Connect over TCP to every host in `gameServerHosts` at once, 3 seconds
    each (`dialTimeout`). If any connects, the server is online and nothing
    else runs.
-2. If none connects, send `HEAD https://tw.beanfun.com/` (the canary). If
+2. If none connects, send `HEAD https://tw.beanfun.com/` (the canary) with
+   a 3-second timeout. `main.go` passes no client, and `NewChecker` then
+   makes a private one instead of using `http.DefaultClient`, so the
+   canary never carries cookies that other code set there. If
    the canary fails (no response, or HTTP 500 or above), the launcher's
    own network is the likely problem: the cycle keeps the last status and
    does not update `LastChecked`. A last known status is better than a
@@ -64,8 +67,9 @@ Tests: `_OnServerOnline_FiresOnOfflineToOnline`,
 the same string, written out separately, so `TestStatusChangedEventLiteral`
 pins the Go side.
 
-The connection is made in `main.go`, which has no tests of its own, and
-removing it still compiles. `TestMainEmitWiring`
+The connection is made in `main.go`. CI compiles `main.go` (the Windows
+cross-compile, and `go vet .` in the Windows job) but runs tests only under
+`./internal/...`, and removing the connection still compiles. `TestMainEmitWiring`
 (`internal/maple/wiring_test.go`) therefore reads `main.go` and fails if any
 line in `mainWiringRequired` is gone. It also fails if the file it read is
 suspiciously short, so a wrong path cannot pass.
