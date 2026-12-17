@@ -16,8 +16,8 @@ func TestClassifyBuiltinGroup(t *testing.T) {
 		{"ring.wav", GroupRing},
 		{"Speech On.wav", GroupOther},
 		{"tada.wav", GroupOther},
-		{"Windows", GroupOther},        // no trailing space after "windows" so it does not match the "windows " prefix
-		{"Windowsfoo.wav", GroupOther}, // "windows" is followed by "foo", not a space, so it does not match either
+		{"Windows", GroupOther},
+		{"Windowsfoo.wav", GroupOther},
 	}
 	for _, tt := range tests {
 		if got := classifyBuiltinGroup(tt.name); got != tt.want {

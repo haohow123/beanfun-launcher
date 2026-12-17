@@ -8,18 +8,12 @@ import (
 	"testing"
 )
 
-// sidLogRE captures the expression logged under the "sid" slog key.
 var sidLogRE = regexp.MustCompile(`"sid",\s*([^,)\n]+)`)
 
-// sidGuardDirs are the package directories scanned; a new package that logs
-// an account identifier has to be added here.
 var sidGuardDirs = []string{".", "../launcher"}
 
-// wantMinSites keeps a stale regex or directory list from passing vacuously.
 const wantMinSites = 15
 
-// TestSIDNeverLoggedRaw guards the "sid" key only — an account identifier
-// logged under some other key still slips past.
 func TestSIDNeverLoggedRaw(t *testing.T) {
 	t.Parallel()
 	found := 0

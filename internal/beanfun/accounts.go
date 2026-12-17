@@ -34,8 +34,6 @@ func MaskSID(sid string) string {
 //  1. auth.aspx — rebinds bfWebToken to a server-side game-zone
 //     session. Response body discarded; non-2xx is fatal.
 //  2. game_server_account_list.aspx — HTML page that lists accounts.
-//     Parsed via accountRowRE; names HTML-entity decoded; sorted
-//     ascending by SSN.
 //
 // Empty list is a valid response (user has no game accounts under
 // this service code). Caller surfaces it to the UI as an empty state.

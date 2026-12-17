@@ -10,7 +10,6 @@ import (
 	"github.com/haohow123/beanfun-launcher/internal/bgtask"
 )
 
-// Every exported method is bound to the frontend WebView.
 func TestLoginService_BoundMethodSet(t *testing.T) {
 	t.Parallel()
 	typ := reflect.TypeOf(&LoginService{})

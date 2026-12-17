@@ -42,6 +42,11 @@ is logged as its length.
   covers game accounts, the Beanfun account ID logged as
   `main_account_id` when a sign-in completes, and the `AccountID` in
   `Session.String()`.
+  `TestSIDNeverLoggedRaw` scans the non-test source of `internal/beanfun`
+  and `internal/launcher` for the `"sid"` log key and requires
+  `MaskSID` around its value. It covers that key only: an account ID
+  logged under another key is not caught, and a package that logs one
+  has to be added to `sidGuardDirs`.
 - **Local file paths and signer details**: the game executable, the
   WAV files you added, the settings file, and the game executable's
   signature check result.
@@ -64,7 +69,8 @@ child process that logs and exits the same way, then reads the file.
   `TestRedactedURL`, `TestScrubCredentialParams`, `TestMaskSID`,
   `TestErrHTTP_RedactsSessionKeyInURL`,
   `TestErrHTTP_RedactsWebTokenInWrappedURL`.
-- Account IDs: `TestMainIDLoggedMaskedAndNotSentToFrontend`.
+- Account IDs: `TestMainIDLoggedMaskedAndNotSentToFrontend`,
+  `TestSIDNeverLoggedRaw`.
 - Malformed responses: `TestErrJSON_LeavesResponseBytesOut`,
   `TestExtractLaunchHandoff_MalformedLeavesBytesOut`,
   `TestDESDecryptHex_ErrorLeavesBytesOut`.

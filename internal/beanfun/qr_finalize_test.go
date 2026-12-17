@@ -11,11 +11,11 @@ import (
 )
 
 type finalizeMuxHooks struct {
-	step1Status       int    // 0 = use 200
-	step2Status       int    // 0 = use 200
-	step2Body         string // "" = happySendLoginBody
-	step3SetCookie    bool   // emit bfWebToken on step 3?
-	step4SetCookie    bool   // emit bfWebToken on step 4?
+	step1Status       int
+	step2Status       int
+	step2Body         string
+	step3SetCookie    bool
+	step4SetCookie    bool
 	step4WebToken     string
 	step3Recorder     *http.Request
 	step4Recorder     *http.Request
@@ -131,8 +131,8 @@ func TestFinalizeQRLogin_SendLoginEmptyFormFails(t *testing.T) {
 func TestFinalizeQRLogin_Step3MissingCookieTolerated(t *testing.T) {
 	t.Parallel()
 	hooks := &finalizeMuxHooks{
-		step3SetCookie: false, // step 3 does NOT set bfWebToken
-		step4SetCookie: true,  // step 4 sets it (canonical)
+		step3SetCookie: false,
+		step4SetCookie: true,
 		step4WebToken:  "step4-canonical",
 	}
 	c, _ := newTestClient(t, fullFinalizeMux(t, hooks))

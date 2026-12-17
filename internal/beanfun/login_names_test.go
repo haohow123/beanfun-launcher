@@ -11,7 +11,6 @@ import (
 	"github.com/haohow123/beanfun-launcher/internal/bgtask"
 )
 
-// fakeNameStore is an in-memory LoginNameStore that records every save.
 type fakeNameStore struct {
 	mu      sync.Mutex
 	names   map[string]string
@@ -196,7 +195,6 @@ func TestRenameLogin_UnknownLogin(t *testing.T) {
 	}
 }
 
-// logoutDuringSave logs the login out while its name is being written.
 type logoutDuringSave struct {
 	fakeNameStore
 	s *LoginService
@@ -256,7 +254,6 @@ func TestLogin_SameAccountRescanKeepsName(t *testing.T) {
 	if err := s.RenameLogin("1", "主帳號"); err != nil {
 		t.Fatalf("RenameLogin = %v", err)
 	}
-	// An unreadable settings file makes the store answer "", so the name must come from memory.
 	s.NameStore = &fakeNameStore{}
 
 	approveNext(t, s)

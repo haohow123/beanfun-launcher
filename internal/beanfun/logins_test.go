@@ -16,7 +16,6 @@ import (
 	"github.com/haohow123/beanfun-launcher/internal/bgtask"
 )
 
-// multiLoginService serves a full QR flow whose echo_token replies carry mainIDs in order, the last one repeating.
 func multiLoginService(t *testing.T, mainIDs ...string) *LoginService {
 	t.Helper()
 	mux := serviceTestMux("Success", true)

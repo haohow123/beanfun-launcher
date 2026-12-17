@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// Reply shapes copied verbatim from the live endpoint.
 const (
 	echoLoggedIn        = `BeanFunBlock.EchoTokenResult({ResultCode:1, ResultDesc: "User is logged in.", MainAccountID : "X" });`
 	echoLoggedOut       = `BeanFunBlock.EchoTokenResult({ResultCode:0, ResultDesc: "User is logged out.", MainAccountID : "" });`
@@ -87,7 +86,6 @@ func TestBeanfunClient_Ping(t *testing.T) {
 	}
 }
 
-// TestEchoTokenResultRE pins the pattern against the captured shapes plus the spacing variants it tolerates.
 func TestEchoTokenResultRE(t *testing.T) {
 	t.Parallel()
 	tests := []struct{ in, want string }{

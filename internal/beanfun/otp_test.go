@@ -15,16 +15,10 @@ import (
 	"testing"
 )
 
-// leakMarker is planted in fake page bodies; it must never appear in an
-// error message.
 const leakMarker = "SENSITIVE-BLOB-MARKER"
 
-// Synthetic launch ticket for the step-1 page fixture — 64 hex
-// characters in an obvious repeating pattern.
 const fixtureLaunchTicket = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
-// fixtureLaunchBlob builds the m_objData `data` value the step-1 page
-// fixture carries, wrapping fixtureLaunchTicket.
 func fixtureLaunchBlob(t *testing.T, serviceAccount string) string {
 	t.Helper()
 	return buildLaunchBlob(t, 8, "0a1b2c3d",
@@ -32,8 +26,6 @@ func fixtureLaunchBlob(t *testing.T, serviceAccount string) string {
 			"&ServiceCode=610074&ServiceRegion=T9&ServiceAccount="+serviceAccount)
 }
 
-// happyStep1Body returns the inline-JS-bearing HTML that step 1
-// scrapes the long-polling key, unk_data, and createTime from.
 func happyStep1Body(key, unkK, unkV, createTime, blob string) string {
 	return fmt.Sprintf(`<html><body><script>
 var stuff = "GetResultByLongPolling&key=%s";
@@ -43,13 +35,8 @@ var m_objData = {"region": "TW;Production", "sn": "%s", "data": "%s"};
 </script></body></html>`, key, unkK, unkV, createTime, key, blob)
 }
 
-// encryptForFixture takes a plaintext OTP and a key, ECB-encrypts the
-// padded plaintext to produce a step-5 cipher hex string. Used by the
-// happy-path test to build a fixture without hardcoding magic bytes.
 func encryptForFixture(t *testing.T, plaintext, key string) string {
 	t.Helper()
-	// Pad plaintext to 8-byte block with trailing NULs (the cipher is
-	// NoPadding — the sender appends zero bytes).
 	padded := []byte(plaintext)
 	for len(padded)%des.BlockSize != 0 {
 		padded = append(padded, 0)
@@ -99,7 +86,7 @@ func TestDecryptOTPPayload(t *testing.T) {
 		},
 		{
 			name:     "cipher not block aligned",
-			payload:  "ABCD1234DEADBEEF12", // hex => 5 bytes after 8-byte key
+			payload:  "ABCD1234DEADBEEF12",
 			wantKind: KindOTPDecrypt,
 		},
 	}
@@ -124,16 +111,11 @@ func TestDecryptOTPPayload(t *testing.T) {
 	}
 }
 
-// otpMuxRecorder records the two routes a happy-path OTP fetch touches,
-// plus a total request count so a revived priming step is caught.
 type otpMuxRecorder struct {
 	step1Hits, v2Hits int
-	// totalRequests counts every request the mux sees, including paths
-	// the flow should no longer touch — a revived step would show up
-	// here even without its own handler.
-	totalRequests int
-	v2Body        []byte
-	v2ContentType string
+	totalRequests     int
+	v2Body            []byte
+	v2ContentType     string
 }
 
 func happyOTPMux(t *testing.T, rec *otpMuxRecorder, otpKey, otpPlain string) http.Handler {
@@ -186,8 +168,6 @@ func TestBeanfunClient_FetchOTP_HappyPath(t *testing.T) {
 	if rec.step1Hits != 1 || rec.v2Hits != 1 {
 		t.Errorf("hits = (step1 %d, v2 %d), want (1, 1)", rec.step1Hits, rec.v2Hits)
 	}
-	// Exactly two requests: the page fetch and the v2 POST. A revived
-	// priming step, a retry, or a new call would push this above 2.
 	if rec.totalRequests != 2 {
 		t.Errorf("total requests = %d, want exactly 2", rec.totalRequests)
 	}
@@ -198,13 +178,9 @@ func TestBeanfunClient_FetchOTP_HappyPath(t *testing.T) {
 	if err := json.Unmarshal(rec.v2Body, &sent); err != nil {
 		t.Fatalf("v2 body is not JSON: %v", err)
 	}
-	// Exactly the five contract fields — a sixth would mean we are
-	// sending something the endpoint did not ask for.
 	if len(sent) != 5 {
 		t.Errorf("v2 body has %d keys, want 5: %v", len(sent), sent)
 	}
-	// Literal expected values, so a changed constant fails here rather
-	// than agreeing with itself.
 	for _, f := range []struct{ key, want string }{
 		{"SN", "LONGKEY123"},
 		{"LaunchTicket", fixtureLaunchTicket},
@@ -222,10 +198,6 @@ func TestBeanfunClient_FetchOTP_HappyPath(t *testing.T) {
 
 func TestBeanfunClient_FetchOTP_Step1HandoffFailures(t *testing.T) {
 	t.Parallel()
-	// Both bodies plant leakMarker. The page carries m_objData, whose
-	// blob decodes to a live LaunchTicket using only this package's
-	// tables and a key embedded in the blob — so no part of the body may
-	// reach an error message.
 	tests := []struct {
 		name     string
 		body     string
@@ -271,12 +243,6 @@ func TestBeanfunClient_FetchOTP_Step1HandoffFailures(t *testing.T) {
 }
 
 func TestBeanfunClient_FetchOTP_Step1SessionExpired(t *testing.T) {
-	// Captured from real launcher-v0.1.0-alpha.17.log: when the
-	// Beanfun session has timed out server-side, game_start_step2
-	// returns a 200 OK with a "Messge Page" HTML stub whose
-	// divMsg literally says "尚未登入，請重新登入". FetchOTP must
-	// surface that as KindSessionExpired so the launcher resets
-	// state and the frontend routes back to QR login.
 	t.Parallel()
 	const expiredBody = `<!DOCTYPE html><html><body>` +
 		`<div id="divMsg">尚未登入，請重新登入</div>` +
@@ -300,8 +266,6 @@ func TestBeanfunClient_FetchOTP_Step1SessionExpired(t *testing.T) {
 	}
 }
 
-// TestBeanfunClient_FetchOTP_EchoTokenConfirmsLogout covers the logged-out error page that carries
-// no session-expired marker: only echo_token can tell it apart from a genuine OTP failure.
 func TestBeanfunClient_FetchOTP_EchoTokenConfirmsLogout(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -341,7 +305,6 @@ func TestBeanfunClient_FetchOTP_EchoTokenConfirmsLogout(t *testing.T) {
 	}
 }
 
-// TestBeanfunClient_FetchOTP_ShortCircuitsEchoToken: a step-1 failure that already names its cause must not cost a second round trip to echo_token.
 func TestBeanfunClient_FetchOTP_ShortCircuitsEchoToken(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

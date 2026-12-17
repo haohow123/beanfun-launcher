@@ -739,9 +739,9 @@ func TestService_PlaySelected_DefaultFailureDoesNotRetry(t *testing.T) {
 	playFn = func(target string, alias bool) error {
 		calls = append(calls, call{target: target, alias: alias})
 		if alias {
-			return nil // SystemDefault succeeds.
+			return nil
 		}
-		return errors.New("playsoundw failed") // Windows Logon.wav fails.
+		return errors.New("playsoundw failed")
 	}
 	mediaDirFn = func() (string, error) { return "/media/dir", nil }
 	t.Cleanup(func() {
@@ -848,9 +848,9 @@ func TestService_PlaySelected_DefaultAlsoUnplayableFallsBackToSystemDefault(t *t
 	playFn = func(target string, alias bool) error {
 		calls = append(calls, call{target: target, alias: alias})
 		if alias {
-			return nil // SystemDefault succeeds.
+			return nil
 		}
-		return errors.New("playsoundw failed") // Windows Logon.wav also fails.
+		return errors.New("playsoundw failed")
 	}
 	mediaDirFn = func() (string, error) { return "/media/dir", nil }
 	t.Cleanup(func() {
