@@ -9,10 +9,6 @@ import (
 	"time"
 )
 
-// withFakeNet swaps the package-level network primitives with
-// caller-controlled fakes and restores them on test cleanup.
-// Matches the swap-and-restore pattern fakeSpawn uses in
-// internal/launcher.
 type fakeNet struct {
 	dial   func(ctx context.Context, addr string) error
 	canary func(ctx context.Context, c *http.Client) error
@@ -43,7 +39,7 @@ func TestCheckStatus_AnyHostOnline_MarksOnline(t *testing.T) {
 	withFakeNet(t, &fakeNet{
 		dial: func(_ context.Context, addr string) error {
 			if addr == gameServerHosts[0] {
-				return nil // success
+				return nil
 			}
 			return errors.New("timeout")
 		},
@@ -64,8 +60,6 @@ func TestCheckStatus_AnyHostOnline_MarksOnline(t *testing.T) {
 }
 
 func TestCheckStatus_AllFail_CanaryFail_PreservesLast(t *testing.T) {
-	// Simulate: launcher's network is broken. Don't flip Status —
-	// preserve last known good.
 	withFakeNet(t, &fakeNet{
 		dial: func(context.Context, string) error {
 			return errors.New("timeout")
@@ -76,7 +70,6 @@ func TestCheckStatus_AllFail_CanaryFail_PreservesLast(t *testing.T) {
 	})
 
 	c := NewChecker(nil)
-	// Seed an "online" state to verify it's preserved.
 	c.status = Status{Online: true, CheckedSince: time.Now()}
 	c.everChecked = true
 
@@ -91,10 +84,10 @@ func TestCheckStatus_AllFail_CanaryOK_FlipsToOffline(t *testing.T) {
 	withFakeNet(t, &fakeNet{
 		dial: func(context.Context, string) error {
 			atomic.AddInt32(&dialCalls, 1)
-			return errors.New("timeout") // always fail
+			return errors.New("timeout")
 		},
 		canary: func(context.Context, *http.Client) error {
-			return nil // our network is fine
+			return nil
 		},
 	})
 
@@ -103,8 +96,6 @@ func TestCheckStatus_AllFail_CanaryOK_FlipsToOffline(t *testing.T) {
 	if got.Online {
 		t.Errorf("Online = true, want false (all probes failed, canary OK)")
 	}
-	// Re-verify pass should have doubled the dial count vs a
-	// single-pass probe (2 hosts × 2 passes = 4 calls).
 	if calls := atomic.LoadInt32(&dialCalls); calls != int32(len(gameServerHosts))*2 {
 		t.Errorf("dial calls = %d, want %d (probe + re-verify)",
 			calls, len(gameServerHosts)*2)
@@ -112,14 +103,10 @@ func TestCheckStatus_AllFail_CanaryOK_FlipsToOffline(t *testing.T) {
 }
 
 func TestCheckStatus_AllFail_ReverifyRecovers_StaysOnline(t *testing.T) {
-	// Simulate: first probe pass times out, but re-verify succeeds
-	// (the transient blip the offlineConfirmDelay is designed to
-	// absorb).
 	var pass int32
 	withFakeNet(t, &fakeNet{
 		dial: func(_ context.Context, _ string) error {
 			p := atomic.AddInt32(&pass, 1)
-			// First pass (calls 1, 2) fails; second pass succeeds.
 			if p <= int32(len(gameServerHosts)) {
 				return errors.New("transient")
 			}
@@ -136,7 +123,7 @@ func TestCheckStatus_AllFail_ReverifyRecovers_StaysOnline(t *testing.T) {
 }
 
 func TestCheckStatus_StateChangeUpdatesCheckedSince(t *testing.T) {
-	var fail int32 = 1 // first call: 1 (fail), then 0 (success)
+	var fail int32 = 1
 	withFakeNet(t, &fakeNet{
 		dial: func(context.Context, string) error {
 			if atomic.LoadInt32(&fail) == 1 {
@@ -155,7 +142,7 @@ func TestCheckStatus_StateChangeUpdatesCheckedSince(t *testing.T) {
 	firstSince := first.CheckedSince
 
 	time.Sleep(2 * time.Millisecond)
-	atomic.StoreInt32(&fail, 0) // server "comes online"
+	atomic.StoreInt32(&fail, 0)
 
 	second := c.CheckStatus(context.Background())
 	if !second.Online {
@@ -168,10 +155,6 @@ func TestCheckStatus_StateChangeUpdatesCheckedSince(t *testing.T) {
 }
 
 func TestCheckStatus_OnServerOnline_FiresOnOfflineToOnline(t *testing.T) {
-	// First probe: offline (baseline → no callback). Second probe:
-	// online (offline → online transition → callback fires exactly
-	// once). Mirrors TestCheckStatus_StateChangeUpdatesCheckedSince's
-	// fail-flag trick to flip dial behavior between passes.
 	var fail int32 = 1
 	withFakeNet(t, &fakeNet{
 		dial: func(context.Context, string) error {
@@ -187,22 +170,19 @@ func TestCheckStatus_OnServerOnline_FiresOnOfflineToOnline(t *testing.T) {
 	c := NewChecker(nil)
 	c.OnServerOnline = func() { atomic.AddInt32(&calls, 1) }
 
-	c.CheckStatus(context.Background()) // baseline: offline
+	c.CheckStatus(context.Background())
 	if got := atomic.LoadInt32(&calls); got != 0 {
 		t.Fatalf("calls after baseline = %d, want 0 (initial probe is not a transition)", got)
 	}
 
 	atomic.StoreInt32(&fail, 0)
-	c.CheckStatus(context.Background()) // transition: offline → online
+	c.CheckStatus(context.Background())
 	if got := atomic.LoadInt32(&calls); got != 1 {
 		t.Errorf("calls after transition = %d, want 1", got)
 	}
 }
 
 func TestCheckStatus_OnServerOnline_NotFiredOnInitialProbe(t *testing.T) {
-	// Initial probe that lands on online still establishes baseline,
-	// not a transition. Notification users would otherwise get spammed
-	// on every launcher start.
 	withFakeNet(t, &fakeNet{
 		dial:   func(context.Context, string) error { return nil },
 		canary: func(context.Context, *http.Client) error { return nil },
@@ -219,8 +199,6 @@ func TestCheckStatus_OnServerOnline_NotFiredOnInitialProbe(t *testing.T) {
 }
 
 func TestCheckStatus_OnServerOnline_NotFiredOnOnlineToOffline(t *testing.T) {
-	// online → offline is a real transition but in the wrong direction
-	// for this hook. Caller asked specifically about "server came up".
 	var fail int32 = 0
 	withFakeNet(t, &fakeNet{
 		dial: func(context.Context, string) error {
@@ -236,9 +214,9 @@ func TestCheckStatus_OnServerOnline_NotFiredOnOnlineToOffline(t *testing.T) {
 	c := NewChecker(nil)
 	c.OnServerOnline = func() { called = true }
 
-	c.CheckStatus(context.Background()) // baseline: online
+	c.CheckStatus(context.Background())
 	atomic.StoreInt32(&fail, 1)
-	c.CheckStatus(context.Background()) // transition: online → offline
+	c.CheckStatus(context.Background())
 
 	if called {
 		t.Errorf("OnServerOnline fired on online → offline; want only on offline → online")

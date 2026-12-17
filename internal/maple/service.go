@@ -22,8 +22,6 @@ const statusHeartbeatName = "maple-server-status"
 // blocking the user.
 const statusInterval = 2 * time.Minute
 
-// StatusChangedEvent is the Wails event carrying a Status snapshot on every Online flip; the
-// frontend bridge in frontend/src/queries/mapleStatus.ts must use the same string.
 const StatusChangedEvent = "maple:status-changed"
 
 // MapleService is the Wails-bound facade for MapleStory-specific
@@ -40,11 +38,6 @@ type MapleService struct {
 // means the first probe runs without waiting, so the Hero
 // indicator shows a real value within ~3 s of app start instead
 // of staying "checking…" for the full 2 min interval.
-//
-// httpClient is used only for the self-network canary HEAD on
-// tw.beanfun.com; pass nil to fall back to http.DefaultClient.
-// We don't need cookie continuity with the Beanfun login client
-// — the canary is just "can we reach Gamania's web tier".
 //
 // onStatusChanged, if non-nil, receives a Status snapshot on the
 // initial probe and on every Online flip (see
