@@ -53,6 +53,11 @@ Wails, go-webview2 and bound-method errors are logged after
 `webtoken=`-style parameters, so the rest of those messages is
 whatever the dependency wrote.
 
+When go-webview2 reports a fatal error it calls `os.Exit(1)` right after
+`diag.WebviewError` returns, so that record has to be on disk by then.
+`TestRecordSurvivesExit` (`internal/diag/durability_test.go`) runs a
+child process that logs and exits the same way, then reads the file.
+
 ## Tests that hold these rules
 
 - Redaction helpers: `TestSession_String_RedactsSecrets`,
