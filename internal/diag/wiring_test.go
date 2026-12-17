@@ -20,7 +20,6 @@ func TestMainWiring(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile: %v", err)
 	}
-	// Guards against a wrong relative path passing vacuously.
 	if len(src) < 1000 {
 		t.Fatalf("main.go is only %d bytes — the path is probably wrong", len(src))
 	}

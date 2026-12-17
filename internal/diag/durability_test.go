@@ -10,10 +10,6 @@ import (
 	"testing"
 )
 
-// TestRecordSurvivesExit is the premise the whole package rests on: the
-// record must be on disk even though go-webview2 calls os.Exit(1) on the
-// line after our handler returns. Runs itself as a child process because
-// os.Exit cannot be observed in-process.
 func TestRecordSurvivesExit(t *testing.T) {
 	if path := os.Getenv("DIAG_EXIT_CHILD"); path != "" {
 		f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)

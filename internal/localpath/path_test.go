@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-// withFakeRemoteDrive swaps IsRemoteDriveFn, restoring it in t.Cleanup.
 func withFakeRemoteDrive(t *testing.T, remote bool) {
 	t.Helper()
 	orig := IsRemoteDriveFn
@@ -15,7 +14,6 @@ func withFakeRemoteDrive(t *testing.T, remote bool) {
 	t.Cleanup(func() { IsRemoteDriveFn = orig })
 }
 
-// withFakeLstat swaps LstatFn, restoring it in t.Cleanup.
 func withFakeLstat(t *testing.T, fn func(string) (os.FileInfo, error)) {
 	t.Helper()
 	orig := LstatFn
@@ -23,8 +21,6 @@ func withFakeLstat(t *testing.T, fn func(string) (os.FileInfo, error)) {
 	t.Cleanup(func() { LstatFn = orig })
 }
 
-// fakeFileInfo is a minimal os.FileInfo for tests that need RejectLink to
-// see a real (non-symlink) file without touching disk.
 type fakeFileInfo struct{ mode os.FileMode }
 
 func (f fakeFileInfo) Name() string       { return "" }
@@ -34,13 +30,11 @@ func (f fakeFileInfo) ModTime() time.Time { return time.Time{} }
 func (f fakeFileInfo) IsDir() bool        { return false }
 func (f fakeFileInfo) Sys() any           { return nil }
 
-// TestCheckWindowsPath exercises the Windows path-shape whitelist directly
-// (no build tag), so the real rules are tested on any host OS, not just Windows.
 func TestCheckWindowsPath(t *testing.T) {
 	tests := []struct {
 		name    string
 		path    string
-		remote  bool // fake IsRemoteDriveFn return value
+		remote  bool
 		wantErr error
 	}{
 		{name: "relative path", path: "x.wav", wantErr: ErrNotLocal},
@@ -75,9 +69,6 @@ func TestCheckWindowsPath(t *testing.T) {
 	}
 }
 
-// TestRejectLink exercises RejectLink directly via the LstatFn seam: a
-// symlink-mode FileInfo is rejected, a regular-mode one passes, and a
-// lstat error is passed through unwrapped.
 func TestRejectLink(t *testing.T) {
 	withFakeLstat(t, func(string) (os.FileInfo, error) { return fakeFileInfo{}, nil })
 	if err := RejectLink("whatever"); err != nil {
@@ -96,9 +87,6 @@ func TestRejectLink(t *testing.T) {
 	}
 }
 
-// TestCheck_WindowsRulesOnAnyHost checks that Check simply delegates to
-// whatever CheckFn is bound to, using CheckWindowsPath as a stand-in so the
-// assertion runs on any host OS.
 func TestCheck_WindowsRulesOnAnyHost(t *testing.T) {
 	orig := CheckFn
 	CheckFn = CheckWindowsPath
