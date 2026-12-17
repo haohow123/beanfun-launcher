@@ -46,10 +46,6 @@ func TestFile_SaveLoad_RoundTrip(t *testing.T) {
 	}
 }
 
-// TestFile_SaveLoadGameExePath_RoundTrip exercises LoadGameExePath /
-// SaveGameExePath directly (launcher.GamePathStore's interface), as
-// opposed to TestFile_SaveLoad_RoundTrip which goes through Settings as a
-// whole.
 func TestFile_SaveLoadGameExePath_RoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	f := NewFile(path)
@@ -63,9 +59,6 @@ func TestFile_SaveLoadGameExePath_RoundTrip(t *testing.T) {
 	}
 }
 
-// TestFile_SaveGameExePath_OtherSectionUntouched asserts SaveGameExePath
-// re-reads the on-disk document and only replaces GameExePath, mirroring
-// SavePrefs's contract for AlertSound.
 func TestFile_SaveGameExePath_OtherSectionUntouched(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	f := NewFile(path)
@@ -88,14 +81,8 @@ func TestFile_SaveGameExePath_OtherSectionUntouched(t *testing.T) {
 	}
 }
 
-// TestFile_Load_InvalidGameExePath_Retained asserts a persisted relative
-// path (which fails localpath.Check on every platform) is kept on load, not
-// silently dropped — checkGameExe is what surfaces the problem downstream.
 func TestFile_Load_InvalidGameExePath_Retained(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
-	// alertSound.selected.kind must be valid ("none" here) so isValidKind
-	// doesn't short-circuit to Defaults() before the GameExePath check
-	// below ever runs.
 	const doc = `{"alertSound":{"selected":{"kind":"none"}},"gameExePath":"relative/MapleStory.exe"}`
 	if err := os.WriteFile(path, []byte(doc), 0o600); err != nil {
 		t.Fatalf("WriteFile() = %v", err)
@@ -111,8 +98,6 @@ func TestFile_Load_InvalidGameExePath_Retained(t *testing.T) {
 	}
 }
 
-// TestFile_Load_GameExePath_Trimmed asserts surrounding whitespace is
-// stripped on load, same as SetGamePath does on save.
 func TestFile_Load_GameExePath_Trimmed(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	const doc = `{"alertSound":{"selected":{"kind":"none"}},"gameExePath":"  C:\\Game\\MapleStory.exe  "}`
@@ -153,9 +138,6 @@ func TestFile_Load_UnknownKind(t *testing.T) {
 	}
 }
 
-// TestFile_Load_UnknownKind_KeepsGameExePath asserts an invalid AlertSound
-// kind only resets AlertSound, not the whole document — GameExePath (set
-// independently from the settings page's game-path section) must survive.
 func TestFile_Load_UnknownKind_KeepsGameExePath(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	const doc = `{"alertSound":{"selected":{"kind":"bogus"}},"gameExePath":"C:\\Game\\MapleStory.exe"}`
@@ -173,8 +155,6 @@ func TestFile_Load_UnknownKind_KeepsGameExePath(t *testing.T) {
 		t.Fatalf("Load().GameExePath = %q, want retained %q", got.GameExePath, wantPath)
 	}
 
-	// A subsequent SavePrefs round trip must not drop GameExePath either —
-	// it reads loadLocked() before overwriting AlertSound.
 	if err := f.SavePrefs(got.AlertSound); err != nil {
 		t.Fatalf("SavePrefs() = %v, want nil", err)
 	}
@@ -187,9 +167,6 @@ func TestFile_Save_Permissions(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("POSIX file modes don't apply on Windows")
 	}
-	// The settings subdirectory must not exist yet — MkdirAll's mode only
-	// takes effect when it creates the directory, not on an existing one
-	// (t.TempDir() itself would already exist with the runner's default mode).
 	dir := filepath.Join(t.TempDir(), "beanfun-launcher")
 	path := filepath.Join(dir, "settings.json")
 	f := NewFile(path)
