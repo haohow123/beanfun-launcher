@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// blockedMux answers every path with a redirect to the IP-lock notice,
-// which itself returns 200 — the shape that made this failure invisible.
 func blockedMux(t *testing.T) *http.ServeMux {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -84,9 +82,6 @@ func TestIsIPBlockedResponse(t *testing.T) {
 	}
 }
 
-// TestBoundedRead_NormalBodyUnaffected is what stops the detection from
-// being over-broad: a predicate returning true for everything would
-// still satisfy TestIPBlockDetectedAtEveryEntryPoint.
 func TestBoundedRead_NormalBodyUnaffected(t *testing.T) {
 	t.Parallel()
 	const want = "<html>ordinary page</html>"

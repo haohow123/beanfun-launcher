@@ -8,17 +8,11 @@ import (
 	"testing"
 )
 
-// buildLaunchBlob assembles a handoff blob the way the server would:
-// DES-ECB encrypt, hex encode, map each hex digit to its table
-// character, then splice the selector and the raw key back in. It is
-// the inverse of decodeLaunchData, so no real credential is needed as
-// a fixture.
 func buildLaunchBlob(t *testing.T, selector int, key, plaintext string) string {
 	t.Helper()
 	if len(key) != 8 {
 		t.Fatalf("key must be 8 chars, got %d", len(key))
 	}
-	// Only hex digits survive the normalisation the key is lifted from.
 	for i := 0; i < len(key); i++ {
 		if strings.IndexByte(hexDigits, key[i]) < 0 {
 			t.Fatalf("key must be hex digits, got %q", key)
@@ -43,8 +37,6 @@ func buildLaunchBlob(t *testing.T, selector int, key, plaintext string) string {
 	if selector+1 > len(cipherHex) {
 		t.Fatalf("selector %d exceeds cipher hex length %d", selector, len(cipherHex))
 	}
-	// The decoder normalises the whole blob before lifting the key out,
-	// so the key sits inside the normalised text.
 	norm := cipherHex[:selector+1] + key + cipherHex[selector+1:]
 
 	table := launchDataTables[selector%4]
@@ -59,9 +51,6 @@ func buildLaunchBlob(t *testing.T, selector int, key, plaintext string) string {
 	return hexDigits[selector:selector+1] + enc.String()
 }
 
-// Synthetic values only. Both follow an obvious repeating pattern so a
-// future reader can tell at a glance that neither was captured from a
-// real session.
 const (
 	testTicket  = "ab12cd34ef56789012345678901234567890abcdefabcdefabcdef1234567890"
 	testAccount = "T9000011112222333344"
@@ -96,9 +85,6 @@ func TestDecodeLaunchData_RoundTrip(t *testing.T) {
 			if err != nil {
 				t.Fatalf("decodeLaunchData: %v", err)
 			}
-			// Also guards against LaunchTicket aliasing the plaintext:
-			// decodeLaunchData zeroes that buffer on the way out, so an
-			// alias would arrive here as NUL bytes.
 			if string(got.LaunchTicket) != testTicket {
 				t.Errorf("LaunchTicket = %q, want %q", got.LaunchTicket, testTicket)
 			}
@@ -115,9 +101,6 @@ func TestDecodeLaunchData_RoundTrip(t *testing.T) {
 	}
 }
 
-// TestLaunchDataTables pins the four constants against a typo: each
-// must be a complete permutation of the 16 hex digits, or the
-// substitution is not invertible.
 func TestLaunchDataTables(t *testing.T) {
 	if len(launchDataTables) != 4 {
 		t.Fatalf("expected 4 tables, got %d", len(launchDataTables))

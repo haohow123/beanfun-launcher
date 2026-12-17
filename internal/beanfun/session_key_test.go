@@ -66,7 +66,6 @@ func TestGetSessionKey_MissingKeyInRedirect(t *testing.T) {
 
 const skeyFixture = "SKEYFIXTURE0123456789"
 
-// assertNoSKeyLeak fails if the pSKey parameter or any 8-character fragment of the key reached out, so a partial or truncated disclosure cannot pass.
 func assertNoSKeyLeak(t *testing.T, out, skey string) {
 	t.Helper()
 	if out == "" {
@@ -114,8 +113,6 @@ func TestGetSessionKey_DoesNotLogSessionKey(t *testing.T) {
 	}
 }
 
-// TestGetSessionKey_RegexMissDoesNotLogURL covers the slog.Warn branch, which
-// the success-path test cannot reach.
 func TestGetSessionKey_RegexMissDoesNotLogURL(t *testing.T) {
 	logs := captureLogs(t)
 
@@ -124,7 +121,6 @@ func TestGetSessionKey_RegexMissDoesNotLogURL(t *testing.T) {
 		http.Redirect(w, r, "/login/id-pass.aspx?service=999999_T0&sessionKey="+skeyFixture, http.StatusFound)
 	})
 	mux.HandleFunc("/login/id-pass.aspx", func(w http.ResponseWriter, r *http.Request) {
-		// A notice page that echoes the request is the realistic shape here.
 		writeHTML(w, "<html>renamed parameter: sessionKey="+skeyFixture+"</html>")
 	})
 	c, _ := newTestClient(t, mux)
@@ -145,9 +141,6 @@ func TestGetSessionKey_RegexMissDoesNotLogURL(t *testing.T) {
 	}
 }
 
-// TestGetSessionKey_TransportFailureDoesNotLeakKeyInError covers the error
-// channel: the client follows the redirect, so a failure on the second hop
-// builds a url.Error around the key-bearing URL.
 func TestGetSessionKey_TransportFailureDoesNotLeakKeyInError(t *testing.T) {
 	t.Parallel()
 

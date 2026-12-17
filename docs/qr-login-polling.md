@@ -51,6 +51,23 @@ A state is pushed only when it differs from the last one. An unscanned QR
 answers `Wait Login` on every poll, and pushing each one would be a poll
 in another form.
 
+`main.go` connects the service's `OnQRStateChanged`, `OnSessionEnded` and
+`OnLoginsChanged` callbacks to the Wails event bus through `emit`, which
+sends only once `readyApp` holds the app. `readyApp.Store(app)` sits
+between `application.New` and `app.Run`. `emit` does not use
+`application.Get()`: that is non-nil while `application.New` is still
+building the event processor, so an emit guarded by it can panic at
+startup. `main.go` has no tests of its own and these mistakes still
+compile, so `TestMainEmitWiring` scans `main.go` for the connections, for
+the absence of `application.Get()`, and for `application.New`,
+`readyApp.Store(app)` and `app.Run` appearing in that order.
+
+## Bound methods
+
+Every exported method of `LoginService` is bound to the frontend, so
+exporting or renaming one changes what the WebView can call.
+`TestLoginService_BoundMethodSet` lists the exact set.
+
 ## Superseded attempts
 
 `StartQRLogin`, `CancelQRLogin` and `Reset` each start a new generation,
@@ -74,6 +91,11 @@ cooldown. The lock itself clears in 2–3 minutes. While the cooldown runs,
 `StartQRLogin` returns the IP-lock error without sending any request:
 refusing locally is pointless if the request still goes out.
 
+- The IP-lock page is a redirect to a path containing `BlockIPMessage`
+  that answers HTTP 200, so that path is the only signal. Tests:
+  `TestIPBlockDetectedAtEveryEntryPoint`, `TestIsIPBlockedResponse`, and
+  `TestBoundedRead_NormalBodyUnaffected`, which keeps a check that calls
+  every response a lock from passing.
 - Only `KindIPBlocked` arms it. Other failures (missing session key,
   login required, session expired, transport errors) do not, or every
   ordinary failure would lock the QR button.

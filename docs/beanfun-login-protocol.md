@@ -74,6 +74,11 @@ Absent token is tolerated — downstream endpoints conditionally send
 the `RequestVerificationToken` header only when the scraped value is
 non-empty.
 
+The pattern needs the text `__RequestVerificationToken` before `value=`
+in the `<input>`, so an input that puts `value` first is not matched and
+yields no token. Test (`internal/beanfun/parser_test.go`):
+`TestExtractVerificationToken`.
+
 ## Step 2 — `Login/InitLogin`
 
 ```
@@ -291,20 +296,19 @@ GET https://tw.beanfun.com/beanfun_block/game_zone/game_server_account_list.aspx
 `dt` is a 14-character UTC timestamp — purely a cache-buster. Server
 doesn't validate the value, but the parameter is required.
 
-Response is HTML. Each account row matches:
+Response is HTML. Each account is a `<div>` carrying `id` (the SID),
+`sn` (the SSN) and `name` (the display name). `extractAccounts` in
+`internal/beanfun/parser.go` reads them with `html.Tokenizer`. Rules:
 
-```
-<a onclick="(handler)"><div id="(sid)" sn="(ssn)" name="(sname)">
-```
-
-Implemented as `accountRowRE` in `internal/beanfun/parser.go`. Rules:
-
-- **`onclick` empty** → row is server-disabled (frozen / suspended);
-  keep it in the result with `Enabled=false` so the UI can render
-  greyed-out instead of dropping silently.
-- **`sname`** is HTML-entity decoded (`html.UnescapeString`). Real
-  responses use named entities (`&amp;`, `&lt;`) for special chars in
-  display names, and numeric entities (`&#23567;`) for Chinese.
+- A `<div>` missing any of the three attributes is not an account.
+- The display name arrives HTML-entity decoded. Real responses use named
+  entities (`&amp;`, `&lt;`) for special chars and numeric entities
+  (`&#23567;`) for Chinese.
+- Rows inside a `<script>` or `<style>` element are ignored. The live
+  page carries a JS template that builds a row by string concatenation,
+  and its attribute values are not account data. Test
+  (`internal/beanfun/accounts_test.go`):
+  `TestExtractAccounts_RealBeanfunShape`.
 - Result slice is sorted ascending by `ssn`. Since `ssn` is a
   fixed-width digit string, lexicographic order equals numeric order.
 

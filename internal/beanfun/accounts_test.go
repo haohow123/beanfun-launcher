@@ -23,10 +23,6 @@ func accountsListHTML(rows ...string) string {
 	return b.String()
 }
 
-// accountRow renders one rendered account row using the live HTML
-// shape — <li> with several attributes before onclick, then an inner
-// <div id=... sn=... name=...>. See real-world dump captured during
-// Milestone 5 dev: /tmp/beanfun-account-list-dump.html line 56.
 func accountRow(onclick, sid, ssn, name string) string {
 	return fmt.Sprintf(
 		`<li class="" title="使用這個帳戶啟動遊戲" onclick="%s">`+
@@ -73,8 +69,6 @@ func TestExtractAccounts(t *testing.T) {
 		},
 		{
 			name: "numeric HTML entity in name (chinese)",
-			// &#23567;&#27193; → 小樹 (traditional). Confirms the
-			// tokenizer decodes bare decimal numeric character references.
 			html: accountsListHTML(accountRow("x", "abc", "111", "&#23567;&#27193;")),
 			want: []Account{{SID: "abc", SSN: "111", SName: "小樹"}},
 		},
@@ -101,11 +95,6 @@ func TestExtractAccounts(t *testing.T) {
 	}
 }
 
-// TestExtractAccounts_RealBeanfunShape regression-tests against the
-// exact production HTML shape captured 2026-05-13. The fixture mirrors
-// the live page's ul → li → div structure AND the JS template inside a
-// <script> block — the latter exists to confirm the regex does NOT
-// match templated rows where attribute values are JS concatenations.
 func TestExtractAccounts_RealBeanfunShape(t *testing.T) {
 	t.Parallel()
 	fixture := `<ul id="ulServiceAccountList" class="ServiceAccountList">
@@ -129,13 +118,7 @@ function AddServiceAccountToList(strServiceAccountSN, strServiceAccountID, strSe
 	}
 }
 
-// happyAccountListBody is the canonical HTML fixture for the integration
-// tests — three rows, mixed enable state, one with a named HTML entity.
 func happyAccountListBody() string {
-	// Real Beanfun onclick handlers look like
-	//   onclick="javascript:return CheckGameStart('610074', 'T9')"
-	// Single quotes inside the double-quoted attribute so the regex's
-	// [^"]* matches the whole handler.
 	return accountsListHTML(
 		accountRow(`javascript:CheckGameStart('active1')`, "aaa", "111", "Hero"),
 		accountRow("", "frozen", "222", "Stuck"),
