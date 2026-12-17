@@ -21,7 +21,7 @@ const statusHeartbeatName = "maple-server-status"
 // is fine since the Hero indicator is informational only, not
 // blocking the user.
 const statusInterval = 2 * time.Minute
-// frontend bridge in frontend/src/queries/mapleStatus.ts must use the same string.
+
 const StatusChangedEvent = "maple:status-changed"
 
 // MapleService is the Wails-bound facade for MapleStory-specific
