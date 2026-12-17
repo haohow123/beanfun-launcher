@@ -39,7 +39,6 @@ export function NoteDialogCancelled(detail) {
 }
 
 /**
- * Options lists none, then the built-in catalogue, then the custom list.
  * @returns {$CancellablePromise<$models.Option[]>}
  */
 export function Options() {
