@@ -114,7 +114,6 @@ func validBuiltinName(name string) bool {
 	return name != "" && !strings.ContainsAny(name, `\/`) && filepath.Base(name) == name
 }
 
-// Options lists none, then the built-in catalogue, then the custom list.
 func (s *Service) Options() ([]Option, error) {
 	opts := []Option{
 		{Sound: Sound{Kind: KindNone}, Label: "無聲", Group: GroupNone},
@@ -122,9 +121,9 @@ func (s *Service) Options() ([]Option, error) {
 	names, err := listBuiltinFn()
 	if err != nil {
 		slog.Warn("alertsound: list built-ins failed", "err", err)
-		return opts, nil
+	} else {
+		opts = append(opts, sortedBuiltinOptions(names)...)
 	}
-	opts = append(opts, sortedBuiltinOptions(names)...)
 	s.mu.Lock()
 	_ = s.refreshLocked()
 	custom := append([]string(nil), s.prefs.Custom...)
@@ -194,7 +193,6 @@ func checkKindValid(snd Sound) error {
 	return errUnknownKind(snd.Kind)
 }
 
-// Callers must hold s.mu.
 func (s *Service) checkSelectableLocked(snd Sound, builtinNames []string) (Sound, error) {
 	switch snd.Kind {
 	case KindNone:
@@ -210,6 +208,7 @@ func (s *Service) checkSelectableLocked(snd Sound, builtinNames []string) (Sound
 		}
 		return Sound{}, errNotSelectable(snd)
 	case KindCustom:
+		snd.Path = filepath.Clean(snd.Path)
 		if containsPathFold(s.prefs.Custom, snd.Path) {
 			return snd, nil
 		}

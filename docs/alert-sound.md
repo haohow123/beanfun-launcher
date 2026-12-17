@@ -27,8 +27,8 @@ cannot be played, the settings page gets the error.
 3. The WAV files the user added, in the order they were added. The label
    is the file name.
 
-If the `Media` folder cannot be listed, `Options` returns only 無聲,
-without the added files either.
+If the `Media` folder cannot be listed, `Options` leaves out the built-in
+sounds and still lists 無聲 and the added files.
 
 The macOS dev build lists no built-in sounds and cannot play any sound.
 
@@ -49,8 +49,9 @@ sound also fails. It is never listed and cannot be selected.
   case. What gets saved is the folder's own spelling of the name, not the
   caller's, so `windows logon.wav` is saved as `Windows Logon.wav`.
 - A custom path must be in the added list, compared without case,
-  because Windows paths ignore case. `Select` does not clean the path
-  first, so `C:\a\..\ding.wav` does not match a saved `C:\ding.wav`.
+  because Windows paths ignore case. `Select` cleans the path first, so
+  `C:\a\..\ding.wav` matches a saved `C:\ding.wav`, and the cleaned path
+  is what gets saved.
 
 A choice that is not in the list is rejected and nothing is saved.
 
