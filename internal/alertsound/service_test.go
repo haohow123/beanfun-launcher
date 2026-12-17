@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/haohow123/beanfun-launcher/internal/localpath"
@@ -654,6 +655,53 @@ func TestService_Select_CustomCaseInsensitive(t *testing.T) {
 
 	if err := svc.Select(Sound{Kind: KindCustom, Path: `c:\a.wav`}); err != nil {
 		t.Fatalf("Select() = %v, want nil (case-insensitive match)", err)
+	}
+}
+
+func TestService_Select_CustomCleansPath(t *testing.T) {
+	withFakeCatalog(t, nil, nil)
+	clean := writeWAV(t, "ding.wav")
+	dir := filepath.Dir(clean)
+	if err := os.Mkdir(filepath.Join(dir, "a"), 0o700); err != nil {
+		t.Fatalf("Mkdir() = %v", err)
+	}
+	dotdot := dir + string(filepath.Separator) + strings.Join([]string{"a", "..", "ding.wav"}, string(filepath.Separator))
+	if dotdot == clean {
+		t.Fatalf("test path %q was cleaned by filepath.Join", dotdot)
+	}
+
+	store := &fakeStore{prefs: Prefs{Custom: []string{clean}}}
+	svc := NewService(store)
+
+	if err := svc.Select(Sound{Kind: KindCustom, Path: dotdot}); err != nil {
+		t.Fatalf("Select() = %v, want nil", err)
+	}
+	want := Sound{Kind: KindCustom, Path: clean}
+	if got := svc.Selected().Sound; got != want {
+		t.Fatalf("Selected().Sound = %+v, want %+v", got, want)
+	}
+	if store.prefs.Selected != want {
+		t.Fatalf("saved Selected = %+v, want %+v", store.prefs.Selected, want)
+	}
+}
+
+func TestService_Options_BuiltinListFailureKeepsCustom(t *testing.T) {
+	withFakeCatalog(t, nil, errors.New("media unreadable"))
+	custom := writeWAV(t, "ding.wav")
+	svc := NewService(&fakeStore{prefs: Prefs{Custom: []string{custom}}})
+
+	got, err := svc.Options()
+	if err != nil {
+		t.Fatalf("Options() err = %v, want nil", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("Options() = %+v, want 無聲 and the custom sound", got)
+	}
+	if want := (Sound{Kind: KindNone}); got[0].Sound != want {
+		t.Fatalf("Options()[0] = %+v, want %+v", got[0].Sound, want)
+	}
+	if want := (Sound{Kind: KindCustom, Path: custom}); got[1].Sound != want {
+		t.Fatalf("Options()[1] = %+v, want %+v", got[1].Sound, want)
 	}
 }
 
