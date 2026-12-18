@@ -112,6 +112,12 @@ tasks:
     cmds:
       - '{{.BIN_DIR}}/{{.APP_NAME}}.exe'
 
+  run:dev:
+    cmds:
+      - '{{.BIN_DIR}}/{{.APP_NAME}}.exe'
+    env:
+      __COMPAT_LAYER: RunAsInvoker
+
   sign:
     summary: Signs the Windows executable
     desc: |
