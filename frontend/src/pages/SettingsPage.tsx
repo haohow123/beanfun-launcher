@@ -122,7 +122,7 @@ export function SettingsPage() {
   }
 
   function saveGamePath(path: string) {
-    if (setGamePathMutation.isPending) return
+    if (setGamePathMutation.isPending && setGamePathMutation.variables === path) return
     setGamePathError(undefined)
     setGamePathMutation.mutate(path, { onSuccess: () => setGamePathInput(undefined) })
   }

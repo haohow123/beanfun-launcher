@@ -69,6 +69,29 @@ describe("遊戲位置", () => {
     expect(LauncherService.SetGamePath).toHaveBeenCalledTimes(1)
   })
 
+  it("按 Enter 存檔還沒完成時改了內容再離開，會存改過的內容而且不會被換回去", async () => {
+    const first = deferred()
+    const second = deferred()
+    vi.mocked(LauncherService.SetGamePath)
+      .mockReturnValueOnce(first.promise as never)
+      .mockReturnValueOnce(second.promise as never)
+    const { user } = renderWithProviders(<SettingsPage />)
+    const input = await screen.findByLabelText("遊戲位置")
+
+    await user.type(input, "D:\\A.exe{Enter}")
+    await waitFor(() => expect(LauncherService.SetGamePath).toHaveBeenCalledWith("D:\\A.exe"))
+    await user.clear(input)
+    await user.type(input, "D:\\B.exe")
+    await user.click(document.body)
+    await waitFor(() => expect(LauncherService.SetGamePath).toHaveBeenCalledWith("D:\\B.exe"))
+    first.resolve()
+    await first.promise
+
+    expect(LauncherService.SetGamePath).toHaveBeenCalledTimes(2)
+    expect(input).toHaveValue("D:\\B.exe")
+    second.resolve()
+  })
+
   it("離開輸入框一樣會存檔", async () => {
     const { user } = renderWithProviders(<SettingsPage />)
     const input = await screen.findByLabelText("遊戲位置")
