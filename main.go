@@ -139,6 +139,8 @@ func main() {
 		URL:              "/",
 	})
 
+	notifSvc.OnNotificationResponse(notify.FocusOnDefaultAction(win))
+
 	win.RegisterHook(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
 		diag.NoteRuntimeReady()
 	})
