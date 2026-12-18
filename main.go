@@ -19,6 +19,7 @@ import (
 	"github.com/haohow123/beanfun-launcher/internal/maple"
 	"github.com/haohow123/beanfun-launcher/internal/notify"
 	"github.com/haohow123/beanfun-launcher/internal/settings"
+	"github.com/haohow123/beanfun-launcher/internal/webview2data"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
@@ -119,6 +120,9 @@ func main() {
 		},
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
+		},
+		Windows: application.WindowsOptions{
+			WebviewUserDataPath: webview2data.Path(),
 		},
 		ErrorHandler: diag.WebviewError,
 		MarshalError: diag.BoundMethodError,

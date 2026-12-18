@@ -40,6 +40,10 @@ Two sources of writes are code the launcher does not control, so
   builds this path when no `WebviewUserDataPath` is set
   (`internal/webview2/pkg/edge/chromium.go` in Wails v3.1.0), and
   WebView2's own processes (`msedgewebview2.exe`) write it.
+  Builds without `-tags production`, such as `task dev`, set it to
+  `%APPDATA%\beanfun-launcher-dev` (`internal/webview2data`), so a dev run
+  never shares the folder with an installed release. Production builds are
+  unchanged.
 - **Wails notification registry values** under `HKCU`
   (`pkg/services/notifications/notifications_windows.go` in Wails v3.1.0,
   and `wintoast/registry.go` in go-toast v2.0.3, which it calls):
