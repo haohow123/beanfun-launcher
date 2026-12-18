@@ -7,6 +7,7 @@ import { type Account } from "@bindings/beanfun"
 import { AppShell } from "@/components/layout/AppShell"
 import { Hero } from "@/components/layout/Hero"
 import { LoginGroup } from "@/components/LoginGroup"
+import { StaleHint } from "@/components/StaleHint"
 import { Button } from "@/components/ui/button"
 import { friendlyError, isGamePathError } from "@/lib/errors"
 import { cn } from "@/lib/utils"
@@ -111,6 +112,10 @@ export function HomePage() {
 
   function logoutOne(loginId: string) {
     logoutLogin.mutate(loginId)
+  }
+
+  function retryLogins() {
+    void logins.refetch()
   }
 
   function addLogin() {
@@ -354,6 +359,8 @@ export function HomePage() {
             </Button>
           </output>
         )}
+
+        {logins.isRefetchError && <StaleHint subject="登入狀態" isFetching={logins.isFetching} onRetry={retryLogins} />}
 
         {loginList.map((login) => (
           <LoginGroup

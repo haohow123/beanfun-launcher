@@ -90,3 +90,12 @@ before a launch report a missing file.
 `TestGamePath` cleans the value the same way and runs `checkGameExe` on
 it. With an empty value it checks the path currently in effect, so the
 button shows exactly what a launch would see.
+
+## The settings page input
+
+The input's placeholder is the path found in the registry, or a line
+telling the user to press 瀏覽 when nothing was found. It is empty in two
+cases: under the environment variable, because 瀏覽 is disabled there and
+the placeholder must not tell the user to press it; and when the path
+could not be read at all ([query-errors.md](query-errors.md)), because
+"not found" would be a guess.

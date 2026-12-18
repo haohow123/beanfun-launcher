@@ -1,10 +1,12 @@
-import { screen, waitFor } from "@testing-library/react"
+import { act, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { Option, Service as AlertSoundService, Sound } from "@bindings/alertsound"
-import { LauncherService } from "@bindings/launcher"
+import { Option, Selection, Service as AlertSoundService, Sound } from "@bindings/alertsound"
+import { GameCheck, GamePathInfo, LauncherService } from "@bindings/launcher"
 import { Service as SettingsService } from "@bindings/settings"
 import { SettingsPage } from "@/pages/SettingsPage"
+import { alertSoundOptionsQueryKey, alertSoundSelectedQueryKey } from "@/queries/alertSound"
+import { gamePathQueryKey } from "@/queries/gamePath"
 import { renderWithProviders } from "@/test/render"
 
 const meta = () => document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')!
@@ -117,5 +119,125 @@ describe("遊戲位置", () => {
     renderWithProviders(<SettingsPage />)
 
     expect(await screen.findByRole("group", { name: "伺服器開機提示音" })).toBeVisible()
+  })
+})
+
+describe("遊戲位置讀取失敗", () => {
+  it("第一次就讀不到時顯示錯誤和重試，輸入框不顯示找不到遊戲", async () => {
+    vi.mocked(LauncherService.GamePath).mockRejectedValue(new Error("boom"))
+    const { user } = renderWithProviders(<SettingsPage />)
+
+    expect(await screen.findByText(/讀不到遊戲位置/)).toHaveAttribute("role", "alert")
+    expect(screen.getByLabelText("遊戲位置")).toHaveAttribute("placeholder", "")
+
+    vi.mocked(LauncherService.GamePath).mockResolvedValue(new GamePathInfo({ setting: "D:\\Maple\\MapleStory.exe", check: new GameCheck({ ok: true }) }))
+    await user.click(within(screen.getByText(/讀不到遊戲位置/).parentElement!).getByRole("button", { name: "重試" }))
+
+    await waitFor(() => expect(screen.getByLabelText("遊戲位置")).toHaveValue("D:\\Maple\\MapleStory.exe"))
+    expect(screen.queryByText(/讀不到遊戲位置/)).toBeNull()
+  })
+
+  it("還在讀取時輸入框不顯示找不到遊戲", async () => {
+    vi.mocked(LauncherService.GamePath).mockReturnValue(new Promise(() => undefined) as never)
+    renderWithProviders(<SettingsPage />)
+
+    expect(await screen.findByLabelText("遊戲位置")).toHaveAttribute("placeholder", "")
+  })
+
+  it("已有資料時重新讀取失敗，保留原本的路徑並提示可以重試", async () => {
+    vi.mocked(LauncherService.GamePath).mockResolvedValue(new GamePathInfo({ setting: "D:\\Maple\\MapleStory.exe", check: new GameCheck({ ok: true }) }))
+    const { queryClient } = renderWithProviders(<SettingsPage />)
+    await waitFor(() => expect(screen.getByLabelText("遊戲位置")).toHaveValue("D:\\Maple\\MapleStory.exe"))
+
+    vi.mocked(LauncherService.GamePath).mockRejectedValue(new Error("boom"))
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: gamePathQueryKey })
+    })
+
+    expect(await screen.findByText(/遊戲位置讀取失敗/)).toBeVisible()
+    expect(screen.getByLabelText("遊戲位置")).toHaveValue("D:\\Maple\\MapleStory.exe")
+  })
+})
+
+describe("提示音讀取失敗", () => {
+  const silent = new Option({ sound: new Sound({ kind: "none" }), label: "不播放", group: "none" })
+
+  it("清單第一次就讀不到時顯示錯誤和重試", async () => {
+    vi.mocked(AlertSoundService.Options).mockRejectedValue(new Error("boom"))
+    const { user } = renderWithProviders(<SettingsPage />)
+
+    const alert = await screen.findByText(/讀不到提示音：/)
+    expect(alert).toHaveAttribute("role", "alert")
+
+    vi.mocked(AlertSoundService.Options).mockResolvedValue([silent])
+    await user.click(within(alert.parentElement!).getByRole("button", { name: "重試" }))
+
+    expect(await screen.findByRole("radio", { name: "不播放" })).toBeVisible()
+  })
+
+  it("讀不到目前選的提示音時在清單上方說明，按重試會選回來", async () => {
+    vi.mocked(AlertSoundService.Options).mockResolvedValue([silent])
+    vi.mocked(AlertSoundService.Selected).mockRejectedValue(new Error("boom"))
+    const { user } = renderWithProviders(<SettingsPage />)
+
+    const message = await screen.findByText(/讀不到目前選的提示音：/)
+    expect(message).toHaveAttribute("role", "alert")
+    expect(await screen.findByRole("radio", { name: "不播放" })).not.toBeChecked()
+
+    vi.mocked(AlertSoundService.Selected).mockResolvedValue(new Selection({ sound: new Sound({ kind: "none" }) }))
+    await user.click(within(message.parentElement!).getByRole("button", { name: "重試" }))
+
+    await waitFor(() => expect(screen.getByRole("radio", { name: "不播放" })).toBeChecked())
+    expect(screen.queryByText(/讀不到目前選的提示音/)).toBeNull()
+  })
+
+  it("清單和目前選的都讀不到時只顯示一則錯誤", async () => {
+    vi.mocked(AlertSoundService.Options).mockRejectedValue(new Error("boom"))
+    vi.mocked(AlertSoundService.Selected).mockRejectedValue(new Error("boom"))
+    renderWithProviders(<SettingsPage />)
+
+    expect(await screen.findByText(/讀不到提示音：/)).toBeVisible()
+    expect(screen.queryByText(/讀不到目前選的提示音/)).toBeNull()
+  })
+
+  it("已有清單時重新讀取失敗，清單留著，重試會兩個都重讀", async () => {
+    vi.mocked(AlertSoundService.Options).mockResolvedValue([silent])
+    vi.mocked(AlertSoundService.Selected).mockResolvedValue(new Selection({ sound: new Sound({ kind: "none" }) }))
+    const { user, queryClient } = renderWithProviders(<SettingsPage />)
+    await waitFor(() => expect(screen.getByRole("radio", { name: "不播放" })).toBeChecked())
+
+    vi.mocked(AlertSoundService.Options).mockRejectedValue(new Error("boom"))
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: alertSoundOptionsQueryKey })
+    })
+
+    const hint = await screen.findByText(/提示音讀取失敗/)
+    expect(screen.getByRole("radio", { name: "不播放" })).toBeChecked()
+
+    const before = {
+      options: vi.mocked(AlertSoundService.Options).mock.calls.length,
+      selected: vi.mocked(AlertSoundService.Selected).mock.calls.length,
+    }
+    vi.mocked(AlertSoundService.Options).mockResolvedValue([silent])
+    await user.click(within(hint.closest("output")!).getByRole("button", { name: "重試" }))
+
+    await waitFor(() => expect(screen.queryByText(/提示音讀取失敗/)).toBeNull())
+    expect(AlertSoundService.Options).toHaveBeenCalledTimes(before.options + 1)
+    expect(AlertSoundService.Selected).toHaveBeenCalledTimes(before.selected + 1)
+  })
+
+  it("只有目前選的提示音重新讀取失敗時也會提示", async () => {
+    vi.mocked(AlertSoundService.Options).mockResolvedValue([silent])
+    vi.mocked(AlertSoundService.Selected).mockResolvedValue(new Selection({ sound: new Sound({ kind: "none" }) }))
+    const { queryClient } = renderWithProviders(<SettingsPage />)
+    await waitFor(() => expect(screen.getByRole("radio", { name: "不播放" })).toBeChecked())
+
+    vi.mocked(AlertSoundService.Selected).mockRejectedValue(new Error("boom"))
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: alertSoundSelectedQueryKey })
+    })
+
+    expect(await screen.findByText(/提示音讀取失敗/)).toBeVisible()
+    expect(screen.getByRole("radio", { name: "不播放" })).toBeChecked()
   })
 })

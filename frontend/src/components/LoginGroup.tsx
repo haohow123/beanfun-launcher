@@ -3,6 +3,8 @@ import { ChevronDown, ChevronRight, Pencil } from "lucide-react"
 import { type KeyboardEvent, type ReactNode, useRef, useState } from "react"
 
 import { type Account, type LoginInfo } from "@bindings/beanfun"
+import { LoadError } from "@/components/LoadError"
+import { StaleHint } from "@/components/StaleHint"
 import { Button } from "@/components/ui/button"
 import { friendlyError } from "@/lib/errors"
 import { useAccountsQuery } from "@/queries/accounts"
@@ -119,15 +121,8 @@ export function LoginGroup({ login, logoutPending, onLogout, renderCard }: Login
     if (accounts.isPending) {
       return <p className="text-sm text-muted-foreground">載入帳號中…</p>
     }
-    if (accounts.isError) {
-      return (
-        <div className="flex flex-col items-center gap-2">
-          <p className="text-sm text-destructive">載入失敗:{friendlyError(accounts.error)}</p>
-          <Button variant="outline" onClick={retry}>
-            重試
-          </Button>
-        </div>
-      )
+    if (accounts.isLoadingError) {
+      return <LoadError subject="遊戲帳號" error={accounts.error} onRetry={retry} />
     }
     if (accounts.data.length === 0) {
       return (
@@ -162,6 +157,7 @@ export function LoginGroup({ login, logoutPending, onLogout, renderCard }: Login
         </Button>
       </div>
       {renameError && <p className="text-xs text-destructive">{renameError}</p>}
+      {accounts.isRefetchError && <StaleHint subject="遊戲帳號" isFetching={accounts.isFetching} onRetry={retry} />}
       {expanded && renderBody()}
     </div>
   )

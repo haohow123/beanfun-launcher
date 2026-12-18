@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useAtom } from "jotai"
 
+import { type Status } from "@bindings/settings"
 import { Button } from "@/components/ui/button"
 import { alertSoundOptionsQueryKey, alertSoundSelectedQueryKey } from "@/queries/alertSound"
 import { gamePathQueryKey } from "@/queries/gamePath"
@@ -12,6 +13,12 @@ type BannerContent = {
   text: string
   retry: boolean
   dismissible: boolean
+}
+
+const statusUnreadable: BannerContent = {
+  text: "讀不到設定檔狀態，畫面上的值可能不是已存的設定。",
+  retry: true,
+  dismissible: false,
 }
 
 function bannerContent(problem: string, backupPath: string, dismissedBackup: string): BannerContent | null {
@@ -39,14 +46,18 @@ function bannerContent(problem: string, backupPath: string, dismissedBackup: str
   return null
 }
 
-/** SettingsStatusBanner warns when the settings file can't be trusted, so defaults on screen aren't mistaken for saved values. */
+function contentFor(isError: boolean, status: Status | undefined, dismissedBackup: string): BannerContent | null {
+  if (isError) return statusUnreadable
+  if (!status) return null
+  return bannerContent(status.problem, status.backupPath, dismissedBackup)
+}
+
 export function SettingsStatusBanner() {
   const qc = useQueryClient()
-  const { data } = useSettingsStatusQuery()
+  const { data, isError } = useSettingsStatusQuery()
   const [dismissedBackup, setDismissedBackup] = useAtom(dismissedBackupPathAtom)
 
-  if (!data) return null
-  const content = bannerContent(data.problem, data.backupPath, dismissedBackup)
+  const content = contentFor(isError, data, dismissedBackup)
   if (!content) return null
 
   function reload() {
@@ -64,7 +75,7 @@ export function SettingsStatusBanner() {
         </Button>
       )}
       {content.dismissible && (
-        <Button variant="ghost" size="sm" aria-label="關閉通知" onClick={() => setDismissedBackup(data.backupPath)}>
+        <Button variant="ghost" size="sm" aria-label="關閉通知" onClick={() => setDismissedBackup(data?.backupPath ?? "")}>
           ✕
         </Button>
       )}

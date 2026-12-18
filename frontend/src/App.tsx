@@ -1,9 +1,10 @@
-import { useQueryClient } from "@tanstack/react-query"
+import { type UseQueryResult, useQueryClient } from "@tanstack/react-query"
 import { useAtom, useAtomValue } from "jotai"
 
 import { LoginService, type LoginInfo } from "@bindings/beanfun"
 import { HomePage } from "@/pages/HomePage"
 import { LoginPage } from "@/pages/LoginPage"
+import { LoginsErrorPage } from "@/pages/LoginsErrorPage"
 import { SettingsPage } from "@/pages/SettingsPage"
 import { useGameStateEventBridge } from "@/queries/gameState"
 import { useLoginsChangedBridge, useLoginsQuery } from "@/queries/logins"
@@ -13,9 +14,12 @@ import { useSessionEndedBridge } from "@/queries/session"
 import { addingLoginAtom } from "@/state/auth"
 import { settingsOpenAtom } from "@/state/settings"
 
-function routeFor(logins: LoginInfo[] | undefined, adding: boolean, closeAdding: () => void) {
-  if (logins === undefined) return null
-  if (logins.length === 0) return <LoginPage />
+function routeFor(logins: UseQueryResult<LoginInfo[]>, adding: boolean, closeAdding: () => void, retryLogins: () => void) {
+  if (logins.data === undefined) {
+    if (logins.errorUpdateCount === 0) return null
+    return <LoginsErrorPage error={logins.error} isRetrying={logins.isFetching} onRetry={retryLogins} />
+  }
+  if (logins.data.length === 0) return <LoginPage />
   if (adding) return <LoginPage onBack={closeAdding} />
   return <HomePage />
 }
@@ -47,14 +51,13 @@ function App() {
     resetQRQueries(qc)
   }
 
-  // A failed list read falls back to the login page rather than a blank screen.
-  const list = logins.isError ? [] : logins.data
+  function retryLogins() {
+    void logins.refetch()
+  }
 
-  // hidden (not unmount) keeps Login/Home state alive across the round trip
-  // to settings — the QR tile / account list shouldn't reset on ← 返回.
   return (
     <>
-      <div hidden={settingsOpen}>{routeFor(list, adding, closeAdding)}</div>
+      <div hidden={settingsOpen}>{routeFor(logins, adding, closeAdding, retryLogins)}</div>
       {settingsOpen && <SettingsPage />}
     </>
   )

@@ -1,10 +1,11 @@
-import { screen, waitFor } from "@testing-library/react"
+import { act, screen, waitFor, within } from "@testing-library/react"
 import { CancellablePromise, Clipboard } from "@wailsio/runtime"
 import { describe, expect, it, vi } from "vitest"
 
-import { Account, LoginInfo, LoginService } from "@bindings/beanfun"
+import { Account, LoginInfo, LoginService, QRState, QRStatus } from "@bindings/beanfun"
 import App from "@/App"
 import { accountsQueryKey } from "@/queries/accounts"
+import { loginsQueryKey } from "@/queries/logins"
 import { renderWithProviders } from "@/test/render"
 import { emitWailsEvent } from "@/test/wailsEvents"
 
@@ -82,6 +83,108 @@ describe("HomePage login groups", () => {
 
     expect(await screen.findByRole("heading", { name: "登入 Beanfun" })).toBeVisible()
     expect(screen.queryByRole("button", { name: "收合 帳號甲" })).toBeNull()
+  })
+})
+
+describe("登入清單讀取失敗", () => {
+  it("第一次就讀不到時顯示錯誤和重試，不會跳到登入頁", async () => {
+    vi.mocked(LoginService.ListLogins).mockRejectedValue(new Error("boom"))
+    const { user } = renderWithProviders(<App />)
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("讀不到登入狀態：")
+    expect(screen.queryByRole("heading", { name: "登入 Beanfun" })).toBeNull()
+    expect(LoginService.StartQRLogin).not.toHaveBeenCalled()
+
+    seedLogins([loginA])
+    await user.click(screen.getByRole("button", { name: "重試" }))
+
+    expect(await screen.findByRole("button", { name: "收合 帳號甲" })).toBeVisible()
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  it("第一次讀不到之後按重試，讀取期間畫面不會變空白", async () => {
+    vi.mocked(LoginService.ListLogins).mockRejectedValue(new Error("boom"))
+    const { user } = renderWithProviders(<App />)
+    await screen.findByRole("alert")
+
+    vi.mocked(LoginService.ListLogins).mockReturnValue(new Promise(() => undefined) as never)
+    await user.click(screen.getByRole("button", { name: "重試" }))
+
+    expect(await screen.findByRole("button", { name: "重試中…" })).toBeDisabled()
+    expect(screen.getByText("重新讀取登入狀態中…")).toBeVisible()
+    expect(screen.queryByRole("heading", { name: "登入 Beanfun" })).toBeNull()
+  })
+
+  it("掃碼核准後讀不到登入清單時，登入頁顯示錯誤和重試", async () => {
+    vi.mocked(LoginService.ListLogins).mockResolvedValueOnce([]).mockRejectedValue(new Error("boom"))
+    vi.mocked(LoginService.QRStatusNow).mockResolvedValue(new QRState({ status: QRStatus.QRStatusApproved }))
+    const { user } = renderWithProviders(<App />)
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("讀不到登入狀態：")
+    expect(screen.getByRole("heading", { name: "登入 Beanfun" })).toBeVisible()
+
+    seedLogins([loginA])
+    await user.click(screen.getByRole("button", { name: "重試" }))
+
+    expect(await screen.findByRole("button", { name: "收合 帳號甲" })).toBeVisible()
+  })
+
+  it("已有清單時重新讀取失敗，留在首頁並提示可以重試", async () => {
+    const { user, queryClient } = await renderHome([loginA])
+    await screen.findByText("sid-a")
+
+    vi.mocked(LoginService.ListLogins).mockRejectedValue(new Error("boom"))
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: loginsQueryKey })
+    })
+
+    const hint = await screen.findByText(/登入狀態讀取失敗/)
+    expect(screen.getByRole("button", { name: "收合 帳號甲" })).toBeVisible()
+    expect(screen.getByText("sid-a")).toBeVisible()
+    expect(screen.queryByRole("heading", { name: "登入 Beanfun" })).toBeNull()
+
+    seedLogins([loginA])
+    await user.click(within(hint.closest("output")!).getByRole("button", { name: "重試" }))
+
+    await waitFor(() => expect(screen.queryByText(/登入狀態讀取失敗/)).toBeNull())
+    expect(screen.getByText("sid-a")).toBeVisible()
+  })
+})
+
+describe("遊戲帳號讀取失敗", () => {
+  it("第一次就讀不到時顯示錯誤和重試", async () => {
+    vi.mocked(LoginService.ListLogins).mockResolvedValue([loginA])
+    vi.mocked(LoginService.GetAccounts).mockRejectedValue(new Error("boom"))
+    const { user } = renderWithProviders(<App />)
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("讀不到遊戲帳號：")
+
+    seedLogins([loginA])
+    await user.click(screen.getByRole("button", { name: "重試" }))
+
+    expect(await screen.findByText("sid-a")).toBeVisible()
+  })
+
+  it("已有帳號時重新讀取失敗，帳號留在畫面上並提示可以重試", async () => {
+    const { user, queryClient } = await renderHome([loginA])
+    await screen.findByText("sid-a")
+
+    vi.mocked(LoginService.GetAccounts).mockRejectedValue(new Error("boom"))
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: accountsQueryKey("a") })
+    })
+
+    const hint = await screen.findByText(/遊戲帳號讀取失敗/)
+    expect(screen.getByText("sid-a")).toBeVisible()
+    expect(screen.getByRole("button", { name: "進入遊戲" })).toBeVisible()
+
+    await user.click(screen.getByRole("button", { name: "收合 帳號甲" }))
+    expect(screen.getByText(/遊戲帳號讀取失敗/)).toBeVisible()
+
+    seedLogins([loginA])
+    await user.click(within(hint.closest("output")!).getByRole("button", { name: "重試" }))
+
+    await waitFor(() => expect(screen.queryByText(/遊戲帳號讀取失敗/)).toBeNull())
   })
 })
 
