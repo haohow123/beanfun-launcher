@@ -49,6 +49,12 @@ function statusPillFor(s: PrimaryStatus): { label: string; className: string } |
   }
 }
 
+function copyAnnouncementFor(status: "idle" | "pending" | "error" | "copied"): string {
+  if (status === "copied") return "已複製"
+  if (status === "error") return "複製失敗"
+  return ""
+}
+
 function cardKey(loginId: string, sid: string): string {
   return `${loginId}:${sid}`
 }
@@ -66,10 +72,14 @@ export function HomePage() {
   const setAdding = useSetAtom(addingLoginAtom)
   const [notice, setNotice] = useAtom(sessionEndNoticeAtom)
   const mountedRef = useRef(true)
+  const copiedTimerRef = useRef<number | undefined>(undefined)
+  const copyFailedTimerRef = useRef<number | undefined>(undefined)
   useEffect(() => {
     mountedRef.current = true
     return () => {
       mountedRef.current = false
+      window.clearTimeout(copiedTimerRef.current)
+      window.clearTimeout(copyFailedTimerRef.current)
     }
   }, [])
   const gameState = useGameStateQuery()
@@ -147,12 +157,14 @@ export function HomePage() {
 
   function markCopied(key: string) {
     setCopiedKey(key)
-    window.setTimeout(() => setCopiedKey((k) => (k === key ? null : k)), 1500)
+    window.clearTimeout(copiedTimerRef.current)
+    copiedTimerRef.current = window.setTimeout(() => setCopiedKey(null), 1500)
   }
 
   function markCopyFailed(key: string) {
     setCopyFailedKey(key)
-    window.setTimeout(() => setCopyFailedKey((k) => (k === key ? null : k)), 3000)
+    window.clearTimeout(copyFailedTimerRef.current)
+    copyFailedTimerRef.current = window.setTimeout(() => setCopyFailedKey(null), 3000)
   }
 
   function clearCopyFailed(key: string) {
@@ -262,7 +274,9 @@ export function HomePage() {
 
         {errorText && (
           <>
-            <p className="mt-2 break-words text-xs text-destructive">{errorText}</p>
+            <p role="alert" className="mt-2 break-words text-xs text-destructive">
+              {errorText}
+            </p>
             {renderGoToSettings(launchAccount.error)}
           </>
         )}
@@ -277,6 +291,9 @@ export function HomePage() {
         )}
 
         <div className="mt-3 flex justify-end gap-2">
+          <span className="sr-only" aria-live="polite">
+            {copyAnnouncementFor(copyStatus)}
+          </span>
           <Button variant="outline" size="sm" disabled={isThisAccountPending} onClick={() => copyCredentials(loginId, acc)}>
             {copyStatus === "pending" ? "產生中…" : copyStatus === "copied" ? "✓ 已複製" : copyStatus === "error" ? "複製失敗" : "複製帳密"}
           </Button>
@@ -321,19 +338,21 @@ export function HomePage() {
 
           {spawnGameClean.isError && (
             <>
-              <p className="break-words text-xs text-destructive">{friendlyError(spawnGameClean.error)}</p>
+              <p role="alert" className="break-words text-xs text-destructive">
+                {friendlyError(spawnGameClean.error)}
+              </p>
               {renderGoToSettings(spawnGameClean.error)}
             </>
           )}
         </div>
 
         {notice && (
-          <div className="flex items-center gap-2 rounded-md border border-warning/40 bg-warning/15 px-3 py-2 text-sm text-warning">
+          <output className="flex items-center gap-2 rounded-md border border-warning/40 bg-warning/15 px-3 py-2 text-sm text-warning">
             <span className="min-w-0 flex-1">{notice.label} 的登入已失效</span>
             <Button variant="ghost" size="sm" aria-label="關閉通知" onClick={() => setNotice(null)}>
               ✕
             </Button>
-          </div>
+          </output>
         )}
 
         {loginList.map((login) => (

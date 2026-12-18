@@ -127,4 +127,46 @@ describe("HomePage copy credentials", () => {
     expect(Clipboard.SetText).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith("clipboard write failed:", expect.objectContaining({ message: "denied" }))
   })
+
+  it("連續複製兩次會先清掉前一個計時器", async () => {
+    const { user } = await renderHome([loginA])
+    const { LauncherService } = await import("@bindings/launcher")
+    vi.mocked(LauncherService.GetOTP).mockResolvedValue("123456")
+    const setTimeoutSpy = vi.spyOn(window, "setTimeout")
+    const clearTimeoutSpy = vi.spyOn(window, "clearTimeout")
+
+    await user.click(await screen.findByRole("button", { name: "複製帳密" }))
+    await screen.findByText("✓ 已複製")
+    const firstTimerId = setTimeoutSpy.mock.results.filter((_, i) => setTimeoutSpy.mock.calls[i][1] === 1500).at(-1)?.value
+    await user.click(screen.getByRole("button", { name: "✓ 已複製" }))
+    await waitFor(() => expect(Clipboard.SetText).toHaveBeenCalledTimes(2))
+
+    expect(firstTimerId).toBeDefined()
+    expect(clearTimeoutSpy).toHaveBeenCalledWith(firstTimerId)
+  })
+
+  it("離開頁面時會清掉複製回饋的計時器", async () => {
+    const { user, unmount } = await renderHome([loginA])
+    const { LauncherService } = await import("@bindings/launcher")
+    vi.mocked(LauncherService.GetOTP).mockResolvedValue("123456")
+    const setTimeoutSpy = vi.spyOn(window, "setTimeout")
+    const clearTimeoutSpy = vi.spyOn(window, "clearTimeout")
+
+    await user.click(await screen.findByRole("button", { name: "複製帳密" }))
+    await screen.findByText("✓ 已複製")
+    const timerId = setTimeoutSpy.mock.results.filter((_, i) => setTimeoutSpy.mock.calls[i][1] === 1500).at(-1)?.value
+    unmount()
+
+    expect(clearTimeoutSpy).toHaveBeenCalledWith(timerId)
+  })
+
+  it("複製結果會透過 status 區域播報", async () => {
+    const { user } = await renderHome([loginA])
+    const { LauncherService } = await import("@bindings/launcher")
+    vi.mocked(LauncherService.GetOTP).mockResolvedValue("123456")
+
+    await user.click(await screen.findByRole("button", { name: "複製帳密" }))
+
+    await waitFor(() => expect(screen.getByText("已複製", { selector: "[aria-live]" })).toBeInTheDocument())
+  })
 })
