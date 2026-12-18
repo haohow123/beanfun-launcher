@@ -101,7 +101,7 @@ export function Hero({ action }: { action?: ReactNode }) {
             <h1 className="text-lg font-bold text-foreground text-shadow-md text-shadow-scrim/55">新楓之谷 MapleStory</h1>
             <p className="mt-0.5 flex items-center gap-1.5 text-xs text-foreground/95 text-shadow-sm text-shadow-scrim/55">
               <span className={`size-2 shrink-0 rounded-full ${visual.dotClass}`} />
-              <span>{visual.label}</span>
+              <span aria-live="polite">{visual.label}</span>
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">

@@ -1,7 +1,7 @@
 import { Dialogs } from "@wailsio/runtime"
 import { useSetAtom } from "jotai"
 import { Play, Plus, TriangleAlert, X } from "lucide-react"
-import { type FocusEvent, type ReactNode, useRef, useState } from "react"
+import { type FocusEvent, type ReactNode, type SyntheticEvent, useRef, useState } from "react"
 
 import { type Option, type Sound } from "@bindings/alertsound"
 import { AppShell } from "@/components/layout/AppShell"
@@ -21,9 +21,6 @@ import {
 import { useGamePathQuery, useSetGamePathMutation, useTestGamePathMutation } from "@/queries/gamePath"
 import { type Appearance, useAppearanceQuery, useSetAppearanceMutation } from "@/queries/settings"
 import { settingsOpenAtom } from "@/state/settings"
-
-// GROUP_HEADING_ID links the radiogroup wrapper to the visible h2 heading it names.
-const GROUP_HEADING_ID = "alert-sound-group-heading"
 
 const APPEARANCES: { value: Appearance; label: string }[] = [
   { value: "light", label: "淺色" },
@@ -125,6 +122,7 @@ export function SettingsPage() {
   }
 
   function saveGamePath(path: string) {
+    if (setGamePathMutation.isPending) return
     setGamePathError(undefined)
     setGamePathMutation.mutate(path, { onSuccess: () => setGamePathInput(undefined) })
   }
@@ -135,6 +133,13 @@ export function SettingsPage() {
     if (trimmed === savedGamePath) return
     const next = e.relatedTarget
     if (next instanceof Node && gamePathSectionRef.current?.contains(next)) return
+    saveGamePath(trimmed)
+  }
+
+  function handleGamePathSubmit(e: SyntheticEvent<HTMLFormElement, SubmitEvent>) {
+    e.preventDefault()
+    const trimmed = gamePathValue.trim()
+    if (trimmed === savedGamePath) return
     saveGamePath(trimmed)
   }
 
@@ -245,9 +250,10 @@ export function SettingsPage() {
       rows.push(renderRow(opt))
     }
     return (
-      <div role="radiogroup" aria-labelledby={GROUP_HEADING_ID}>
+      <fieldset className="min-w-0">
+        <legend className="sr-only">伺服器開機提示音</legend>
         <ul className="flex max-h-72 flex-col divide-y overflow-y-auto">{rows}</ul>
-      </div>
+      </fieldset>
     )
   }
 
@@ -352,14 +358,20 @@ export function SettingsPage() {
 
       <section ref={gamePathSectionRef} className="flex flex-col gap-2 border-b p-4">
         <div>
-          <h2 className="text-sm font-medium">遊戲位置</h2>
-          <p className="text-xs text-muted-foreground">自訂 MapleStory.exe 的位置，留空則自動偵測</p>
+          <h2 className="text-sm font-medium">
+            <label htmlFor="game-path-input">遊戲位置</label>
+          </h2>
+          <p id="game-path-hint" className="text-xs text-muted-foreground">
+            自訂 MapleStory.exe 的位置，留空則自動偵測
+          </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <form className="flex items-center gap-2" onSubmit={handleGamePathSubmit}>
           <input
+            id="game-path-input"
             type="text"
-            aria-label="遊戲執行檔路徑"
+            spellCheck={false}
+            aria-describedby="game-path-hint"
             className="slot h-7 flex-1 px-2 text-sm outline-none placeholder:text-muted-foreground"
             value={gamePathValue}
             placeholder={gamePathPlaceholder()}
@@ -370,15 +382,15 @@ export function SettingsPage() {
             }}
             onBlur={handleGamePathBlur}
           />
-          <Button variant="outline" size="sm" disabled={isEnvGamePath || setGamePathMutation.isPending} onClick={handleBrowseGamePath}>
+          <Button type="button" variant="outline" size="sm" disabled={isEnvGamePath || setGamePathMutation.isPending} onClick={handleBrowseGamePath}>
             瀏覽…
           </Button>
           {savedGamePath && (
-            <Button variant="ghost" size="sm" disabled={isEnvGamePath || setGamePathMutation.isPending} onClick={handleClearGamePath}>
+            <Button type="button" variant="ghost" size="sm" disabled={isEnvGamePath || setGamePathMutation.isPending} onClick={handleClearGamePath}>
               清除
             </Button>
           )}
-        </div>
+        </form>
 
         {renderGamePathEnvNotice()}
 
@@ -391,7 +403,9 @@ export function SettingsPage() {
 
         {gamePathError && (
           <div className="flex items-center gap-2">
-            <p className="text-xs text-destructive">{gamePathError}</p>
+            <p role="alert" className="text-xs text-destructive">
+              {gamePathError}
+            </p>
             {gamePathInput !== undefined && (
               <Button variant="ghost" size="sm" onClick={handleRestoreGamePath}>
                 還原
@@ -404,9 +418,7 @@ export function SettingsPage() {
 
       <section className="flex flex-col gap-2 p-4">
         <div>
-          <h2 id={GROUP_HEADING_ID} className="text-sm font-medium">
-            伺服器開機提示音
-          </h2>
+          <h2 className="text-sm font-medium">伺服器開機提示音</h2>
           <p className="text-xs text-muted-foreground">伺服器從關閉變成開啟時播放</p>
         </div>
 
