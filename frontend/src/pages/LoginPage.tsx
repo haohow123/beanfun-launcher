@@ -5,11 +5,12 @@ import { useEffect } from "react"
 import { QRState, QRStatus } from "@bindings/beanfun"
 import { AppShell } from "@/components/layout/AppShell"
 import { Hero } from "@/components/layout/Hero"
+import { LoadError } from "@/components/LoadError"
 import { Button } from "@/components/ui/button"
 import { friendlyError } from "@/lib/errors"
 import { cn } from "@/lib/utils"
 import { qrStatusQueryKey, useQRMintQuery, useQRStatusQuery } from "@/queries/qrLogin"
-import { loginsQueryKey } from "@/queries/logins"
+import { loginsQueryKey, useLoginsQuery } from "@/queries/logins"
 import { addingLoginAtom, sessionEndNoticeAtom } from "@/state/auth"
 
 export function LoginPage({ onBack }: { onBack?: () => void }) {
@@ -18,6 +19,11 @@ export function LoginPage({ onBack }: { onBack?: () => void }) {
   const qc = useQueryClient()
   const qrMint = useQRMintQuery()
   const statusQuery = useQRStatusQuery(qrMint.isSuccess)
+  const logins = useLoginsQuery()
+
+  function retryLogins() {
+    void logins.refetch()
+  }
 
   useEffect(() => {
     if (statusQuery.data?.status === QRStatus.QRStatusApproved) {
@@ -78,6 +84,9 @@ export function LoginPage({ onBack }: { onBack?: () => void }) {
 
   function renderStatus() {
     if (approved) {
+      if (logins.isError) {
+        return <LoadError subject="登入狀態" error={logins.error} isRetrying={logins.isFetching} onRetry={retryLogins} size="sm" />
+      }
       return <p className="text-sm text-foreground">登入成功,載入中…</p>
     }
     if (expired) {

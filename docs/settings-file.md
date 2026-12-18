@@ -35,6 +35,14 @@ Tests (`internal/settings/settings_test.go`): `TestFile_Load_MissingFile`,
 `TestFile_Load_DropsBlankLoginNames`, `TestFile_LoginNames`;
 `TestFile_Appearance` (`appearance_test.go`).
 
+## The banner in the UI
+
+`Status` reports whether the file is unreadable or corrupt, and where a
+corrupt file was backed up. `SettingsStatusBanner` shows that on every
+page, so the defaults on screen are not mistaken for saved values. When
+`Status` itself cannot be read the banner says so too
+([query-errors.md](query-errors.md)).
+
 ## Writing
 
 Every setter (`SavePrefs`, `SaveGameExePath`, `SaveLoginName`,

@@ -5,6 +5,8 @@ import { type FocusEvent, type ReactNode, type SyntheticEvent, useRef, useState 
 
 import { type Option, type Sound } from "@bindings/alertsound"
 import { AppShell } from "@/components/layout/AppShell"
+import { LoadError } from "@/components/LoadError"
+import { StaleHint } from "@/components/StaleHint"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { friendlyError, friendlyGameCheckProblem, friendlyGameCheckWarning, isDialogCancelled } from "@/lib/errors"
@@ -192,6 +194,15 @@ export function SettingsPage() {
     saveGamePath(path)
   }
 
+  function retryAlertSound() {
+    void options.refetch()
+    void selected.refetch()
+  }
+
+  function retryGamePath() {
+    void gamePath.refetch()
+  }
+
   function isChecked(snd: Sound): boolean {
     return !!selected.data && sameSound(snd, selected.data.sound)
   }
@@ -233,8 +244,8 @@ export function SettingsPage() {
     if (options.isPending) {
       return <p className="p-3 text-sm text-muted-foreground">載入中…</p>
     }
-    if (options.isError) {
-      return <p className="p-3 text-sm text-destructive">載入失敗:{friendlyError(options.error)}</p>
+    if (options.isLoadingError) {
+      return <LoadError subject="提示音" error={options.error} onRetry={retryAlertSound} size="sm" className="p-3" />
     }
     if (options.data.length === 0) {
       return <p className="p-3 text-sm text-muted-foreground">沒有可用的提示音，請按「加入音檔…」</p>
@@ -257,9 +268,8 @@ export function SettingsPage() {
     )
   }
 
-  // Under an env override the browse button is disabled, so the placeholder must not tell the user to click it.
   function gamePathPlaceholder(): string {
-    if (isEnvGamePath) return ""
+    if (isEnvGamePath || gamePath.data === undefined) return ""
     if (gamePath.data?.detected) return gamePath.data.detected
     return "找不到遊戲，請按瀏覽選擇 MapleStory.exe"
   }
@@ -366,6 +376,18 @@ export function SettingsPage() {
           </p>
         </div>
 
+        {gamePath.isRefetchError && <StaleHint subject="遊戲位置" isFetching={gamePath.isFetching} onRetry={retryGamePath} />}
+        {gamePath.isLoadingError && (
+          <div className="flex items-center gap-1">
+            <p role="alert" className="text-xs text-destructive">
+              讀不到遊戲位置：{friendlyError(gamePath.error)}
+            </p>
+            <Button variant="ghost" size="xs" onClick={retryGamePath}>
+              重試
+            </Button>
+          </div>
+        )}
+
         <form className="flex items-center gap-2" onSubmit={handleGamePathSubmit}>
           <input
             id="game-path-input"
@@ -421,6 +443,15 @@ export function SettingsPage() {
           <h2 className="text-sm font-medium">伺服器開機提示音</h2>
           <p className="text-xs text-muted-foreground">伺服器從關閉變成開啟時播放</p>
         </div>
+
+        {(options.isRefetchError || selected.isRefetchError) && (
+          <StaleHint subject="提示音" isFetching={options.isFetching || selected.isFetching} onRetry={retryAlertSound} />
+        )}
+        {selected.isLoadingError && (
+          <p role="alert" className="text-xs text-destructive">
+            讀不到目前選的提示音
+          </p>
+        )}
 
         <Card className="gap-0 py-0">{renderList()}</Card>
 

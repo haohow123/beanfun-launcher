@@ -49,6 +49,36 @@ describe("SettingsStatusBanner text", () => {
   })
 })
 
+describe("設定檔狀態讀取失敗", () => {
+  it("第一次就讀不到時提醒畫面上的值可能不是已存的設定，並可重新讀取", async () => {
+    vi.mocked(SettingsService.Status).mockRejectedValue(new Error("boom"))
+    const { user } = renderWithProviders(<App />)
+
+    const banner = await screen.findByRole("status")
+    expect(banner).toHaveTextContent("讀不到設定檔狀態，畫面上的值可能不是已存的設定。")
+
+    seedStatus("")
+    await user.click(within(banner).getByRole("button", { name: "重新讀取" }))
+
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull())
+  })
+
+  it("原本正常、重新讀取失敗時一樣提醒", async () => {
+    seedStatus("")
+    const { queryClient } = renderWithProviders(<App />)
+    await waitFor(() => expect(SettingsService.Status).toHaveBeenCalled())
+    await screen.findByRole("heading", { name: "登入 Beanfun" })
+    expect(screen.queryByRole("status")).toBeNull()
+
+    vi.mocked(SettingsService.Status).mockRejectedValue(new Error("boom"))
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: settingsStatusQueryKey })
+    })
+
+    expect(await screen.findByRole("status")).toHaveTextContent("讀不到設定檔狀態")
+  })
+})
+
 describe("SettingsStatusBanner reload", () => {
   it("re-reads settings, sounds, game path and logins but not the QR login", async () => {
     seedStatus("unreadable")
