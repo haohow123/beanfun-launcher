@@ -27,7 +27,7 @@ so it must not send the user to the login page.
 | Login list | A page with the banner and `讀不到登入狀態` in place of the login or home page (`LoginsErrorPage`) | Home page stays, hint above the first group |
 | Game accounts of one login | `讀不到遊戲帳號` inside the group | Accounts stay, hint under the group header, shown even when the group is collapsed |
 | Alert sound options | `讀不到提示音` inside the list card | List stays, one hint above the card for options and selection together; its retry reads both |
-| Alert sound selection | `讀不到目前選的提示音` above the card, no row is marked | Same hint as the options |
+| Alert sound selection | `讀不到目前選的提示音` with its reason and a retry above the card, no row is marked; left out when the options failed too, since that error's retry reads both | Same hint as the options |
 | Game path | `讀不到遊戲位置` with a retry under the description; the input's placeholder is empty so it does not claim the game was not found | Saved path stays, hint under the description |
 | Settings file status | The settings banner says `讀不到設定檔狀態，畫面上的值可能不是已存的設定。` with 重新讀取 | Same banner, shown in place of the last known status |
 | Server status, QR code | Unchanged: the banner shows 狀態未知, the login page shows 產生失敗 with its reason | |

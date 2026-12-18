@@ -13,10 +13,10 @@ interface LoadErrorProps {
 
 function LoadErrorMessage({ subject, error, isRetrying }: Pick<LoadErrorProps, "subject" | "error" | "isRetrying">) {
   if (isRetrying) {
-    return <p className="text-sm text-muted-foreground">重新讀取{subject}中…</p>
+    return <p className="text-center text-sm text-pretty break-words text-muted-foreground">重新讀取{subject}中…</p>
   }
   return (
-    <p role="alert" className="text-sm text-destructive">
+    <p role="alert" className="text-center text-sm text-pretty break-words text-destructive">
       讀不到{subject}：{friendlyError(error)}
     </p>
   )

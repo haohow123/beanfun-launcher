@@ -175,13 +175,29 @@ describe("提示音讀取失敗", () => {
     expect(await screen.findByRole("radio", { name: "不播放" })).toBeVisible()
   })
 
-  it("讀不到目前選的提示音時在清單上方說明", async () => {
+  it("讀不到目前選的提示音時在清單上方說明，按重試會選回來", async () => {
     vi.mocked(AlertSoundService.Options).mockResolvedValue([silent])
+    vi.mocked(AlertSoundService.Selected).mockRejectedValue(new Error("boom"))
+    const { user } = renderWithProviders(<SettingsPage />)
+
+    const message = await screen.findByText(/讀不到目前選的提示音：/)
+    expect(message).toHaveAttribute("role", "alert")
+    expect(await screen.findByRole("radio", { name: "不播放" })).not.toBeChecked()
+
+    vi.mocked(AlertSoundService.Selected).mockResolvedValue(new Selection({ sound: new Sound({ kind: "none" }) }))
+    await user.click(within(message.parentElement!).getByRole("button", { name: "重試" }))
+
+    await waitFor(() => expect(screen.getByRole("radio", { name: "不播放" })).toBeChecked())
+    expect(screen.queryByText(/讀不到目前選的提示音/)).toBeNull()
+  })
+
+  it("清單和目前選的都讀不到時只顯示一則錯誤", async () => {
+    vi.mocked(AlertSoundService.Options).mockRejectedValue(new Error("boom"))
     vi.mocked(AlertSoundService.Selected).mockRejectedValue(new Error("boom"))
     renderWithProviders(<SettingsPage />)
 
-    expect(await screen.findByText("讀不到目前選的提示音")).toHaveAttribute("role", "alert")
-    expect(await screen.findByRole("radio", { name: "不播放" })).toBeVisible()
+    expect(await screen.findByText(/讀不到提示音：/)).toBeVisible()
+    expect(screen.queryByText(/讀不到目前選的提示音/)).toBeNull()
   })
 
   it("已有清單時重新讀取失敗，清單留著，重試會兩個都重讀", async () => {

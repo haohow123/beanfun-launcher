@@ -360,7 +360,7 @@ export function HomePage() {
           </output>
         )}
 
-        {logins.isRefetchError && <StaleHint subject="登入清單" isFetching={logins.isFetching} onRetry={retryLogins} />}
+        {logins.isRefetchError && <StaleHint subject="登入狀態" isFetching={logins.isFetching} onRetry={retryLogins} />}
 
         {loginList.map((login) => (
           <LoginGroup

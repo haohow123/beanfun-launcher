@@ -379,10 +379,10 @@ export function SettingsPage() {
         {gamePath.isRefetchError && <StaleHint subject="遊戲位置" isFetching={gamePath.isFetching} onRetry={retryGamePath} />}
         {gamePath.isLoadingError && (
           <div className="flex items-center gap-1">
-            <p role="alert" className="text-xs text-destructive">
+            <p role="alert" className="min-w-0 text-xs text-destructive">
               讀不到遊戲位置：{friendlyError(gamePath.error)}
             </p>
-            <Button variant="ghost" size="xs" onClick={retryGamePath}>
+            <Button variant="outline" size="xs" className="shrink-0" onClick={retryGamePath}>
               重試
             </Button>
           </div>
@@ -447,10 +447,15 @@ export function SettingsPage() {
         {(options.isRefetchError || selected.isRefetchError) && (
           <StaleHint subject="提示音" isFetching={options.isFetching || selected.isFetching} onRetry={retryAlertSound} />
         )}
-        {selected.isLoadingError && (
-          <p role="alert" className="text-xs text-destructive">
-            讀不到目前選的提示音
-          </p>
+        {selected.isLoadingError && !options.isLoadingError && (
+          <div className="flex items-center gap-1">
+            <p role="alert" className="min-w-0 text-xs text-destructive">
+              讀不到目前選的提示音：{friendlyError(selected.error)}
+            </p>
+            <Button variant="outline" size="xs" className="shrink-0" onClick={retryAlertSound}>
+              重試
+            </Button>
+          </div>
         )}
 
         <Card className="gap-0 py-0">{renderList()}</Card>

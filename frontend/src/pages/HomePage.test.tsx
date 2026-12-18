@@ -138,7 +138,7 @@ describe("登入清單讀取失敗", () => {
       await queryClient.invalidateQueries({ queryKey: loginsQueryKey })
     })
 
-    const hint = await screen.findByText(/登入清單讀取失敗/)
+    const hint = await screen.findByText(/登入狀態讀取失敗/)
     expect(screen.getByRole("button", { name: "收合 帳號甲" })).toBeVisible()
     expect(screen.getByText("sid-a")).toBeVisible()
     expect(screen.queryByRole("heading", { name: "登入 Beanfun" })).toBeNull()
@@ -146,7 +146,7 @@ describe("登入清單讀取失敗", () => {
     seedLogins([loginA])
     await user.click(within(hint.closest("output")!).getByRole("button", { name: "重試" }))
 
-    await waitFor(() => expect(screen.queryByText(/登入清單讀取失敗/)).toBeNull())
+    await waitFor(() => expect(screen.queryByText(/登入狀態讀取失敗/)).toBeNull())
     expect(screen.getByText("sid-a")).toBeVisible()
   })
 })
