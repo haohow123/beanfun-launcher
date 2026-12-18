@@ -26,6 +26,11 @@ tasks:
     cmds:
       - task: "{{OS}}:run"
 
+  run:dev:
+    summary: Runs the development build
+    cmds:
+      - task: "{{OS}}:run:dev"
+
   dev:
     summary: Runs the application in development mode
     cmds:

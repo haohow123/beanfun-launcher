@@ -62,7 +62,7 @@ dev_mode:
     # "unable to connect to frontend server" hits whenever node+Vite
     # boot exceeds 5s — fast machines clear it, slower or busy ones
     # don't.
-    - cmd: wails3 task run
+    - cmd: wails3 task run:dev
       type: primary
       delay_next: 3000
 

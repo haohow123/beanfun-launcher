@@ -140,6 +140,9 @@ task build             # Build for current OS
 task windows:build     # Cross-compile Windows binary (the deploy target)
 ```
 
+On Windows, `task dev` runs without elevation and keeps its own WebView2 data; see
+[docs/development.md](./docs/development.md).
+
 ## License
 
 [MIT](./LICENSE)
