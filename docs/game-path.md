@@ -99,3 +99,7 @@ cases: under the environment variable, because 瀏覽 is disabled there and
 the placeholder must not tell the user to press it; and when the path
 could not be read at all ([query-errors.md](query-errors.md)), because
 "not found" would be a guess.
+
+← 返回 saves an edited path before it leaves the settings page. If that
+save fails the page stays open and shows the error, so the failure is not
+lost behind the home page.

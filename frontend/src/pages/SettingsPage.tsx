@@ -1,7 +1,8 @@
 import { Dialogs } from "@wailsio/runtime"
-import { useSetAtom } from "jotai"
+import { useAtomValue, useSetAtom } from "jotai"
 import { Play, Plus, TriangleAlert, X } from "lucide-react"
 import { type FocusEvent, type ReactNode, type SyntheticEvent, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 
 import { type Option, type Sound } from "@bindings/alertsound"
 import { AppShell } from "@/components/layout/AppShell"
@@ -22,7 +23,7 @@ import {
 } from "@/queries/alertSound"
 import { useGamePathQuery, useSetGamePathMutation, useTestGamePathMutation } from "@/queries/gamePath"
 import { type Appearance, useAppearanceQuery, useSetAppearanceMutation } from "@/queries/settings"
-import { settingsOpenAtom } from "@/state/settings"
+import { settingsOpenAtom, settingsOpenerAtom } from "@/state/settings"
 
 const APPEARANCES: { value: Appearance; label: string }[] = [
   { value: "light", label: "淺色" },
@@ -39,8 +40,13 @@ const GROUP_LABELS: Record<string, string> = {
   custom: "我的音檔",
 }
 
+function focusOnMount(el: HTMLElement | null) {
+  el?.focus()
+}
+
 export function SettingsPage() {
   const setSettingsOpen = useSetAtom(settingsOpenAtom)
+  const opener = useAtomValue(settingsOpenerAtom)
   const options = useAlertSoundOptionsQuery()
   const selected = useAlertSoundSelectedQuery()
   const [lastError, setLastError] = useState<string>()
@@ -65,7 +71,6 @@ export function SettingsPage() {
   const [appearanceError, setAppearanceError] = useState<string>()
   const setAppearanceMutation = useSetAppearanceMutation({ onError: (err) => setAppearanceError(friendlyError(err)) })
 
-  // Flushes a pending edit before navigating away so a save failure surfaces here, not after unmount.
   async function goBack() {
     const trimmed = gamePathValue.trim()
     if (trimmed !== savedGamePath) {
@@ -78,7 +83,8 @@ export function SettingsPage() {
         return
       }
     }
-    setSettingsOpen(false)
+    flushSync(() => setSettingsOpen(false))
+    if (opener?.isConnected) opener.focus()
   }
 
   function selectSound(snd: Sound) {
@@ -332,7 +338,7 @@ export function SettingsPage() {
   return (
     <AppShell mainClassName="flex-col items-stretch p-0">
       <div className="flex items-center gap-2 border-b p-4">
-        <Button variant="ghost" size="sm" onClick={goBack}>
+        <Button variant="ghost" size="sm" ref={focusOnMount} onClick={goBack}>
           ← 返回
         </Button>
         <h1 className="text-base font-semibold">設定</h1>

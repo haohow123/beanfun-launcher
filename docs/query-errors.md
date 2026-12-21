@@ -51,6 +51,8 @@ including while the first read or a retry is running.
 settings page is open instead of unmounting it, so the QR code and the
 account list are not reset by going to settings and back. The read-failure
 page is one of the pages hidden this way.
+The hidden page is also `inert`. How the two pages swap is in
+[motion.md](motion.md).
 
 ## Tests
 
