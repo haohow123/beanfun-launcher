@@ -2,8 +2,10 @@ package alertsound
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/haohow123/beanfun-launcher/internal/localpath"
@@ -115,6 +117,25 @@ func TestPlay_CustomSymlink_Rejected(t *testing.T) {
 	err := Play(Sound{Kind: KindCustom, Path: link})
 	if !errors.Is(err, localpath.ErrNotLocal) {
 		t.Fatalf("Play() = %v, want %v", err, localpath.ErrNotLocal)
+	}
+	if len(*calls) != 0 {
+		t.Fatalf("Play() called playFn %v, want no call", *calls)
+	}
+}
+
+func TestPlay_CustomFileGone_SaysSoundFileNotFound(t *testing.T) {
+	gone := filepath.Join(t.TempDir(), "gone.wav")
+	calls := withFakePlayer(t, "/media/dir")
+
+	err := Play(Sound{Kind: KindCustom, Path: gone})
+	if !errors.Is(err, errSoundFileMissing) {
+		t.Fatalf("Play() = %v, want %v", err, errSoundFileMissing)
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("Play() = %v, want it to keep the not-exist cause", err)
+	}
+	if !strings.HasPrefix(err.Error(), "sound file not found") {
+		t.Fatalf("Play() text = %q, want it to start with the text the frontend matches", err)
 	}
 	if len(*calls) != 0 {
 		t.Fatalf("Play() called playFn %v, want no call", *calls)

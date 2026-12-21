@@ -28,6 +28,11 @@ describe("friendlyError", () => {
     expect(friendlyError("boom")).toBe(UNKNOWN_ERROR)
   })
 
+  it("自訂音檔被刪掉後試聽，說的是音檔無法播放", () => {
+    const raw = `sound file not found: GetFileAttributesEx ${["D:", "sounds", "gone.wav"].join("\\")}: The system cannot find the file specified.`
+    expect(friendlyError(new Error(raw))).toBe("這個音檔無法播放，請確認檔案還在，或換一個 WAV 檔")
+  })
+
   it.each([
     ["settings: not saved: rename a b: Access is denied.", "設定沒有存成功，請再試一次"],
     ["settings: not saved: deelevate: no desktop user to write as", "找不到目前登入的 Windows 使用者，這次沒有存檔。請用自己的 Windows 帳號開啟 launcher"],

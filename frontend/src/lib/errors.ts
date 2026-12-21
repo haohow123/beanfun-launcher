@@ -15,6 +15,7 @@ export const FRIENDLY: ReadonlyArray<readonly [string, string]> = [
   ["not a WAV file", "只支援 WAV 檔"],
   ["path too long", "檔案路徑太長，請把檔案移到較短的路徑"],
   ["sound playback not supported", "此平台不支援播放提示音"],
+  ["sound file not found", "這個音檔無法播放，請確認檔案還在，或換一個 WAV 檔"],
   ["PlaySoundW", "這個音檔無法播放，請確認檔案還在，或換一個 WAV 檔"],
   ["no game path", "找不到遊戲執行檔，請到設定指定遊戲位置"],
   ["game executable not found", "找不到遊戲執行檔，請到設定指定遊戲位置"],

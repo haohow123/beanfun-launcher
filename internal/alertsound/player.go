@@ -1,7 +1,9 @@
 package alertsound
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"strings"
 
@@ -12,6 +14,8 @@ import (
 var playFn func(target string, alias bool) error
 
 var mediaDirFn func() (string, error)
+
+var errSoundFileMissing = errors.New("sound file not found")
 
 // Play resolves s to a PlaySoundW target and plays it.
 func Play(s Sound) error {
@@ -43,6 +47,9 @@ func resolve(s Sound) (target string, alias bool, err error) {
 			return "", false, err
 		}
 		if err := localpath.RejectLink(s.Path); err != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				return "", false, fmt.Errorf("%w: %w", errSoundFileMissing, err)
+			}
 			return "", false, err
 		}
 		return s.Path, false, nil
