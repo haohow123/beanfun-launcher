@@ -107,12 +107,12 @@ func main() {
 		Name:        appName,
 		Description: "Personal third-party Beanfun launcher",
 		Services: []application.Service{
-			application.NewService(loginSvc),
-			application.NewService(launcherSvc),
-			application.NewService(mapleSvc),
-			application.NewService(notifSvc),
-			application.NewService(alertSvc),
-			application.NewService(settings.NewService(settingsFile)),
+			application.NewServiceWithOptions(loginSvc, diag.ServiceOptions),
+			application.NewServiceWithOptions(launcherSvc, diag.ServiceOptions),
+			application.NewServiceWithOptions(mapleSvc, diag.ServiceOptions),
+			application.NewServiceWithOptions(notifSvc, diag.ServiceOptions),
+			application.NewServiceWithOptions(alertSvc, diag.ServiceOptions),
+			application.NewServiceWithOptions(settings.NewService(settingsFile), diag.ServiceOptions),
 		},
 		Assets: application.AssetOptions{
 			Handler:    application.AssetFileServerFS(assets),
@@ -125,7 +125,6 @@ func main() {
 			WebviewUserDataPath: webview2data.Path(),
 		},
 		ErrorHandler: diag.WebviewError,
-		MarshalError: diag.BoundMethodError,
 	})
 	readyApp.Store(app)
 
