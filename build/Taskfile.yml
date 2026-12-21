@@ -75,7 +75,7 @@ tasks:
       - wails3 generate bindings -f '{{.BUILD_FLAGS}}' -clean=true
 
   generate:icons:
-    summary: Generates Windows `.ico` and Mac `.icns` from `appicon.png`. Icon Composer / Assets.car (Xcode 26+ macOS path) is skipped — we ship Windows only, and the dead `-iconcomposerinput` branch silently overwrote our `.icns` during local dev when actool happened to be available.
+    summary: Generates the Mac `.icns` from `appicon.png`. `windows/icon.ico` is assembled by hand from two sources (see docs/development.md), so this task must not write it. Icon Composer / Assets.car (Xcode 26+ macOS path) is skipped — we ship Windows only, and the dead `-iconcomposerinput` branch silently overwrote our `.icns` during local dev when actool happened to be available.
     dir: build
     deps:
       - task: check:wails3:version
@@ -83,9 +83,8 @@ tasks:
       - "appicon.png"
     generates:
       - "darwin/icons.icns"
-      - "windows/icon.ico"
     cmds:
-      - wails3 generate icons -input appicon.png -macfilename darwin/icons.icns -windowsfilename windows/icon.ico
+      - wails3 generate icons -input appicon.png -macfilename darwin/icons.icns -windowsfilename ""
 
   dev:frontend:
     summary: Runs the frontend in development mode
