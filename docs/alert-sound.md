@@ -12,6 +12,13 @@ stops the one still playing, so previews never overlap. Previewing 無聲
 plays nothing and stops nothing. A preview has no fallback: if the sound
 cannot be played, the settings page gets the error.
 
+A custom sound whose file is gone fails before `PlaySoundW` is called,
+at the symlink check, and `Play` returns `sound file not found` wrapping
+the file-system error. The settings page shows the same sentence for it
+as for a file Windows cannot play. `TestPlay_CustomFileGone_SaysSoundFileNotFound`
+holds the text, and the vitest
+`自訂音檔被刪掉後試聽，說的是音檔無法播放` holds the sentence.
+
 ## The list on the settings page
 
 `Options` lists, in this order:
