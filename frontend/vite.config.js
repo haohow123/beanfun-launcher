@@ -11,6 +11,9 @@ export default defineConfig({
     port: Number(process.env.WAILS_VITE_PORT) || 9245,
     strictPort: true,
   },
+  build: {
+    cssTarget: "esnext",
+  },
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),
