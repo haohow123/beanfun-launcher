@@ -57,7 +57,7 @@ func TestServiceOptions_WailsLogsAServiceMethodError(t *testing.T) {
 func TestServiceWithoutOptions_WailsDoesNotLog(t *testing.T) {
 	buf := resetForTest(t)
 
-	callFail(t, application.NewService(&failingService{}))
+	_ = callFail(t, application.NewService(&failingService{}))
 
 	if out := buf.String(); strings.Contains(out, "bound method error") {
 		t.Fatalf("log = %q; Wails now logs without per-service options, so diag.ServiceOptions may log twice", out)
