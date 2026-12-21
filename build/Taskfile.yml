@@ -1,6 +1,14 @@
 version: '3'
 
 tasks:
+  check:wails3:version:
+    summary: Fails when the installed `wails3` CLI is not the Wails version in go.mod
+    internal: true
+    run: once
+    preconditions:
+      - sh: test "github.com/wailsapp/wails/v3 $(wails3 version 2>&1)" = "$(go list -m github.com/wailsapp/wails/v3)"
+        msg: "The wails3 CLI on PATH is not the Wails version in go.mod, so it would rewrite tracked icons and bindings. Check with `wails3 version`, then install the go.mod version: go install github.com/wailsapp/wails/v3/cmd/wails3@<version in go.mod>"
+
   go:mod:tidy:
     summary: Runs `go mod tidy`
     internal: true
@@ -52,6 +60,7 @@ tasks:
     label: generate:bindings (BUILD_FLAGS={{.BUILD_FLAGS}})
     summary: Generates bindings for the frontend
     deps:
+      - task: check:wails3:version
       - task: go:mod:tidy
     sources:
       - "**/*.[jt]s"
@@ -68,6 +77,8 @@ tasks:
   generate:icons:
     summary: Generates Windows `.ico` and Mac `.icns` from `appicon.png`. Icon Composer / Assets.car (Xcode 26+ macOS path) is skipped — we ship Windows only, and the dead `-iconcomposerinput` branch silently overwrote our `.icns` during local dev when actool happened to be available.
     dir: build
+    deps:
+      - task: check:wails3:version
     sources:
       - "appicon.png"
     generates:
