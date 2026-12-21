@@ -14,7 +14,9 @@ One set of custom properties on `:root`, used by every case below:
 | `--motion-exit-duration` | 150ms | Something leaving or closing |
 | `--motion-enter-easing` | `ease-out` | Paired with the enter duration |
 | `--motion-exit-easing` | `ease-in` | Paired with the exit duration |
-| `--motion-shift` | 16px | How far an entering page or dialog rises |
+| `--motion-shift` | 16px | How far an entering page rises |
+| `--motion-sheet-enter-duration` | 250ms | The full-page dialog sliding up |
+| `--motion-sheet-exit-duration` | 180ms | The full-page dialog sliding down |
 
 A new animation uses these properties, not its own numbers.
 
@@ -24,7 +26,7 @@ A new animation uses these properties, not its own numbers.
 |---|---|---|
 | Account group body (`LoginGroup`) | Height grows from 0, 200ms | Height shrinks to 0, 150ms |
 | Settings page and the page under it (`App`) | The entering page fades in and rises 16px, 200ms | The leaving page disappears at once |
-| Full-page dialog (`FullPageDialog`) | Fades in and rises 16px, 200ms; the backdrop fades in | Fades out in place, 150ms; the backdrop fades out |
+| Full-page dialog (`FullPageDialog`) | Slides up from the bottom edge of the window, 250ms, fully opaque; the backdrop fades in | Slides back down out of the window, 180ms; the backdrop fades out |
 
 Going back from settings is the same switch the other way: the home or
 login page is the entering page and rises, the settings page disappears.
@@ -101,10 +103,16 @@ trap or key handler.
 
 The entry uses `@starting-style`; the exit transitions `display` and
 `overlay` with `allow-discrete` so the dialog stays in the top layer
-while it fades. `::backdrop` is `bg-scrim/30` and fades with it. Measured:
-opacity and backdrop 0 to 1 in 200ms with the shift 16px to 0; on Esc or
-the close control, 1 to 0 in 150–166ms with no shift, after which
-`display` is `none`.
+while it slides out. `::backdrop` is `bg-scrim/30` and fades.
+
+The dialog slides the full height of the window (`translate: 0 100%` to
+none) and does not fade: a 16px rise with a fade was tried first and read
+as a fade, not as a sheet coming up. It has its own two durations because
+it travels the whole window; 250ms and 180ms were picked by eye in a
+480×640 window against 300/200, 200/150 and 150/100. Measured with the
+first pair tried (300/200): the top edge at 473px after 50ms, 165px after
+150ms and 0 at the end; on Esc it slides down and `display` becomes `none`
+when it has left, and focus is back on the opener.
 
 The dialog is sized by `inset: 0` with automatic width and height, not
 viewport units, which would include the page's scrollbar. Its `display`
@@ -118,7 +126,9 @@ Handled per rule with `@media (prefers-reduced-motion: no-preference)`,
 never with a global duration override:
 
 - Account group: no transition. The body opens and closes in one frame.
-- Page switch and dialog: the fade stays, the 16px shift is left out.
+- Page switch: the fade stays, the 16px shift is left out.
+- Dialog: no slide; it fades in and out in place with the enter and exit
+  durations.
 
 On Windows this follows Settings → Accessibility → Visual effects →
 Animation effects.

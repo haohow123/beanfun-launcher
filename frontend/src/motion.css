@@ -4,6 +4,8 @@
   --motion-enter-easing: ease-out;
   --motion-exit-easing: ease-in;
   --motion-shift: 16px;
+  --motion-sheet-enter-duration: 250ms;
+  --motion-sheet-exit-duration: 180ms;
 }
 
 @layer components {
@@ -94,9 +96,25 @@
       }
     }
 
+    .full-page-dialog {
+      opacity: 1;
+      translate: 0 100%;
+      transition-duration: var(--motion-sheet-exit-duration);
+    }
+    .full-page-dialog::backdrop {
+      transition-duration: var(--motion-sheet-exit-duration);
+    }
+    .full-page-dialog[open] {
+      translate: none;
+    }
+    .full-page-dialog[open],
+    .full-page-dialog[open]::backdrop {
+      transition-duration: var(--motion-sheet-enter-duration);
+    }
     @starting-style {
       .full-page-dialog[open] {
-        translate: 0 var(--motion-shift);
+        opacity: 1;
+        translate: 0 100%;
       }
     }
   }
