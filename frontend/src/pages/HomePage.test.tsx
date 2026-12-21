@@ -40,10 +40,33 @@ describe("HomePage login groups", () => {
 
     await user.click(screen.getByRole("button", { name: "收合 帳號甲" }))
 
-    expect(screen.queryByText("sid-a")).toBeNull()
-    expect(screen.getByText("sid-b")).toBeVisible()
+    expect(screen.getByText("sid-a").closest("[inert]")).not.toBeNull()
+    expect(screen.getByText("sid-b").closest("[inert]")).toBeNull()
     expect(screen.getByRole("button", { name: "展開 帳號甲" })).toHaveAttribute("aria-expanded", "false")
     expect(screen.getByRole("button", { name: "收合 帳號乙" })).toHaveAttribute("aria-expanded", "true")
+  })
+
+  it("收合的群組內容留在 DOM 但設為 inert，展開後恢復", async () => {
+    const { user } = await renderHome([loginA])
+    const account = await screen.findByText("sid-a")
+    const toggle = screen.getByRole("button", { name: "收合 帳號甲" })
+    const body = document.getElementById(toggle.getAttribute("aria-controls") ?? "")
+    expect(body).toContainElement(account)
+    expect(body).toHaveClass("collapsible")
+    expect(body).not.toHaveAttribute("inert")
+
+    await user.click(toggle)
+
+    expect(body).toContainElement(account)
+    expect(body).toHaveAttribute("inert")
+    expect(within(body!).getAllByRole("button", { name: "進入遊戲" })).toHaveLength(1)
+    expect(toggle).toHaveAttribute("aria-expanded", "false")
+
+    await user.click(screen.getByRole("button", { name: "展開 帳號甲" }))
+
+    expect(body).toContainElement(account)
+    expect(body).not.toHaveAttribute("inert")
+    expect(toggle).toHaveAttribute("aria-expanded", "true")
   })
 
   it("removes only the login that ended and shows the notice", async () => {
@@ -180,6 +203,8 @@ describe("遊戲帳號讀取失敗", () => {
 
     await user.click(screen.getByRole("button", { name: "收合 帳號甲" }))
     expect(screen.getByText(/遊戲帳號讀取失敗/)).toBeVisible()
+    expect(screen.getByText(/遊戲帳號讀取失敗/).closest("[inert]")).toBeNull()
+    expect(screen.getByText("sid-a").closest("[inert]")).not.toBeNull()
 
     seedLogins([loginA])
     await user.click(within(hint.closest("output")!).getByRole("button", { name: "重試" }))

@@ -4,6 +4,7 @@
 @import "@haohow123/design-language/fonts.css";
 @import "@haohow123/design-language/tokens.css";
 @import "@haohow123/design-language/surfaces.css";
+@import "./motion.css";
 
 @layer base {
   * {

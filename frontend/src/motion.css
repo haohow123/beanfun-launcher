@@ -1,0 +1,103 @@
+:root {
+  --motion-enter-duration: 200ms;
+  --motion-exit-duration: 150ms;
+  --motion-enter-easing: ease-out;
+  --motion-exit-easing: ease-in;
+  --motion-shift: 16px;
+}
+
+@layer components {
+  .collapsible {
+    display: grid;
+    grid-template-rows: 1fr;
+  }
+  .collapsible > * {
+    min-block-size: 0;
+    overflow: clip;
+    overflow-clip-margin: 4px;
+  }
+  .collapsible[inert] {
+    grid-template-rows: 0fr;
+    visibility: hidden;
+  }
+
+  .page-stack {
+    display: grid;
+    overflow: clip;
+  }
+  .page {
+    grid-area: 1 / 1;
+    min-inline-size: 0;
+    transition-property: opacity, translate;
+    transition-duration: var(--motion-enter-duration);
+    transition-timing-function: var(--motion-enter-easing);
+  }
+  @starting-style {
+    .page-stack:has(> .page[hidden]) > .page:not([hidden]) {
+      opacity: 0;
+    }
+  }
+
+  .full-page-dialog {
+    inset: 0;
+    margin: 0;
+    inline-size: auto;
+    max-inline-size: none;
+    block-size: auto;
+    max-block-size: none;
+    overscroll-behavior: contain;
+    opacity: 0;
+  }
+  .full-page-dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    opacity: 0;
+  }
+  .full-page-dialog,
+  .full-page-dialog::backdrop {
+    transition-property: opacity, translate, display, overlay;
+    transition-duration: var(--motion-exit-duration);
+    transition-timing-function: var(--motion-exit-easing);
+    transition-behavior: allow-discrete;
+  }
+  .full-page-dialog[open] {
+    display: flex;
+  }
+  .full-page-dialog[open],
+  .full-page-dialog[open]::backdrop {
+    opacity: 1;
+    transition-duration: var(--motion-enter-duration);
+    transition-timing-function: var(--motion-enter-easing);
+  }
+  @starting-style {
+    .full-page-dialog[open],
+    .full-page-dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .collapsible {
+      transition:
+        grid-template-rows var(--motion-enter-duration) var(--motion-enter-easing),
+        visibility var(--motion-enter-duration);
+    }
+    .collapsible[inert] {
+      transition:
+        grid-template-rows var(--motion-exit-duration) var(--motion-exit-easing),
+        visibility var(--motion-exit-duration);
+    }
+
+    @starting-style {
+      .page-stack:has(> .page[hidden]) > .page:not([hidden]) {
+        translate: 0 var(--motion-shift);
+      }
+    }
+
+    @starting-style {
+      .full-page-dialog[open] {
+        translate: 0 var(--motion-shift);
+      }
+    }
+  }
+}

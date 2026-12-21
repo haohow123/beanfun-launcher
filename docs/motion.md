@@ -1,0 +1,152 @@
+# Motion
+
+What moves in the launcher UI, how long it takes, and how each case is
+built. The styles are in `frontend/src/motion.css`. Everything is CSS; no
+animation library and no JavaScript timers.
+
+## Timings
+
+One set of custom properties on `:root`, used by every case below:
+
+| Property | Value | Used for |
+|---|---|---|
+| `--motion-enter-duration` | 200ms | Something appearing or opening |
+| `--motion-exit-duration` | 150ms | Something leaving or closing |
+| `--motion-enter-easing` | `ease-out` | Paired with the enter duration |
+| `--motion-exit-easing` | `ease-in` | Paired with the exit duration |
+| `--motion-shift` | 16px | How far an entering page or dialog rises |
+
+A new animation uses these properties, not its own numbers.
+
+## What animates
+
+| Case | Opening | Closing |
+|---|---|---|
+| Account group body (`LoginGroup`) | Height grows from 0, 200ms | Height shrinks to 0, 150ms |
+| Settings page and the page under it (`App`) | The entering page fades in and rises 16px, 200ms | The leaving page disappears at once |
+| Full-page dialog (`FullPageDialog`) | Fades in and rises 16px, 200ms; the backdrop fades in | Fades out in place, 150ms; the backdrop fades out |
+
+Going back from settings is the same switch the other way: the home or
+login page is the entering page and rises, the settings page disappears.
+A leaving page does not fade: both pages are opaque and share one cell, so
+a cross-fade showed the text of one through the other for 50–100ms.
+
+Nothing animates when the app starts. The page-switch start style only
+applies while the other page is in the DOM and hidden, and the settings
+page is not rendered until it is first opened.
+
+## Account group: grid rows
+
+The group body is `.collapsible`, a one-row grid that goes from
+`grid-template-rows: 1fr` to `0fr`. Its only child has
+`min-block-size: 0` and `overflow: clip` with a 4px
+`overflow-clip-margin`, so the focus ring of a control at the bottom edge
+is not cut off. The spacing above the list is
+padding one level further in, because padding on the clipped child would
+keep the row from reaching 0.
+
+The body stays mounted when collapsed. The `inert` attribute both selects
+the collapsed style and takes the cards out of the tab order and the
+accessibility tree at once; `visibility: hidden` follows when the
+transition ends. The toggle carries `aria-expanded` and `aria-controls`.
+The read-failure hint under the header sits outside the body, so it still
+shows on a collapsed group ([query-errors.md](query-errors.md)).
+
+The #154 experiment measured four ways to do this in Chromium 160 at
+480×640. `interpolate-size`, `<details>` with `::details-content` and grid
+rows all moved every frame in one direction with the content below in
+step, and reversed from the current height when toggled again mid-way.
+Base UI's Collapsible took 367ms to open with a non-monotonic height. Grid
+rows was chosen: it needs no JavaScript and no change to the header
+markup. In the app it measures 200ms to open (12 frames, largest step 14%
+of the height) and 151ms to close (9 frames, largest step 18%), with the
+gap to the next group constant on every frame.
+
+## Settings page: `hidden` and a start style
+
+`App` renders `.page-stack`, a one-cell grid, with each page as a `.page`
+in the same cell. The page that is not showing has `hidden` and `inert`.
+The leaving page is `display: none` from the first frame, and
+`@starting-style` gives the entering page the frame it animates from.
+
+`.page-stack` has `overflow: clip` so the 16px shift never makes the
+document taller; the measured scroll height only takes the two pages' own
+values and the layout width does not change.
+
+The home or login page stays mounted, as before
+([query-errors.md](query-errors.md)). The settings page is first rendered
+when it is first opened. After that it stays in the DOM while closed, and
+each opening gives it a new React key, so it starts from fresh state and
+reads its queries again exactly as when it used to be mounted on open.
+While closed its queries stay subscribed, so the alert sound list, which
+refetches on window focus, is still read each time the window gets focus.
+
+Opening moves focus to ← 返回. Going back returns
+focus to the control that opened the settings page, if it is still on the
+page. It is not when settings was opened from 前往設定 on a failed launch,
+because closing settings clears that error and its button; focus then
+falls to the document, as it did before #154.
+
+Measured: the entering page's opacity runs 0 to 1 in 200ms and its shift
+16px to 0; the leaving page is `display: none` on the first frame.
+
+## Full-page dialog: native `<dialog>`
+
+`FullPageDialog` is a `<dialog>` that covers the window. The caller holds
+a ref and opens it with `showModal()`; the close control is a submit
+button in a `<form method="dialog">`. The browser provides the modal
+behaviour: the rest of the page is inert, Esc closes it, and focus goes
+back to the control that opened it. The component adds no role, focus
+trap or key handler.
+
+The entry uses `@starting-style`; the exit transitions `display` and
+`overlay` with `allow-discrete` so the dialog stays in the top layer
+while it fades. `::backdrop` is `bg-scrim/30` and fades with it. Measured:
+opacity and backdrop 0 to 1 in 200ms with the shift 16px to 0; on Esc or
+the close control, 1 to 0 in 150–166ms with no shift, after which
+`display` is `none`.
+
+The dialog is sized by `inset: 0` with automatic width and height, not
+viewport units, which would include the page's scrollbar. Its `display`
+comes from `.full-page-dialog[open]`; a display utility passed in
+`className` would keep a closed dialog rendered over the window, so layout
+goes on the children.
+
+## Reduced motion
+
+Handled per rule with `@media (prefers-reduced-motion: no-preference)`,
+never with a global duration override:
+
+- Account group: no transition. The body opens and closes in one frame.
+- Page switch and dialog: the fade stays, the 16px shift is left out.
+
+On Windows this follows Settings → Accessibility → Visual effects →
+Animation effects.
+
+## What macOS `task dev` does not show
+
+`task dev` on macOS runs WKWebView. It has no `overlay` property, so the
+dialog closes without its exit fade there. Safari also does not focus a
+button when it is clicked, so going back from settings after opening it
+with the mouse leaves focus on the page instead of on the gear. Check
+both on Windows.
+
+## Tests
+
+- `frontend/src/App.test.tsx`: the home page stays mounted, hidden and
+  inert while settings is open; settings is hidden and inert after going
+  back; `focus()` is called on ← 返回 and on the gear; nothing but the home
+  page is rendered before the first visit. jsdom lets `focus()` land on an
+  inert or hidden element, so these do not prove the element could take
+  focus at that moment.
+- `frontend/src/pages/HomePage.test.tsx`: a collapsed group keeps its
+  cards in the DOM inside an inert body and expands again; the
+  read-failure hint is outside the inert body.
+- `frontend/src/components/FullPageDialog.test.tsx`: the dialog is a
+  native `<dialog>` named by its title with a `method="dialog"` close
+  control.
+
+jsdom runs no CSS transitions and has no `showModal()`, so the tests
+cover structure and attributes only. Durations, frame-by-frame movement,
+tab order, Esc and focus return were measured in Chromium with Playwright
+for #154 and are not part of `npm test`.

@@ -1,6 +1,6 @@
 import { useAtom } from "jotai"
 import { ChevronDown, ChevronRight, Pencil } from "lucide-react"
-import { type KeyboardEvent, type ReactNode, useRef, useState } from "react"
+import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react"
 
 import { type Account, type LoginInfo } from "@bindings/beanfun"
 import { LoadError } from "@/components/LoadError"
@@ -27,6 +27,7 @@ export function LoginGroup({ login, logoutPending, onLogout, renderCard }: Login
   const [collapsedMap, setCollapsedMap] = useAtom(collapsedLoginsAtom)
 
   const expanded = !collapsedMap[login.id]
+  const bodyId = useId()
   const rename = useRenameLoginMutation()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState("")
@@ -138,27 +139,34 @@ export function LoginGroup({ login, logoutPending, onLogout, renderCard }: Login
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="aria-expanded:bg-transparent aria-expanded:hover:bg-muted"
-          aria-expanded={expanded}
-          aria-label={expanded ? `收合 ${login.label}` : `展開 ${login.label}`}
-          onClick={toggle}
-        >
-          {expanded ? <ChevronDown /> : <ChevronRight />}
-        </Button>
-        {renderName()}
-        {accounts.data && <span className="shrink-0 text-xs text-muted-foreground">{accounts.data.length} 個遊戲帳號</span>}
-        <Button variant="outline" size="sm" className="ml-auto" disabled={logoutPending} onClick={() => onLogout(login.id)}>
-          登出
-        </Button>
+    <div className="flex flex-col">
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="aria-expanded:bg-transparent aria-expanded:hover:bg-muted"
+            aria-expanded={expanded}
+            aria-controls={bodyId}
+            aria-label={expanded ? `收合 ${login.label}` : `展開 ${login.label}`}
+            onClick={toggle}
+          >
+            {expanded ? <ChevronDown /> : <ChevronRight />}
+          </Button>
+          {renderName()}
+          {accounts.data && <span className="shrink-0 text-xs text-muted-foreground">{accounts.data.length} 個遊戲帳號</span>}
+          <Button variant="outline" size="sm" className="ml-auto" disabled={logoutPending} onClick={() => onLogout(login.id)}>
+            登出
+          </Button>
+        </div>
+        {renameError && <p className="text-xs text-destructive">{renameError}</p>}
+        {accounts.isRefetchError && <StaleHint subject="遊戲帳號" isFetching={accounts.isFetching} onRetry={retry} />}
       </div>
-      {renameError && <p className="text-xs text-destructive">{renameError}</p>}
-      {accounts.isRefetchError && <StaleHint subject="遊戲帳號" isFetching={accounts.isFetching} onRetry={retry} />}
-      {expanded && renderBody()}
+      <div id={bodyId} className="collapsible" inert={!expanded}>
+        <div>
+          <div className="pt-2">{renderBody()}</div>
+        </div>
+      </div>
     </div>
   )
 }

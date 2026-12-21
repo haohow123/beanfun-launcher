@@ -12,7 +12,7 @@ import { useMapleStatusEventBridge } from "@/queries/mapleStatus"
 import { resetQRQueries, useQRStateEventBridge } from "@/queries/qrLogin"
 import { useSessionEndedBridge } from "@/queries/session"
 import { addingLoginAtom } from "@/state/auth"
-import { settingsOpenAtom } from "@/state/settings"
+import { settingsOpenAtom, settingsVisitAtom } from "@/state/settings"
 
 function routeFor(logins: UseQueryResult<LoginInfo[]>, adding: boolean, closeAdding: () => void, retryLogins: () => void) {
   if (logins.data === undefined) {
@@ -39,6 +39,7 @@ function App() {
   const logins = useLoginsQuery()
   const [adding, setAdding] = useAtom(addingLoginAtom)
   const settingsOpen = useAtomValue(settingsOpenAtom)
+  const settingsVisit = useAtomValue(settingsVisitAtom)
   const qc = useQueryClient()
 
   async function closeAdding() {
@@ -56,10 +57,16 @@ function App() {
   }
 
   return (
-    <>
-      <div hidden={settingsOpen}>{routeFor(logins, adding, closeAdding, retryLogins)}</div>
-      {settingsOpen && <SettingsPage />}
-    </>
+    <div className="page-stack">
+      <div className="page" hidden={settingsOpen} inert={settingsOpen}>
+        {routeFor(logins, adding, closeAdding, retryLogins)}
+      </div>
+      {settingsVisit > 0 && (
+        <div className="page" hidden={!settingsOpen} inert={!settingsOpen}>
+          <SettingsPage key={settingsVisit} />
+        </div>
+      )}
+    </div>
   )
 }
 
