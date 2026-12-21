@@ -19,6 +19,29 @@ Every returned error can end up in this file: the login and launch
 services log the errors they handle, and every error a bound method
 returns to the frontend is logged by `diag.BoundMethodError`.
 
+`main.go` registers every service with `diag.ServiceOptions`, which sets
+`BoundMethodError` as that service's `MarshalError`. Wails v3.1.0 calls
+only the per-service `MarshalError` for an error a service method
+returns; the application-level `Options.MarshalError` is stored and never
+used, so setting it there logs nothing. `BoundMethodError` returns nil,
+which leaves the JSON sent to the frontend as Wails' default: the error
+text and its exported fields, a local path included when the error has
+one. The UI shows its own wording for those errors (`lib/errors.ts`),
+not that text.
+
+`TestServiceOptions_WailsLogsAServiceMethodError` calls a failing method
+through Wails' bindings and reads the log.
+`TestServiceWithoutOptions_WailsDoesNotLog` fails when a Wails release
+starts logging without the per-service option, which is the sign that the
+two would log the same error twice.
+`TestMainRegistersEveryServiceWithDiagOptions` reads `main.go` and fails
+when a service is registered with `application.NewService`, or without
+`diag.ServiceOptions`.
+
+The login and launch services also log some errors themselves before
+returning them, so one failure there can appear twice: once in the
+service's own line and once as `bound method error`.
+
 ## Never written
 
 | What | How it stays out |
@@ -81,5 +104,6 @@ child process that logs and exits the same way, then reads the file.
 - Typed characters: `TestPostMessage_ErrorLeavesTypedCharOut`, which
   runs only on Windows.
 - Dependency errors: `TestBoundMethodError_LogsScrubbedAndKeepsDefaultMarshal`,
+  `TestServiceOptions_WailsLogsAServiceMethodError`,
   `TestWebviewError_ScrubsCredentials`,
   `TestQRErrorState_ScrubsCredentials`.
