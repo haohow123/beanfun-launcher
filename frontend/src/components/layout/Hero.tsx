@@ -8,19 +8,7 @@ import { useGamePathQuery } from "@/queries/gamePath"
 import { useMapleStatusQuery } from "@/queries/mapleStatus"
 import { settingsOpenAtom } from "@/state/settings"
 
-// MapleStory event banner hosted on Beanfun's CDN. Loaded at runtime
-// so we don't bundle Gamania artwork into the repo; the gradient
-// underneath is the fallback when the URL 404s (network down,
-// banner asset rotated, etc.) — CSS multi-background renders the
-// layer below when the image layer fails to load.
-//
-// Update by replacing the URL when MapleStory cycles its hero
-// banner. Keep the gradient in step (warm palette ≈ MapleStory's
-// brand), and re-check backgroundPosition below: the current art is
-// left-weighted (characters + logo on the left, empty backdrop on the
-// right), so it is anchored left to crop only the dead space. A
-// centre-weighted banner needs that anchor changed back.
-const BANNER_URL = "https://tw.hicdn.beanfun.com/beanfun/WebImage/20260707111628.jpg"
+const BANNER_URL = "https://tw.hicdn.beanfun.com/beanfun/WebImage/20261130054042.png"
 const BANNER_FALLBACK_GRADIENT = "linear-gradient(to bottom right, #fb923c, #f59e0b, #ef4444)"
 
 /**
