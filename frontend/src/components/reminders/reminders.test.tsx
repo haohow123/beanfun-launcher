@@ -275,6 +275,65 @@ describe("提醒設定", () => {
     expect(alert).toHaveTextContent("目前仍使用上面這份設定")
   })
 
+  it("沒選過檔時可以直接用預設清單，之後不用確認就能更新", async () => {
+    seed({ hasFile: false }, { check: goodCheck({ channel: Channel.ChannelWindows }) })
+    reminders.UsePreset.mockImplementation((async () => {
+      saved = Object.assign(new State(), saved, { hasFile: true, fileName: "preset.json", chosenOn: "2026-12-22", preset: true })
+      return goodCheck({ channel: Channel.ChannelWindows })
+    }) as unknown as typeof RemindersService.UsePreset)
+    const view = await renderHome()
+    await view.user.click(
+      within((await screen.findByText("每天整理待辦，活動到點提醒你")).closest<HTMLElement>(".panel")!).getByRole("button", { name: "設定" }),
+    )
+    const manage = remindersSection()
+    expect(reminders.UsePreset).not.toHaveBeenCalled()
+
+    await view.user.click(manage.getByRole("button", { name: "使用預設清單" }))
+
+    expect(await manage.findByText("預設清單")).toBeVisible()
+    expect(manage.getByText("12/22 更新")).toBeVisible()
+    expect(manage.getByText(/想發到 Discord.*之後更新行事曆會保留 webhook/)).toBeVisible()
+    expect(manage.getByRole("button", { name: "接下來 7 天" })).toBeVisible()
+    expect(manage.getByText("已套用最新的預設清單")).toBeInTheDocument()
+    expect(reminders.SetEnabled).not.toHaveBeenCalled()
+
+    await view.user.click(manage.getByRole("button", { name: "更新行事曆" }))
+    await waitFor(() => expect(reminders.UsePreset).toHaveBeenCalledTimes(2))
+  })
+
+  it("用自己的檔案時，更新行事曆先確認才換掉", async () => {
+    seed({ hasFile: true, enabled: true })
+    reminders.UsePreset.mockResolvedValue(goodCheck())
+    const view = await renderHome()
+    const manage = await openManage(view, /今天 2 個待辦/)
+
+    await view.user.click(manage.getByRole("button", { name: "更新行事曆" }))
+    const dialog = screen.getByRole("dialog", { name: "換成最新的預設清單？" })
+    expect(dialog).toHaveTextContent("webhook 和身分組會保留")
+    await view.user.click(within(dialog).getByRole("button", { name: "取消" }))
+    expect(reminders.UsePreset).not.toHaveBeenCalled()
+
+    await view.user.click(manage.getByRole("button", { name: "更新行事曆" }))
+    await view.user.click(screen.getByRole("button", { name: "換成預設清單" }))
+    await waitFor(() => expect(reminders.UsePreset).toHaveBeenCalledTimes(1))
+    expect(screen.queryByRole("dialog", { name: "換成最新的預設清單？" })).toBeNull()
+  })
+
+  it("更新行事曆失敗時說明原因，不合格時列出問題", async () => {
+    seed({ hasFile: true, enabled: true, preset: true })
+    reminders.UsePreset.mockRejectedValueOnce(new Error("reminders: could not download the preset: status 404"))
+    const view = await renderHome()
+    const manage = await openManage(view, /今天 2 個待辦/)
+
+    await view.user.click(manage.getByRole("button", { name: "更新行事曆" }))
+    expect(await manage.findByRole("alert")).toHaveTextContent("行事曆沒有更新：下載不到最新的預設清單，請確認網路後再試一次")
+
+    reminders.UsePreset.mockResolvedValueOnce(new CheckResult({ errors: ["設定檔：new 不是允許的欄位"] }))
+    await view.user.click(manage.getByRole("button", { name: "更新行事曆" }))
+    expect(await manage.findByText("設定檔：new 不是允許的欄位")).toBeVisible()
+    expect(manage.getByRole("alert")).toHaveTextContent("目前仍使用原本的設定。可能是 launcher 的版本太舊")
+  })
+
   it("取消選檔不做任何事", async () => {
     seed({ hasFile: true, enabled: true })
     vi.mocked(Dialogs.OpenFile).mockRejectedValue(new Error("cancelled by user"))
@@ -324,7 +383,7 @@ describe("提醒設定", () => {
     saved = Object.assign(new State(), saved, { hasFile: false })
     const manage = await openManage(view, /今天 2 個待辦/)
 
-    expect(await manage.findByText("launcher 存的設定檔複本不見了，請重新選擇 reminders.json。")).toBeVisible()
+    expect(await manage.findByText("launcher 存的設定檔複本不見了，請重新選擇設定檔。")).toBeVisible()
     expect(manage.getByRole("button", { name: "選擇設定檔…" })).toBeVisible()
     expect(manage.getByText("重新選擇設定檔後才會發送。")).toBeVisible()
     expect(manage.queryByText(/個問題/)).toBeNull()

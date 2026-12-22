@@ -77,7 +77,7 @@ export function channelName(channel: Channel): string {
   return channel === Channel.ChannelDiscord ? "發到 Discord" : "跳 Windows 通知"
 }
 
-export const MISSING_FILE_TEXT = "launcher 存的設定檔複本不見了，請重新選擇 reminders.json。"
+export const MISSING_FILE_TEXT = "launcher 存的設定檔複本不見了，請重新選擇設定檔。"
 
 export function isFileMissing(state: State): boolean {
   return !state.hasFile && state.fileName !== ""
@@ -104,7 +104,7 @@ export function fileSummary(state: State, check: CheckResult | undefined): strin
     if (check.counts) parts.push(`${check.counts.items} 個提醒`, `${check.counts.events} 個活動`)
     parts.push(check.channel === Channel.ChannelDiscord ? "發到 Discord" : "沒有 webhook（Windows 通知）")
   }
-  if (state.chosenOn) parts.push(`${shortDate(state.chosenOn)} 選取`)
+  if (state.chosenOn) parts.push(`${shortDate(state.chosenOn)} ${state.preset ? "更新" : "選取"}`)
   return parts
 }
 

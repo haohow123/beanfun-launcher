@@ -64,6 +64,14 @@ export function useChooseRemindersMutation() {
   })
 }
 
+export function useUsePresetMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => RemindersService.UsePreset(),
+    onSettled: () => refreshStateAndOverview(qc),
+  })
+}
+
 export function useInstallTasksMutation() {
   const qc = useQueryClient()
   return useMutation({

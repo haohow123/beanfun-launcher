@@ -476,6 +476,13 @@ export class State {
              */
             this["chosenOn"] = "";
         }
+        if (!("preset" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["preset"] = false;
+        }
         if (!("cardHidden" in $$source)) {
             /**
              * @member

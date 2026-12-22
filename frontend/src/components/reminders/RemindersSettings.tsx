@@ -6,6 +6,7 @@ import { useId, useState } from "react"
 import { Channel, type CheckResult, type Overview, type State, TaskOwner } from "@bindings/reminders"
 import { LoadError } from "@/components/LoadError"
 import { OpenEditorButton, OpenEditorError, OpenEditorLink } from "@/components/reminders/OpenEditor"
+import { type Preset, PresetOutcome, UpdatePresetButton, UsePresetButton } from "@/components/reminders/Preset"
 import { ReminderNotice, ReminderProblems } from "@/components/reminders/ReminderNotice"
 import { TasksSection } from "@/components/reminders/TasksSection"
 import { useReminderDialogs } from "@/components/reminders/useReminderDialogs"
@@ -24,6 +25,7 @@ import {
   useRemindersStateQuery,
   useSendTestReminderMutation,
   useSetRemindersEnabledMutation,
+  useUsePresetMutation,
 } from "@/queries/reminders"
 
 const headingClass = "text-xs font-semibold text-muted-foreground"
@@ -61,6 +63,10 @@ function useChooseFile(onChosen: () => void) {
 
   return {
     pick,
+    reset: () => {
+      choose.reset()
+      setPickError(undefined)
+    },
     isBusy: isPicking || choose.isPending,
     isChecking: choose.isPending,
     isApplied: !choose.isPending && choose.data?.ok === true,
@@ -81,7 +87,15 @@ function ChooseError({ error }: { error: unknown }) {
   )
 }
 
-function NoFile({ isMissing, file, editor }: { isMissing: boolean; file: ChooseFile; editor: Editor }) {
+interface FileProps {
+  file: ChooseFile
+  editor: Editor
+  preset: Preset
+  onUsePreset: () => void
+}
+
+function NoFile({ isMissing, file, editor, preset, onUsePreset }: FileProps & { isMissing: boolean }) {
+  const isBusy = file.isBusy || preset.isPending
   return (
     <>
       {isMissing && (
@@ -90,9 +104,12 @@ function NoFile({ isMissing, file, editor }: { isMissing: boolean; file: ChooseF
           <span className="min-w-0 flex-1 text-pretty">{MISSING_FILE_TEXT}</span>
         </ReminderNotice>
       )}
-      <p className="text-xs text-pretty text-muted-foreground">到 reminders 網頁編輯提醒和活動，下載 reminders.json 後在這裡選擇。</p>
-      <div className="flex gap-2">
-        <Button size="sm" focusableWhenDisabled disabled={file.isBusy} className="data-disabled:opacity-50" onClick={file.pick}>
+      <p className="text-xs text-pretty text-muted-foreground">
+        按「使用預設清單」就能看接下來 7 天，提醒會跳 Windows 通知。想發到 Discord 或自己改內容，到 reminders 網頁設定並下載，再選擇那個檔案。
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <UsePresetButton preset={preset} disabled={isBusy} onUse={onUsePreset} />
+        <Button variant="outline" size="sm" focusableWhenDisabled disabled={isBusy} className="data-disabled:opacity-50" onClick={file.pick}>
           {file.isChecking ? "檢查中…" : "選擇設定檔…"}
         </Button>
         <OpenEditorButton editor={editor} />
@@ -105,16 +122,18 @@ function NoFile({ isMissing, file, editor }: { isMissing: boolean; file: ChooseF
           <OpenEditorLink editor={editor} />
         </ReminderProblems>
       )}
+      <PresetOutcome preset={preset} hasFile={false} />
     </>
   )
 }
 
-function CurrentFile({ state, overview, file, editor }: { state: State; overview: Overview | undefined; file: ChooseFile; editor: Editor }) {
+function CurrentFile({ state, overview, file, editor, preset, onUsePreset }: FileProps & { state: State; overview: Overview | undefined }) {
+  const isBusy = file.isBusy || preset.isPending
   const check = overview?.check
   return (
     <>
       <div className="flex flex-col">
-        <span className="text-sm break-words">{state.fileName || "reminders.json"}</span>
+        <span className="text-sm break-words">{state.preset ? "預設清單" : state.fileName || "reminders.json"}</span>
         <span className="text-xs text-pretty text-muted-foreground">
           {fileSummary(state, check).map((part, index, parts) => (
             <span key={part} className="inline-block">
@@ -124,8 +143,9 @@ function CurrentFile({ state, overview, file, editor }: { state: State; overview
           ))}
         </span>
       </div>
-      <div className="flex gap-2">
-        <Button variant="outline" size="sm" focusableWhenDisabled disabled={file.isBusy} className="data-disabled:opacity-50" onClick={file.pick}>
+      <div className="flex flex-wrap gap-2">
+        <UpdatePresetButton state={state} preset={preset} disabled={isBusy} onUse={onUsePreset} />
+        <Button variant="outline" size="sm" focusableWhenDisabled disabled={isBusy} className="data-disabled:opacity-50" onClick={file.pick}>
           {file.isChecking ? "檢查中…" : "重新選擇…"}
         </Button>
         <OpenEditorButton editor={editor} />
@@ -144,7 +164,12 @@ function CurrentFile({ state, overview, file, editor }: { state: State; overview
           <OpenEditorLink editor={editor} />
         </ReminderProblems>
       )}
-      <p className="text-xs text-muted-foreground">要改提醒或活動，到 reminders 網頁修改並下載，再回來重新選擇才會生效。</p>
+      <PresetOutcome preset={preset} hasFile />
+      <p className="text-xs text-pretty text-muted-foreground">
+        {check?.channel === Channel.ChannelWindows
+          ? "想發到 Discord 或自己改內容，到 reminders 網頁設定並下載，再回來重新選擇。之後更新行事曆會保留 webhook。"
+          : "要改提醒或活動，到 reminders 網頁修改並下載，再回來重新選擇才會生效。"}
+      </p>
       {check?.channel === Channel.ChannelDiscord && (
         <p className="flex items-start gap-1 text-xs text-warning">
           <TriangleAlert className="mt-px size-3.5 shrink-0" />
@@ -260,9 +285,19 @@ function RemindersContent() {
   const state = useRemindersStateQuery()
   const overview = useRemindersOverviewQuery()
   const test = useSendTestReminderMutation()
-  const file = useChooseFile(() => test.reset())
+  const preset = useUsePresetMutation()
+  const file = useChooseFile(() => {
+    test.reset()
+    preset.reset()
+  })
   const editor = useOpenRemindersEditorMutation()
   const { openUpcoming } = useReminderDialogs()
+
+  function applyPreset() {
+    test.reset()
+    file.reset()
+    preset.mutate()
+  }
 
   function retry() {
     void overview.refetch()
@@ -281,13 +316,14 @@ function RemindersContent() {
         <h3 className={headingClass}>設定檔</h3>
         {overview.isRefetchError && <StaleHint subject="提醒設定" isFetching={overview.isFetching} onRetry={retry} />}
         {state.data.hasFile ? (
-          <CurrentFile state={state.data} overview={overview.data} file={file} editor={editor} />
+          <CurrentFile state={state.data} overview={overview.data} file={file} editor={editor} preset={preset} onUsePreset={applyPreset} />
         ) : (
-          <NoFile isMissing={isFileMissing(state.data)} file={file} editor={editor} />
+          <NoFile isMissing={isFileMissing(state.data)} file={file} editor={editor} preset={preset} onUsePreset={applyPreset} />
         )}
         {overview.isLoadingError && <LoadError size="sm" subject="提醒設定" error={overview.error} onRetry={retry} isRetrying={overview.isFetching} />}
         <span className="sr-only" aria-live="polite">
           {file.isApplied ? "已套用新的設定檔" : ""}
+          {preset.isSuccess && preset.data.ok ? "已套用最新的預設清單" : ""}
         </span>
       </section>
       <SendingSection state={state.data} overview={overview.data} test={test} />

@@ -24,7 +24,7 @@ has chosen no file and installed no tasks never starts PowerShell.
   instead of showing the setup of a first visit.
 - `installed.json` in the same folder: the copy the scheduled tasks read.
   It is a separate file because `uninstall.ps1` deletes the one it is given.
-- In `settings.json`, under `reminders`: on or off, the file's name (not its
+- In `settings.json`, under `reminders`: on or off, whether the default list is in use, the file's name (not its
   path), the day it was chosen, the last day whose 00:00 was handled,
   whether the home card is hidden, and a hash of the scripts the scheduled
   tasks were installed with (`tasksVersion`, empty when the launcher has
@@ -146,9 +146,31 @@ The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
 - The file's own problems are shown as the script wrote them. Whether it has
   a webhook is shown; the address never is.
 
+## The default list
+
+使用預設清單 and 更新行事曆 download `preset.json`, the list the reminders web
+page publishes, so 接下來 7 天 works without making a file first (#237). It is
+downloaded only when the user presses one of them, and only from that URL:
+a redirect, any status but 200 and more than 256 KB are refused.
+
+The download replaces the to-dos, notices, events and `remind`. `webhook`
+and `role` always come from the snapshot in use, never from the download, so
+the published list cannot decide where messages go. A webhook is optional:
+without one, reminders are Windows notifications. The launcher has no field
+for it; whoever wants Discord sets it once on the web page and chooses that
+file, and later updates keep it. If the snapshot in use cannot be read, the
+update stops instead of dropping the webhook.
+
+Updating asks first only when the file in use was chosen by the user, because
+their own changes are replaced. Their original file is not touched. The
+merged file is written next to the snapshot, goes through the same scripts
+as a chosen file, and is deleted afterwards. Any failure leaves the snapshot
+as it was.
+
 ## One set of rules
 
-The launcher never parses or validates `reminders.json`, and never decides
+Apart from copying `webhook` and `role` as they are (above), the launcher never
+parses `reminders.json`. It never validates it or decides
 what is due. The scripts do, so the launcher, the scripts installed from the
 reminders repository and its web page cannot disagree. `Client` has one
 method per command of the interface in that repository's README
