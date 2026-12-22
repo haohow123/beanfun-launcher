@@ -33,12 +33,12 @@ describe("整頁跳窗", () => {
     expect(dialog).not.toHaveAttribute("open")
   })
 
-  it("關閉鈕是 method=dialog 表單的送出鈕，交給瀏覽器關閉", () => {
+  it("返回鈕是 method=dialog 表單的送出鈕，交給瀏覽器關閉", () => {
     const dialog = renderDialog()
 
-    const close = within(dialog).getByRole("button", { name: "關閉", hidden: true })
-    expect(close).toHaveAttribute("type", "submit")
-    expect(close.closest("form")).toHaveAttribute("method", "dialog")
+    const back = within(dialog).getByRole("button", { name: "返回", hidden: true })
+    expect(back).toHaveAttribute("type", "submit")
+    expect(back.closest("form")).toHaveAttribute("method", "dialog")
   })
 
   it("Windows 上跳窗裡有自己的標題列", () => {
@@ -49,11 +49,21 @@ describe("整頁跳窗", () => {
     expect(within(dialog).getByRole("button", { name: "關閉視窗", hidden: true })).toBeInTheDocument()
   })
 
-  it("Windows 上跳窗裡第一個可聚焦的元素是它自己的關閉鈕，不是視窗按鈕", () => {
+  it("Windows 上跳窗裡第一個可聚焦的元素是返回鈕，不是視窗按鈕，而且開啟時由它取得焦點", () => {
     stubPlatform("Win32")
     const dialog = renderDialog()
 
-    const focusable = [...dialog.querySelectorAll("button, a[href], input, select, textarea, [tabindex]")]
-    expect(focusable.map((el) => el.getAttribute("aria-label"))).toEqual(["關閉", "最小化", "關閉視窗"])
+    const buttons = within(dialog).getAllByRole("button", { hidden: true })
+    expect(buttons.map((el) => el.getAttribute("aria-label") ?? el.textContent)).toEqual(["返回", "最小化", "關閉視窗"])
+    expect(buttons[0]).toHaveAttribute("autofocus")
+  })
+
+  it("標題列和內容在同一個捲動容器裡，焦點在返回鈕時也能用鍵盤捲動", () => {
+    const dialog = renderDialog()
+
+    const scroller = within(dialog).getByText("內容").parentElement
+    expect(scroller).toHaveClass("overflow-y-auto")
+    expect(scroller).toHaveAttribute("tabindex", "-1")
+    expect(scroller).toContainElement(within(dialog).getByRole("button", { name: "返回", hidden: true }))
   })
 })

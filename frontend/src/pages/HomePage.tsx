@@ -7,6 +7,7 @@ import { type Account } from "@bindings/beanfun"
 import { AppShell } from "@/components/layout/AppShell"
 import { Hero } from "@/components/layout/Hero"
 import { LoginGroup } from "@/components/LoginGroup"
+import { ReminderCard } from "@/components/reminders/ReminderCard"
 import { StaleHint } from "@/components/StaleHint"
 import { Button } from "@/components/ui/button"
 import { friendlyError, isGamePathError } from "@/lib/errors"
@@ -350,6 +351,8 @@ export function HomePage() {
             </>
           )}
         </div>
+
+        <ReminderCard />
 
         {notice && (
           <output className="flex items-center gap-2 rounded-md border border-warning/40 bg-warning/15 px-3 py-2 text-sm text-warning">

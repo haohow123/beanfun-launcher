@@ -1,0 +1,89 @@
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Events } from "@wailsio/runtime"
+import { useEffect } from "react"
+
+import { Service as RemindersService } from "@bindings/reminders"
+import { settingsStatusQueryKey } from "@/queries/settings"
+
+export const remindersStateQueryKey = ["reminders", "state"] as const
+
+export const remindersOverviewQueryKey = ["reminders", "overview"] as const
+
+export const REMINDERS_CHANGED_EVENT = "reminders:changed"
+
+const OVERVIEW_FRESH_MS = 30_000
+
+export function useRemindersStateQuery() {
+  return useQuery({
+    queryKey: remindersStateQueryKey,
+    queryFn: () => RemindersService.State(),
+  })
+}
+
+export function useRemindersOverviewQuery() {
+  const state = useRemindersStateQuery()
+  return useQuery({
+    queryKey: remindersOverviewQueryKey,
+    queryFn: () => RemindersService.Overview(),
+    enabled: state.data?.hasFile === true,
+  })
+}
+
+export function refreshOldOverview(qc: QueryClient) {
+  const readAt = qc.getQueryState(remindersOverviewQueryKey)?.dataUpdatedAt ?? 0
+  if (Date.now() - readAt < OVERVIEW_FRESH_MS) return
+  void qc.invalidateQueries({ queryKey: remindersOverviewQueryKey }, { cancelRefetch: false })
+}
+
+export function useRemindersChangedBridge() {
+  const qc = useQueryClient()
+  useEffect(() => {
+    return Events.On(REMINDERS_CHANGED_EVENT, () => {
+      void qc.invalidateQueries({ queryKey: remindersOverviewQueryKey })
+    })
+  }, [qc])
+}
+
+async function refreshState(qc: QueryClient) {
+  void qc.invalidateQueries({ queryKey: settingsStatusQueryKey })
+  await qc.invalidateQueries({ queryKey: remindersStateQueryKey })
+}
+
+export function useChooseRemindersMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (path: string) => RemindersService.Choose(path),
+    onSettled: async () => {
+      await refreshState(qc)
+      await qc.invalidateQueries({ queryKey: remindersOverviewQueryKey }, { cancelRefetch: false })
+    },
+  })
+}
+
+export function useSetRemindersEnabledMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (on: boolean) => RemindersService.SetEnabled(on),
+    onSettled: () => refreshState(qc),
+  })
+}
+
+export function useHideReminderCardMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => RemindersService.SetCardHidden(true),
+    onSettled: () => refreshState(qc),
+  })
+}
+
+export function useSendTestReminderMutation() {
+  return useMutation({ mutationFn: () => RemindersService.SendTest() })
+}
+
+export function useOpenRemindersEditorMutation() {
+  return useMutation({ mutationFn: () => RemindersService.OpenEditor() })
+}
+
+export function noteRemindersDialogCancelled(detail: string) {
+  void RemindersService.NoteDialogCancelled(detail)
+}

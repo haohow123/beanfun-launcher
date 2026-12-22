@@ -75,7 +75,7 @@ describe("進出設定頁", () => {
 
 describe("標題列與頁面的關係", () => {
   function titleBars() {
-    return [...document.querySelectorAll<HTMLElement>(".app-titlebar")]
+    return [...document.querySelectorAll<HTMLElement>(".app-titlebar:not(dialog *)")]
   }
 
   it("只有一條，不在任何頁面裡", async () => {
