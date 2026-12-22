@@ -37,7 +37,7 @@ These are the reason this project exists. Never violate:
     - Game process, not the launcher: the launched MapleStory connects to `tw.login.maplestory.beanfun.com:8484`, which the launcher passes as a launch argument.
     - Discord reminders (#144), off by default: `discord.com` and `discordapp.com`, plain or with a `ptb.` or `canary.` prefix, `/api/webhooks/…` and `/api/v<N>/webhooks/…` only. The connection comes from the embedded windows-discord-reminders PowerShell, run as the normal user, and only after the user turns reminders on with a config that has a webhook. It sends only messages built from that config (text, role mentions, the link to the latest poll), and after posting a poll reads the webhook's own details (`GET` on the same URL) for the server ID in the poll's link.
     - User's browser, not the launcher: 開啟 reminders 網頁 opens `https://haohow123.github.io/windows-discord-reminders/`.
-    - Known gap: the Go HTTP clients set no `CheckRedirect`, so a redirect to an unlisted host would be followed, and the WebView has no Content-Security-Policy. Code review enforces this list, not the code itself.
+    - Known gap: the Go HTTP clients set no `CheckRedirect`, so a redirect to an unlisted host would be followed; the reminder scripts' `Invoke-RestMethod` follows redirects too (windows-discord-reminders#115); and the WebView has no Content-Security-Policy. Code review enforces this list, not the code itself.
 3. Clear sensitive data from memory as soon as possible. Tokens used to launch a game are zeroed after launch.
 4. No third-party login providers. Direct to Gamania only.
 5. Prefer Go standard library and small focused packages. Reject dependencies that bundle unnecessary network capability.
