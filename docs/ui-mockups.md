@@ -130,9 +130,8 @@ flowchart TB
   every page: 32px with the window buttons on Windows, 50px on macOS
   ([title-bar.md](title-bar.md)).
 - **AppShell prop**. `mainClassName` overrides the default centred
-  layout. LoginPage keeps the centred QR card by *not* passing the
-  prop; HomePage passes `flex-col` to stretch its hero / body top to
-  bottom.
+  layout. Every page now passes `flex-col` to stack its hero / body
+  top to bottom ([title-bar.md](title-bar.md) § Page shell).
 - **Banner image**. Loaded at runtime from the Beanfun CDN
   (`https://tw.hicdn.beanfun.com/beanfun/WebImage/<asset>.jpg`) so
   it comes from a Gamania host on the CLAUDE.md endpoint list and
