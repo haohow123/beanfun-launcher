@@ -27,7 +27,8 @@ Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class F { [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t); }
 '@
-$h['Maximized'] = [F]::FindWindow($null,'coverMaximized'); $h['Normal'] = [F]::FindWindow($null,'coverNormal')
+foreach ($state in 'Maximized','Normal') { $covers[$state].Refresh(); $h[$state] = $covers[$state].MainWindowHandle }
+if ($h['Maximized'] -eq 0 -or $h['Normal'] -eq 0) { throw 'cover windows not found' }
 if ($main -eq 0) { $main = [F]::FindWindow($null,'Beanfun Launcher') }
 Say "handles main=$main max=$($h.Maximized) normal=$($h.Normal)"
 [U]::Go($main); Start-Sleep 11; Say "start top='$([U]::Top())'"
@@ -37,7 +38,7 @@ foreach ($case in @(@('Maximized',10.5,$false),@('Normal',10.5,$false),@('Maximi
   if ($case[2]) { cmd /c "powershell -NoProfile -Command exit" | Out-Null }
   Start-Sleep -Milliseconds ([int]($case[1]*1000)-300)
   Say 'BACK'; [U]::Go($main); Start-Sleep -Milliseconds 500; Say "top='$([U]::Top())'"
-  Start-Sleep 11
+  Start-Sleep 5
 }
 Stop-Process -Id $app.Id, $covers.Maximized.Id, $covers.Normal.Id -Force
-Write-Host '---- app log'; Get-Content $log | Select-String 'PROBE|ERROR|WARN'
+Write-Host '---- app log'; Get-Content $log | Where-Object { $_ -match 'PROBE|ERROR|WARN' }
