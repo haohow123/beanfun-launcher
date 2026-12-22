@@ -68,6 +68,13 @@ export class CheckResult {
              */
             this["preview"] = [];
         }
+        if (!("counts" in $$source)) {
+            /**
+             * @member
+             * @type {Counts | null}
+             */
+            this["counts"] = null;
+        }
 
         Object.assign(this, $$source);
     }
@@ -82,6 +89,7 @@ export class CheckResult {
         const $$createField3_0 = $$createType0;
         const $$createField4_0 = $$createType2;
         const $$createField5_0 = $$createType4;
+        const $$createField6_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("errors" in $$parsedSource) {
             $$parsedSource["errors"] = $$createField1_0($$parsedSource["errors"]);
@@ -95,7 +103,45 @@ export class CheckResult {
         if ("preview" in $$parsedSource) {
             $$parsedSource["preview"] = $$createField5_0($$parsedSource["preview"]);
         }
+        if ("counts" in $$parsedSource) {
+            $$parsedSource["counts"] = $$createField6_0($$parsedSource["counts"]);
+        }
         return new CheckResult(/** @type {Partial<CheckResult>} */($$parsedSource));
+    }
+}
+
+export class Counts {
+    /**
+     * Creates a new Counts instance.
+     * @param {Partial<Counts>} [$$source = {}] - The source object to create the Counts.
+     */
+    constructor($$source = {}) {
+        if (!("items" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["items"] = 0;
+        }
+        if (!("events" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["events"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Counts instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {Counts}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Counts(/** @type {Partial<Counts>} */($$parsedSource));
     }
 }
 
@@ -136,7 +182,7 @@ export class Event {
      * @returns {Event}
      */
     static createFrom($$source = {}) {
-        const $$createField2_0 = $$createType6;
+        const $$createField2_0 = $$createType8;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("dates" in $$parsedSource) {
             $$parsedSource["dates"] = $$createField2_0($$parsedSource["dates"]);
@@ -210,7 +256,7 @@ export class Overview {
      * @returns {Overview}
      */
     static createFrom($$source = {}) {
-        const $$createField1_0 = $$createType7;
+        const $$createField1_0 = $$createType9;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("check" in $$parsedSource) {
             $$parsedSource["check"] = $$createField1_0($$parsedSource["check"]);
@@ -306,6 +352,27 @@ export class State {
              */
             this["enabled"] = false;
         }
+        if (!("fileName" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["fileName"] = "";
+        }
+        if (!("chosenOn" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["chosenOn"] = "";
+        }
+        if (!("cardHidden" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["cardHidden"] = false;
+        }
 
         Object.assign(this, $$source);
     }
@@ -376,6 +443,8 @@ const $$createType1 = Event.createFrom;
 const $$createType2 = $Create.Array($$createType1);
 const $$createType3 = PreviewEntry.createFrom;
 const $$createType4 = $Create.Array($$createType3);
-const $$createType5 = EventDate.createFrom;
-const $$createType6 = $Create.Array($$createType5);
-const $$createType7 = CheckResult.createFrom;
+const $$createType5 = Counts.createFrom;
+const $$createType6 = $Create.Nullable($$createType5);
+const $$createType7 = EventDate.createFrom;
+const $$createType8 = $Create.Array($$createType7);
+const $$createType9 = CheckResult.createFrom;

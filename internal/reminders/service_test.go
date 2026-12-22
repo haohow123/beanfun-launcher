@@ -399,3 +399,44 @@ func TestService_ReportsChanges(t *testing.T) {
 		}
 	}
 }
+
+func TestService_RemembersChosenFile(t *testing.T) {
+	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+	if _, err := w.svc.Choose(chosenFile(t)); err != nil {
+		t.Fatal(err)
+	}
+	want := State{HasFile: true, FileName: "reminders.json", ChosenOn: "2026-12-22"}
+	if got := w.svc.State(); got != want {
+		t.Fatalf("State = %+v, want %+v", got, want)
+	}
+	w.refuse = true
+	w.now = clock(t, "2026-12-25 12:00:00")
+	if _, err := w.svc.Choose(chosenFile(t)); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.svc.State(); got != want {
+		t.Fatalf("State after a refused file = %+v, want %+v", got, want)
+	}
+	if w.store.prefs.FileName != "reminders.json" || w.store.prefs.Enabled {
+		t.Fatalf("saved prefs = %+v", w.store.prefs)
+	}
+}
+
+func TestService_HidesCard(t *testing.T) {
+	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+	if err := w.svc.SetCardHidden(true); err != nil || !w.store.prefs.CardHidden {
+		t.Fatalf("SetCardHidden = %v, saved %+v", err, w.store.prefs)
+	}
+	w.store.err = errors.New("disk full")
+	if err := w.svc.SetCardHidden(false); err == nil || !w.svc.State().CardHidden {
+		t.Fatalf("SetCardHidden = %v, state %+v; want the save error and no change", err, w.svc.State())
+	}
+}
+
+func TestCheckResult_Counts(t *testing.T) {
+	w := newWorld(t, "2026-12-22 12:00:00", `[],"counts":{"items":12,"events":2}`)
+	o, err := w.svc.Overview()
+	if err != nil || o.Check.Counts == nil || *o.Check.Counts != (Counts{Items: 12, Events: 2}) {
+		t.Fatalf("Overview = %+v, %v; want 12 items and 2 events", o.Check, err)
+	}
+}

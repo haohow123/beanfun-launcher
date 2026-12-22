@@ -47,6 +47,14 @@ export function SendTest() {
 }
 
 /**
+ * @param {boolean} hidden
+ * @returns {$CancellablePromise<void>}
+ */
+export function SetCardHidden(hidden) {
+    return $Call.ByID(3617241184, hidden);
+}
+
+/**
  * @param {boolean} on
  * @returns {$CancellablePromise<void>}
  */

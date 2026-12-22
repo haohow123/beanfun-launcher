@@ -28,6 +28,9 @@ var (
 type Prefs struct {
 	Enabled      bool   `json:"enabled,omitempty"`
 	MidnightDone string `json:"midnightDone,omitempty"`
+	FileName     string `json:"fileName,omitempty"`
+	ChosenOn     string `json:"chosenOn,omitempty"`
+	CardHidden   bool   `json:"cardHidden,omitempty"`
 }
 
 type PrefsStore interface {
@@ -43,6 +46,10 @@ type Scheduler interface {
 type State struct {
 	HasFile bool `json:"hasFile"`
 	Enabled bool `json:"enabled"`
+
+	FileName   string `json:"fileName"`
+	ChosenOn   string `json:"chosenOn"`
+	CardHidden bool   `json:"cardHidden"`
 }
 
 type Overview struct {
@@ -105,7 +112,28 @@ func (s *Service) enabled() bool {
 }
 
 func (s *Service) State() State {
-	return State{HasFile: s.hasFile(), Enabled: s.enabled()}
+	s.mu.Lock()
+	p := s.prefs
+	s.mu.Unlock()
+	return State{
+		HasFile:    s.hasFile(),
+		Enabled:    p.Enabled,
+		FileName:   p.FileName,
+		ChosenOn:   p.ChosenOn,
+		CardHidden: p.CardHidden,
+	}
+}
+
+func (s *Service) SetCardHidden(hidden bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.prefs
+	next.CardHidden = hidden
+	if err := s.store.SaveReminders(next); err != nil {
+		return err
+	}
+	s.prefs = next
+	return nil
 }
 
 func (s *Service) Overview() (Overview, error) {
@@ -153,8 +181,13 @@ func (s *Service) Choose(path string) (CheckResult, error) {
 	}
 	s.mu.Lock()
 	s.timesDay = ""
+	s.prefs.FileName = filepath.Base(path)
+	s.prefs.ChosenOn = s.now().Format(dayFmt)
 	if s.prefs.Enabled {
-		s.markMidnightLocked(s.now())
+		s.prefs.MidnightDone = s.now().Format(dayFmt)
+	}
+	if err := s.store.SaveReminders(s.prefs); err != nil {
+		slog.Warn("reminders: could not record the chosen file", "err", err)
 	}
 	s.mu.Unlock()
 	return s.client.Check(ctx, s.snapshot())

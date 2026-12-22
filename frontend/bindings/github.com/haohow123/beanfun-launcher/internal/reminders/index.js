@@ -10,6 +10,7 @@ export {
 export {
     Channel,
     CheckResult,
+    Counts,
     Event,
     EventDate,
     Overview,

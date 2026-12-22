@@ -63,6 +63,12 @@ type CheckResult struct {
 	Times   []string       `json:"times"`
 	Events  []Event        `json:"events"`
 	Preview []PreviewEntry `json:"preview"`
+	Counts  *Counts        `json:"counts"`
+}
+
+type Counts struct {
+	Items  int `json:"items"`
+	Events int `json:"events"`
 }
 
 type ApplyResult struct {
