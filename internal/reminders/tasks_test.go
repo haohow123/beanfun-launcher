@@ -251,6 +251,50 @@ func TestRetireOwnTasks_DeletesTheCopyOfTasksTheUserDeleted(t *testing.T) {
 	}
 }
 
+func TestRetireOwnTasks_KeepsTheUsersOffPressedMeanwhile(t *testing.T) {
+	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+	w.details = w.ownDetails("20-00")
+	w.svc.prefs = Prefs{Enabled: true, TasksVersion: "x"}
+	w.onTasks = func() string {
+		if err := w.svc.SetEnabled(false); err != nil {
+			t.Error(err)
+		}
+		return ""
+	}
+	w.svc.resume()
+	if got := w.store.prefs; got.Enabled || got.TasksRemoved != 2 || w.sched.beat != nil {
+		t.Errorf("prefs = %+v, sending = %v; want the tasks removed and reminders off", got, w.sched.beat != nil)
+	}
+}
+
+func TestRetireOwnTasks_NothingIsSentBeforeItEnds(t *testing.T) {
+	w := newWorld(t, "2026-12-22 12:00:00", `["00:00"]`)
+	w.details = w.ownDetails("00-00")
+	w.svc.prefs = Prefs{Enabled: true, MidnightDone: "2026-12-21", TasksVersion: "x"}
+	w.onTasks = func() string {
+		if w.sched.beat != nil {
+			t.Error("the launcher looks for reminders to send while the old tasks are being removed")
+		}
+		return ""
+	}
+	w.svc.resume()
+	w.beatAt(t, "2026-12-22 12:01:00")
+	w.wantSends(t)
+}
+
+func TestRetireOwnTasks_DeletesTheCopyAFailedRemovalLeft(t *testing.T) {
+	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+	w.details, w.svc.prefs.TasksVersion = w.ownDetails("20-00"), "x"
+	if err := os.WriteFile(w.svc.installed(), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.onTasks = func() string { w.details = ""; return `{"ok":false,"errors":["x"]}` }
+	w.svc.resume()
+	if _, err := os.Stat(w.svc.installed()); err == nil {
+		t.Error("installed.json is still there although its tasks are gone")
+	}
+}
+
 func TestDismissTasksRemoved(t *testing.T) {
 	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
 	w.svc.prefs.TasksRemoved = 3

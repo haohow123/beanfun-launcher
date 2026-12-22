@@ -100,7 +100,8 @@ community launcher, look at [pungin/Beanfun](https://github.com/pungin/Beanfun).
    messages built from your `reminders.json` to the webhook in that file, at `discord.com` or
    `discordapp.com` (or their `ptb.` and `canary.` hosts), under `/api/webhooks/` or
    `/api/v<N>/webhooks/` only. With no webhook in the file, reminders are Windows
-   notifications and contact nobody. They are sent only while the launcher is open.
+   notifications and contact nobody. They are sent only while the launcher is open; scheduled
+   tasks installed by version 0.5.0 are removed at the first start.
    開啟 reminders 網頁 opens `haohow123.github.io` in your browser, not in the launcher.
 3. **Tokens cleared from memory immediately after use.**
 4. **No third-party login providers.** Direct to Gamania only.

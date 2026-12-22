@@ -65,13 +65,18 @@ func samePath(got *string, want string) bool {
 	return got != nil && strings.EqualFold(filepath.Clean(*got), filepath.Clean(want))
 }
 
+func (s *Service) tasksRecorded() bool {
+	p := s.savedPrefs()
+	return p.TasksVersion != "" || p.TasksChange != ""
+}
+
 func (s *Service) retireOwnTasks() {
 	s.retireMu.Lock()
 	defer s.retireMu.Unlock()
-	before := s.savedPrefs()
-	if before.TasksVersion == "" && before.TasksChange == "" {
+	if !s.tasksRecorded() {
 		return
 	}
+	before, request := s.savedPrefs(), s.lastSwitch()
 	defer s.onChanged()
 	if err := s.prepare(); err != nil {
 		slog.Warn("reminders: scheduled tasks not removed, scripts unavailable", "err", err)
@@ -91,11 +96,17 @@ func (s *Service) retireOwnTasks() {
 		}
 		removed = t.Count
 	}
-	if t.Owner == TasksNone {
+	if t.Owner != TasksOther {
 		s.removeInstalledCopy()
 	}
 	takeOver := removed > 0 || (t.Owner == TasksNone && before.TasksChange != "")
-	if err := s.settleRetired(removed, takeOver && s.hasFile()); err != nil {
+	if takeOver && s.hasFile() {
+		if err := s.switchTo(true, request); err != nil {
+			slog.Warn("reminders: could not turn on after removing the scheduled tasks", "err", err)
+			return
+		}
+	}
+	if err := s.settleRetired(removed); err != nil {
 		slog.Warn("reminders: could not settle the removed scheduled tasks", "err", err)
 	}
 }
@@ -134,18 +145,14 @@ func (s *Service) removeInstalledCopy() {
 	}
 }
 
-func (s *Service) settleRetired(removed int, takeOver bool) error {
-	if takeOver {
-		if err := s.SetEnabled(true); err != nil {
-			return err
-		}
-	}
+func (s *Service) settleRetired(removed int) error {
 	return s.update(func(p *Prefs) {
 		p.TasksVersion, p.TasksChange = "", ""
-		if removed > 0 {
-			p.TasksRemoved = removed
+		if removed == 0 {
+			return
 		}
-		if takeOver {
+		p.TasksRemoved = removed
+		if p.Enabled {
 			p.MidnightDone = s.now().Format(dayFmt)
 		}
 	})

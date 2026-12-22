@@ -33,6 +33,10 @@ personal data beyond what is strictly required to operate.
   hosts), under `/api/webhooks/` or `/api/v<N>/webhooks/`. After a poll is
   posted, the webhook's own details are read once from the same address,
   to get the server ID for a link to that poll. No Beanfun account, token or identifier is sent.
+  Version 0.5.0 could install scheduled tasks that also sent while the
+  launcher was closed. The first start of a newer version removes them and
+  turns reminders on in the launcher instead; until that has worked, they
+  keep sending. Tasks you installed yourself are left alone.
 - The default reminder list, only when you press 使用預設清單 or 更新行事曆:
   the launcher downloads
   <https://haohow123.github.io/windows-discord-reminders/preset.json>
@@ -88,7 +92,9 @@ personal data beyond what is strictly required to operate.
   (Windows) holds the reminder scripts, their log, the link to the latest poll, and a copy of the
   `reminders.json` you chose or of the default list, with your webhook and
   role if you had set them. While the default list is being
-  applied there is one more copy, deleted right after. **If you set a Discord
+  applied there is one more copy, deleted right after. The copy that
+  scheduled tasks of version 0.5.0 read is deleted with them, and stays
+  only if tasks installed another way are mixed in with them. **If you set a Discord
   webhook URL, the copies hold it unencrypted**, like the original. Anyone who has the
   URL can post to that channel. The launcher never shows it or writes it
   to a log.

@@ -118,10 +118,28 @@ func (s *Service) resume() {
 	if _, err := s.client.powershell(); err != nil {
 		return
 	}
+	if !s.tasksRecorded() {
+		s.startIfEnabled()
+		return
+	}
+	s.spawn(func() {
+		s.retireOwnTasks()
+		s.startIfEnabled()
+	})
+}
+
+func (s *Service) startIfEnabled() {
+	s.switchMu.Lock()
+	defer s.switchMu.Unlock()
 	if s.enabled() {
 		s.start()
 	}
-	s.spawn(s.retireOwnTasks)
+}
+
+func (s *Service) lastSwitch() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.switches
 }
 
 func (s *Service) enabled() bool {
@@ -241,6 +259,10 @@ func (s *Service) SetEnabled(on bool) error {
 	request := s.switches
 	s.mu.Unlock()
 	s.reload()
+	return s.switchTo(on, request)
+}
+
+func (s *Service) switchTo(on bool, request int) error {
 	if on {
 		if err := s.prepare(); err != nil {
 			return err

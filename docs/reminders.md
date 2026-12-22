@@ -90,8 +90,13 @@ among them is enough to leave all of them alone.
 `tasksChange` is saved as `remove` before the script starts. If the launcher
 is closed between the removal and the next save, the next start sees that a
 removal was under way and turns reminders on, instead of leaving the user
-with neither. `installed.json`, which can hold the webhook, is deleted with
-the tasks.
+with neither. `installed.json`, which can hold the webhook, is deleted once
+no tasks are left; with tasks from elsewhere mixed in it stays, because one
+of them may read it.
+
+Nothing is sent from the launcher until this has ended, so today's 00:00,
+which the tasks already sent, is not sent again. If the user turns reminders
+off meanwhile, they stay off.
 
 ## Settings that could not be read at startup
 
