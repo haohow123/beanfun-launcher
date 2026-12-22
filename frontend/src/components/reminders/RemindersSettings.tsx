@@ -105,7 +105,8 @@ function NoFile({ isMissing, file, editor, preset, onUsePreset }: FileProps & { 
         </ReminderNotice>
       )}
       <p className="text-xs text-pretty text-muted-foreground">
-        按「使用預設清單」就能看接下來 7 天，提醒會跳 Windows 通知。想發到 Discord 或自己改內容，到 reminders 網頁設定並下載，再選擇那個檔案。
+        按「使用預設清單」就能看接下來 7 天。要收到通知，再打開下面的「跟著 launcher」。想發到 Discord 或自己改內容，到 reminders
+        網頁設定並下載，再選擇那個檔案。
       </p>
       <div className="flex flex-wrap gap-2">
         <UsePresetButton preset={preset} disabled={isBusy} onUse={onUsePreset} />
@@ -167,7 +168,7 @@ function CurrentFile({ state, overview, file, editor, preset, onUsePreset }: Fil
       <PresetOutcome preset={preset} hasFile />
       <p className="text-xs text-pretty text-muted-foreground">
         {check?.channel === Channel.ChannelWindows
-          ? "想發到 Discord 或自己改內容，到 reminders 網頁設定並下載，再回來重新選擇。之後更新行事曆會保留 webhook。"
+          ? "想發到 Discord 或自己改內容，到 reminders 網頁設定並下載，再回來重新選擇。之後更新行事曆，Discord 設定會保留。"
           : "要改提醒或活動，到 reminders 網頁修改並下載，再回來重新選擇才會生效。"}
       </p>
       {check?.channel === Channel.ChannelDiscord && (
@@ -245,7 +246,7 @@ function testOutcome(test: TestMutation): { text: string; className: string } {
 }
 
 function testHint(state: State, check: CheckResult | undefined, isOn: boolean): string {
-  if (!state.hasFile) return "選擇設定檔後才能測試"
+  if (!state.hasFile) return "先使用預設清單或選擇設定檔"
   if (!check) return ""
   if (!check.ok) return "設定檔沒有問題後才能測試"
   if (check.channel === Channel.ChannelWindows) return "在這台電腦跳 Windows 通知"
@@ -326,17 +327,17 @@ function RemindersContent() {
           {preset.isSuccess && preset.data.ok ? "已套用最新的預設清單" : ""}
         </span>
       </section>
-      <SendingSection state={state.data} overview={overview.data} test={test} />
       {state.data.hasFile && (
         <button
           type="button"
           onClick={openUpcoming}
-          className="-mx-4 -mb-4 flex items-center gap-2 border-t px-4 py-3.5 text-left text-sm font-medium outline-highlight -outline-offset-2 hover:bg-hover focus-visible:outline-2"
+          className="-mx-4 -mb-3 flex items-center gap-2 border-t px-4 py-3.5 text-left text-sm font-medium outline-highlight -outline-offset-2 hover:bg-hover focus-visible:outline-2"
         >
           <span className="flex-1">接下來 7 天</span>
           <ChevronRight className="size-4 text-dim" />
         </button>
       )}
+      <SendingSection state={state.data} overview={overview.data} test={test} />
     </>
   )
 }

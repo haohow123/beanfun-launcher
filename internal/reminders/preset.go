@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -25,6 +26,7 @@ const (
 
 var (
 	ErrPresetDownload = errors.New("reminders: could not download the preset")
+	ErrFileChanged    = errors.New("reminders: another file was applied during the download")
 	ErrKeepWebhook    = errors.New("reminders: could not read the webhook in use")
 )
 
@@ -92,20 +94,47 @@ func (s *Service) UsePreset() (CheckResult, error) {
 	if err := s.prepare(); err != nil {
 		return CheckResult{}, err
 	}
+	s.reload()
 	ctx := context.Background()
+	before := s.appliedFiles()
 	preset, err := s.preset(ctx)
 	if err != nil {
 		return CheckResult{}, err
 	}
-	s.reload()
 	s.fileMu.Lock()
 	defer s.fileMu.Unlock()
+	if s.appliedFiles() != before {
+		return CheckResult{}, ErrFileChanged
+	}
+	defer s.removeDownloads()
 	path := filepath.Join(s.client.dir, presetName)
-	defer func() { _ = asUserFn(func() error { return os.Remove(path) }) }()
 	if err := s.writePreset(path, preset); err != nil {
 		return CheckResult{}, err
 	}
 	return s.apply(ctx, path, true)
+}
+
+func (s *Service) appliedFiles() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.applied
+}
+
+func (s *Service) removeDownloads() {
+	err := asUserFn(func() error {
+		var failures []error
+		for _, pattern := range []string{presetName, presetName + "-*.tmp"} {
+			paths, err := filepath.Glob(filepath.Join(s.client.dir, pattern))
+			failures = append(failures, err)
+			for _, path := range paths {
+				failures = append(failures, os.Remove(path))
+			}
+		}
+		return errors.Join(failures...)
+	})
+	if err != nil {
+		slog.Warn("reminders: could not remove a downloaded list", "err", err)
+	}
 }
 
 func (s *Service) writePreset(path string, preset []byte) error {

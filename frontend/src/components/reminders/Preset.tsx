@@ -28,6 +28,8 @@ export function UsePresetButton({ preset, disabled, onUse }: ButtonProps) {
 export function UpdatePresetButton({ state, preset, disabled, onUse }: ButtonProps & { state: State }) {
   const dialog = useRef<HTMLDialogElement>(null)
 
+  const idleLabel = state.preset ? "更新行事曆" : "更新行事曆…"
+
   function update() {
     if (state.preset) onUse()
     else dialog.current?.showModal()
@@ -41,15 +43,15 @@ export function UpdatePresetButton({ state, preset, disabled, onUse }: ButtonPro
   return (
     <>
       <Button variant="outline" size="sm" focusableWhenDisabled disabled={disabled} className="data-disabled:opacity-50" onClick={update}>
-        {preset.isPending ? "更新中…" : "更新行事曆"}
+        {preset.isPending ? "更新中…" : idleLabel}
       </Button>
       <ConfirmDialog ref={dialog} aria-labelledby={TITLE_ID}>
         <h1 id={TITLE_ID} className="text-base font-semibold">
-          換成最新的預設清單？
+          更新成最新的預設清單？
         </h1>
         <ul className="flex list-disc flex-col gap-1.5 pl-4.5 text-sm text-pretty">
           <li>目前的提醒和活動會整份換掉，包括你自己改過的。</li>
-          <li>webhook 和身分組會保留。</li>
+          <li>Discord 頻道和要標記的身分組會保留。</li>
           <li>你原本的檔案不會變，重新選擇它就能換回來。</li>
         </ul>
         <div className="flex justify-end gap-2">
@@ -57,7 +59,7 @@ export function UpdatePresetButton({ state, preset, disabled, onUse }: ButtonPro
             取消
           </Button>
           <Button size="sm" onClick={replace}>
-            換成預設清單
+            更新
           </Button>
         </div>
       </ConfirmDialog>

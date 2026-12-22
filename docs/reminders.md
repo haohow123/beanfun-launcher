@@ -164,8 +164,15 @@ update stops instead of dropping the webhook.
 Updating asks first only when the file in use was chosen by the user, because
 their own changes are replaced. Their original file is not touched. The
 merged file is written next to the snapshot, goes through the same scripts
-as a chosen file, and is deleted afterwards. Any failure leaves the snapshot
-as it was.
+as a chosen file, and is deleted afterwards; one left by a crash is deleted
+the next time the scripts are prepared. A failed download, a refused list, or
+another file applied while the download ran leaves the snapshot as it was.
+
+Accepted risk: whoever controls that web page controls the text and times of
+the list, so after an update those texts go to the user's own channel with
+the user's own role. Mentions inside the text do not work, and nothing
+changes until the user presses the button again. The page is published from
+the same owner's repository as the scripts this launcher embeds.
 
 ## One set of rules
 

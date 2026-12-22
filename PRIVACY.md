@@ -13,9 +13,9 @@ personal data beyond what is strictly required to operate.
   machine and makes no network connection.
 - Probes Gamania game-server IPs to display server-up status
   (TCP SYN + close, no application data sent).
-- Optionally, sends reminders you wrote yourself, to a Discord channel or
-  as Windows notifications. This is off until you choose a
-  `reminders.json` and turn it on.
+- Optionally, sends reminders from a list you made or from the default
+  list, to a Discord channel or as Windows notifications. This is off
+  until you turn it on.
 
 ## What the app does NOT do
 
@@ -81,15 +81,18 @@ personal data beyond what is strictly required to operate.
   names you gave login groups, each keyed by that account's Beanfun
   account ID; the files themselves are never copied or modified.
   If you use reminders it also stores whether they are on, the name of
-  the file you chose, the day you chose it, the last day whose 00:00
+  the file you chose, the day you chose it, whether it is the default list,
+  the last day whose 00:00
   reminders were handled, which version of the scripts the scheduled
   tasks were installed with, and whether you hid the home card. Local only,
   no credentials.
 - **Reminders folder** at `%LOCALAPPDATA%\beanfun-launcher\reminders\`
   (Windows) holds the reminder scripts, their log, the link to the latest poll, and a copy of the
-  `reminders.json` you chose, plus a second copy for the scheduled tasks
-  if you install them. **If that file has a Discord webhook URL,
-  the copies hold it unencrypted**, like the original. Anyone who has the
+  `reminders.json` you chose or of the default list, with your webhook and
+  role if you had set them, plus a second copy for the scheduled tasks
+  if you install them. While the default list is being
+  applied there is one more copy, deleted right after. **If you set a Discord
+  webhook URL, the copies hold it unencrypted**, like the original. Anyone who has the
   URL can post to that channel. The launcher never shows it or writes it
   to a log.
 - **Scheduled tasks** in `\windows-discord-reminders\` in Windows Task

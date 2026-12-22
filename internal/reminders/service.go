@@ -79,6 +79,7 @@ type Service struct {
 	mu       sync.Mutex
 	prefs    Prefs
 	stale    bool
+	applied  int
 	times    []string
 	timesDay string
 	last     time.Time
@@ -223,6 +224,7 @@ func (s *Service) apply(ctx context.Context, path string, preset bool) (CheckRes
 	}
 	s.mu.Lock()
 	s.timesDay = ""
+	s.applied++
 	s.prefs.FileName = filepath.Base(path)
 	s.prefs.Preset = preset
 	s.prefs.ChosenOn = s.now().Format(dayFmt)
@@ -233,7 +235,12 @@ func (s *Service) apply(ctx context.Context, path string, preset bool) (CheckRes
 		slog.Warn("reminders: could not record the chosen file", "err", err)
 	}
 	s.mu.Unlock()
-	return s.client.Check(ctx, s.snapshot())
+	check, err := s.client.Check(ctx, s.snapshot())
+	if err != nil {
+		slog.Warn("reminders: could not check the applied file", "err", err)
+		return CheckResult{OK: true, Channel: applied.Channel}.withLists(), nil
+	}
+	return check, nil
 }
 
 func (s *Service) SetEnabled(on bool) error {
@@ -336,8 +343,11 @@ func (s *Service) prepare() error {
 	}
 	s.fileMu.Lock()
 	defer s.fileMu.Unlock()
-	_, err := SyncScripts(s.client.dir)
-	return err
+	if _, err := SyncScripts(s.client.dir); err != nil {
+		return err
+	}
+	s.removeDownloads()
+	return nil
 }
 
 func (s *Service) start() {

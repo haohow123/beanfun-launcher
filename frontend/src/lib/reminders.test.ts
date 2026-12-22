@@ -83,7 +83,7 @@ describe("設定檔摘要", () => {
 
   it("沒有 webhook", () => {
     expect(fileSummary(state, check({ channel: Channel.ChannelWindows, counts: new Counts({ items: 1 }) })).join("・")).toBe(
-      "1 個提醒・0 個活動・沒有 webhook（Windows 通知）・12/14 選取",
+      "1 個提醒・0 個活動・跳 Windows 通知・12/14 選取",
     )
   })
 

@@ -194,3 +194,51 @@ func TestService_UsePresetFailuresKeepTheFile(t *testing.T) {
 		})
 	}
 }
+
+func TestService_UsePresetYieldsToANewerFile(t *testing.T) {
+	w, applied := presetWorld(t)
+	file := chosenFile(t)
+	w.svc.preset = func(context.Context) ([]byte, error) {
+		if _, err := w.svc.Choose(file); err != nil {
+			t.Error(err)
+		}
+		*applied = ""
+		return []byte(samplePreset), nil
+	}
+	if _, err := w.svc.UsePreset(); !errors.Is(err, ErrFileChanged) {
+		t.Fatalf("UsePreset = %v, want ErrFileChanged", err)
+	}
+	if *applied != "" || w.svc.State().Preset {
+		t.Error("the download replaced a file chosen after it started")
+	}
+}
+
+func TestService_AppliedFileCountsEvenWhenTheCheckFails(t *testing.T) {
+	w, _ := presetWorld(t)
+	w.checkErr = errors.New("timeout")
+	check, err := w.svc.UsePreset()
+	if err != nil || !check.OK || !w.svc.State().Preset {
+		t.Fatalf("UsePreset = %+v, %v; want the applied list reported as applied", check, err)
+	}
+}
+
+func TestService_RemovesDownloadsLeftByACrash(t *testing.T) {
+	w, _ := presetWorld(t)
+	left := []string{presetName, presetName + "-123.tmp"}
+	for _, name := range left {
+		if err := os.WriteFile(filepath.Join(w.svc.client.dir, name), []byte("{}"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := w.svc.Overview(); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range left {
+		if _, err := os.Stat(filepath.Join(w.svc.client.dir, name)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s is still there: %v", name, err)
+		}
+	}
+	if !w.svc.hasFile() {
+		t.Error("the file in use was removed")
+	}
+}

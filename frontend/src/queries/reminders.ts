@@ -67,6 +67,7 @@ export function useChooseRemindersMutation() {
 export function useUsePresetMutation() {
   const qc = useQueryClient()
   return useMutation({
+    networkMode: "always",
     mutationFn: () => RemindersService.UsePreset(),
     onSettled: () => refreshStateAndOverview(qc),
   })
