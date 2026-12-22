@@ -7,12 +7,12 @@ frontend calls and what sends while the launcher is open.
 
 ## Off until the user turns it on
 
-Choosing a file does not turn reminders on. Until the user flips 跟著
-launcher, nothing goes to Discord, the test message included
-(`ErrOff`), unless the launcher's own scheduled tasks are sending. A test
+Choosing a file does not turn reminders on. Until the user flips 發送提醒,
+nothing goes to Discord, the test message included (`ErrOff`). A test
 through Windows notifications contacts nobody and is allowed while off.
 Turning reminders off works even when the scripts cannot run, and a user who
-has chosen no file and installed no tasks never starts PowerShell.
+has chosen no file and never installed tasks with 0.5.0 never starts
+PowerShell.
 
 ## What the launcher keeps
 
@@ -22,13 +22,12 @@ has chosen no file and installed no tasks never starts PowerShell.
   previous copy in use. If the copy disappears while the name in
   `settings.json` is still there, every screen asks for the file again
   instead of showing the setup of a first visit.
-- `installed.json` in the same folder: the copy the scheduled tasks read.
-  It is a separate file because `uninstall.ps1` deletes the one it is given.
 - In `settings.json`, under `reminders`: on or off, whether the default list is in use, the file's name (not its
   path), the day it was chosen, the last day whose 00:00 was handled,
-  whether the home card is hidden, and a hash of the scripts the scheduled
-  tasks were installed with (`tasksVersion`, empty when the launcher has
-  installed none), and an install or removal under way (`tasksChange`).
+  whether the home card is hidden, and how many old tasks were removed until
+  the user has read the note (`tasksRemoved`). `tasksVersion` and
+  `tasksChange` come from 0.5.0: see [Tasks installed by
+  0.5.0](#tasks-installed-by-050).
 
 ## Sending while the launcher is open
 
@@ -46,7 +45,9 @@ surprise poll.
 If the computer already has scheduled tasks from the reminders scripts, the
 launcher sends nothing, so nothing arrives twice. It asks again before every
 send. When the question itself fails it sends anyway: a duplicate is better
-than a missed reminder.
+than a missed reminder. The settings and 接下來 7 天 say so in one line each,
+without a button: whoever wants those tasks gone removes them the way they
+were installed. The home card shows its normal content.
 
 Turning reminders off cancels a send under way and kills its script. A
 message Discord already has is not taken back, and that includes the one
@@ -62,60 +63,35 @@ Tasks can be installed or removed by the reminders repository's own scripts
 while the launcher is open. When its window becomes active again, the
 launcher asks the scripts for the current state, so the home card and the
 settings page do not keep an old one (#240). It does this only when a file is
-chosen or tasks are recorded. A state read less than 10 seconds ago is kept,
+chosen. A state read less than 10 seconds ago is kept,
 so switching windows quickly does not start PowerShell every time; a change
 made within those seconds shows the next time the window becomes active.
 
-## Installed to Windows
+## Tasks installed by 0.5.0
 
-安裝到 Windows creates scheduled tasks that send without the launcher.
-Installing turns 跟著 launcher off, and removing turns it back on when a file is
-chosen, so one of the two sends. Installing does not cancel a message already
-being sent: the new task for that time only runs tomorrow.
+The launcher sends only while it is open. Version 0.5.0 could also create
+scheduled tasks in `\windows-discord-reminders\`, which would go on sending
+an old list. `retireOwnTasks` removes them once, at startup, without asking
+(#244).
 
-**Whose tasks.** The scripts keep every task in
-`\windows-discord-reminders\`, whoever installed it. They are the launcher's
-only when every one runs the `send.ps1` in its folder with its
-`installed.json`; anything else is `other`. Removing the `other` tasks (改由
-launcher 發送) deletes the tasks only, not the files they ran.
+It runs only when `settings.json` says 0.5.0 installed tasks (`tasksVersion`)
+or was in the middle of a change (`tasksChange`), and only after the settings
+could be read. The tasks are the launcher's when every one runs the
+`send.ps1` in its folder with its `installed.json`. One task from elsewhere
+among them is enough to leave all of them alone.
 
-**What the user saw is what is changed.** `InstallTasks` and `RemoveTasks`
-take the owner the dialog showed, ask Windows again, and change nothing when
-it differs (`ErrTasksOwner`).
+| What Windows has | What happens |
+|---|---|
+| The launcher's tasks | Removed. With a file, reminders are turned on and today's 00:00 counts as handled. The home card says once how many were removed. |
+| Tasks from elsewhere, or mixed | Nothing is removed. The record is cleared. |
+| No tasks | The user deleted them: the record is cleared and nothing is turned on. If a change was under way, reminders are turned on, because the user wanted them. |
+| No answer, or the removal failed | Nothing changes. The next start tries again; until then the tasks send and the launcher does not. |
 
-**Tasks that cannot be deleted.** Tasks installed by an administrator can be
-read but not deleted. The launcher refuses before it starts (`ErrTasksLocked`),
-also when the script cannot tell. It never asks for administrator rights; it
-shows the steps. The command it shows uses Task Scheduler directly instead of
-`uninstall.ps1`: that script is in a folder any program of the user can write,
-so running it as administrator would hand over those rights.
-
-The script's own access-denied message says to run `uninstall.ps1` as
-administrator, so it is replaced by the same steps
-(`TestTasks_AccessDeniedDoesNotPassOnTheScriptsAdvice`). The steps start
-PowerShell with `-NoProfile`, because the profile is also a file any program
-of the user can write.
-
-**Out of date.** The tasks are out of date when `installed.json` differs from
-`snapshot.json`, when a time the file needs has no task, or when they were not
-installed with the embedded scripts. An extra time is not: the task finds
-nothing due. The user is told and reinstalls; choosing a file never changes
-the tasks by itself.
-
-**New scripts.** A launcher update can bring scripts that need other task
-settings. At startup, if `tasksVersion` is not the hash of the embedded
-scripts, the tasks are the launcher's and the new scripts accept
-`installed.json`, they are reinstalled from that same file without asking,
-with reminders off too. Tasks of others are never touched, and tasks the user
-deleted are not brought back. Tasks the user disabled in Task Scheduler come
-back enabled: the scripts do not report that state.
-
-**A change that stops halfway.** The scripts delete the old tasks before they
-register new ones. `tasksChange` is saved before a script starts and cleared
-when the result is known, so the next start finishes an install or removal
-that was cut short. When a change fails and no tasks are left, the launcher
-sends again. When some are left, they are shown as out of date and the next
-start tries again.
+`tasksChange` is saved as `remove` before the script starts. If the launcher
+is closed between the removal and the next save, the next start sees that a
+removal was under way and turns reminders on, instead of leaving the user
+with neither. `installed.json`, which can hold the webhook, is deleted with
+the tasks.
 
 ## Settings that could not be read at startup
 
@@ -133,10 +109,10 @@ browser does not run as administrator. The address is a constant.
 The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
 
 - The home card shows one state, the first that applies: off with nothing
-  read yet or the read failed, the read failed, scheduled tasks from
-  elsewhere, the file is refused, the launcher's tasks are out of date, off,
+  read yet or the read failed, the read failed, the file is refused, off,
   what is left today, what comes next. 「還有 N 個活動」 compares the time of each event with the clock,
-  because `events[].dates` keeps today after the time has passed.
+  because `events[].dates` keeps today after the time has passed. The note
+  about removed tasks is shown above it until 知道了 is pressed and saved.
 - 不需要 hides the card for a user with no file. The section in the settings
   page is the way back.
 - The reminder settings are the section 遊戲重置提醒 of the settings page, next
@@ -148,10 +124,6 @@ The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
   already open underneath, it shows again where it was left. 返回 goes to the home
   page.
 - Expanding the section reads the overview again when it is old.
-- Everything that changes the scheduled tasks goes through a confirm dialog
-  that says how many. It keeps what it showed when it opened. Focus starts
-  on 取消. It has its own title bar, so the window can still be moved,
-  minimised and closed.
 - Without a webhook the to-dos arrive as one notification, so the text does
   not say 投票.
 - The reasons a test failed are the wording of the module's README.
@@ -211,15 +183,15 @@ content. `SyncScripts` writes them to
 - Byte for byte. Windows PowerShell 5.1 reads a script without a BOM in the
   system code page, which breaks the Chinese text.
 - Only when a script is missing or differs, through a temporary file and a
-  rename, so a scheduled task never starts a half-written script.
+  rename, so nothing ever starts a half-written script.
 - All four in one folder, because each reads the `lib.ps1` next to it.
-- Not next to the launcher or in a temporary folder: scheduled tasks point
-  at this path, and must keep working when the launcher is moved or deleted.
+- Not next to the launcher or in a temporary folder: the copy of
+  `reminders.json` is here too and must survive moving the launcher.
 
 When the folder cannot be written, for example because it is a link to a
 folder the user has no rights to, the screen names the folder and asks the
 user to rename it, not to delete it: it also holds the copy of
-`reminders.json` and what the scheduled tasks read. The next action that
+`reminders.json`. The next action that
 runs a script writes the folder again, so the launcher need not restart.
 
 `TestSyncScripts_ListsEveryEmbeddedScript` fails when a new module version
@@ -243,15 +215,14 @@ discarded.
 
 `Send` passes the date with the time, so a reminder that starts just before
 midnight still counts for the day it was due. It may take minutes: a script
-retries each message up to three times. Its timeout is ten minutes. Installing
-and removing get five, because stopping them halfway leaves the old tasks
-deleted and the new ones missing.
+retries each message up to three times. Its timeout is ten minutes. Removing
+the old tasks gets five, because stopping it halfway leaves some behind.
 
 ## Tests
 
 `client_windows_test.go` runs the real scripts with Windows PowerShell in
 CI's Windows job, in a folder with Chinese characters and a space: checking a
 file, writing a snapshot, refusing a bad file, and reading the task status.
-Installing, removing and sending are only tested by command line, because
-running them would replace the tasks of whoever runs the tests, or show
+Removing and sending are only tested by command line, because
+running them would delete the tasks of whoever runs the tests, or show
 notifications.

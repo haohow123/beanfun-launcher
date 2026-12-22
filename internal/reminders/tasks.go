@@ -2,7 +2,10 @@ package reminders
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -88,6 +91,9 @@ func (s *Service) retireOwnTasks() {
 		}
 		removed = t.Count
 	}
+	if t.Owner == TasksNone {
+		s.removeInstalledCopy()
+	}
 	takeOver := removed > 0 || (t.Owner == TasksNone && before.TasksChange != "")
 	if err := s.settleRetired(removed, takeOver && s.hasFile()); err != nil {
 		slog.Warn("reminders: could not settle the removed scheduled tasks", "err", err)
@@ -119,6 +125,13 @@ func (s *Service) removeOwnTasks(ctx context.Context, changeBefore string) bool 
 		slog.Warn("reminders: could not record the failed removal", "err", err)
 	}
 	return false
+}
+
+func (s *Service) removeInstalledCopy() {
+	err := asUserFn(func() error { return os.Remove(s.installed()) })
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		slog.Warn("reminders: could not remove the copy the scheduled tasks read", "err", err)
+	}
 }
 
 func (s *Service) settleRetired(removed int, takeOver bool) error {

@@ -231,6 +231,26 @@ func TestRetireOwnTasks_WaitsForReadableSettings(t *testing.T) {
 	}
 }
 
+func TestRetireOwnTasks_DeletesTheCopyOfTasksTheUserDeleted(t *testing.T) {
+	for _, tasks := range []TaskOwner{TasksNone, TasksOther} {
+		t.Run(string(tasks), func(t *testing.T) {
+			w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+			w.svc.prefs.TasksVersion = "x"
+			if tasks == TasksOther {
+				w.details = mixedDetails(w)
+			}
+			if err := os.WriteFile(w.svc.installed(), []byte("{}"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			w.svc.resume()
+			_, err := os.Stat(w.svc.installed())
+			if kept := err == nil; kept != (tasks == TasksOther) {
+				t.Errorf("installed.json kept = %v with owner %q", kept, tasks)
+			}
+		})
+	}
+}
+
 func TestDismissTasksRemoved(t *testing.T) {
 	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
 	w.svc.prefs.TasksRemoved = 3
