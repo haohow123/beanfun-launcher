@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react"
 import { Clipboard, Dialogs } from "@wailsio/runtime"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { Account, LoginInfo, LoginService } from "@bindings/beanfun"
 import {
@@ -176,6 +176,52 @@ describe("首頁提醒卡片", () => {
     await emitWailsEvent("reminders:changed")
 
     expect(await homeButton(/接下來 7 天沒有會發的提醒/)).toBeVisible()
+  })
+})
+
+describe("排程在 launcher 外面變動", () => {
+  function later(ms: number) {
+    const now = Date.now() + ms
+    vi.spyOn(Date, "now").mockImplementation(() => now)
+  }
+
+  afterEach(() => {
+    vi.mocked(Date.now).mockRestore?.()
+  })
+
+  it("切回視窗時，首頁和設定頁都改成目前的狀態", async () => {
+    const installed = new Tasks({ owner: TaskOwner.TasksLauncher, count: 1, times: ["21:54"] })
+    seed({ hasFile: true, scheduled: true }, { tasks: installed })
+    const view = await renderHome()
+    const manage = await openManage(view, /今天 2 個待辦/)
+    expect(await manage.findByText(/已安裝 1 個排程/)).toBeVisible()
+
+    reminders.Overview.mockResolvedValue(new Overview({ check: goodCheck(), tasks: new Tasks({ owner: TaskOwner.TasksNone }) }))
+    later(60_000)
+    await emitWailsEvent("common:WindowFocus")
+
+    expect(await manage.findByRole("button", { name: "安裝到 Windows…" })).toBeVisible()
+    expect(manage.queryByText(/已安裝 1 個排程/)).toBeNull()
+    await view.user.click(screen.getByRole("button", { name: "返回" }))
+    expect(await homeButton(/提醒已關閉/)).toBeVisible()
+  })
+
+  it("剛讀過就切回視窗，不重跑腳本", async () => {
+    seed({ hasFile: true, enabled: true })
+    await renderHome()
+    await homeButton(/今天 2 個待辦/)
+    const runs = reminders.Overview.mock.calls.length
+
+    await emitWailsEvent("common:WindowFocus")
+
+    expect(reminders.Overview).toHaveBeenCalledTimes(runs)
+  })
+
+  it("沒用提醒時，切回視窗不執行腳本", async () => {
+    seed({ hasFile: false })
+    await renderHome()
+    await emitWailsEvent("common:WindowFocus")
+    expect(reminders.Overview).not.toHaveBeenCalled()
   })
 })
 
