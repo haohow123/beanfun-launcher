@@ -117,3 +117,47 @@ describe("標題列與頁面的關係", () => {
     expect(buttons.length).toBeGreaterThan(2)
   })
 })
+
+describe("還沒點過畫面時用鍵盤捲動", () => {
+  function scroller() {
+    return document.querySelector<HTMLElement>(".page-stack")?.parentElement
+  }
+
+  it.each(["{PageDown}", "{PageUp}", " ", "{ArrowDown}", "{ArrowUp}", "{Home}", "{End}"])("焦點在文件本身時按 %s，焦點移到捲動容器", async (key) => {
+    stubPlatform("Win32")
+    const { user } = await renderHome()
+    expect(document.body).toHaveFocus()
+
+    await user.keyboard(key)
+
+    expect(scroller()).toHaveFocus()
+  })
+
+  it.each(["{Tab}", "{Shift>}{Tab}{/Shift}", "{Enter}", "a"])("焦點在文件本身時按 %s，捲動容器不會拿到焦點", async (key) => {
+    stubPlatform("Win32")
+    const { user } = await renderHome()
+
+    await user.keyboard(key)
+
+    expect(scroller()).not.toHaveFocus()
+  })
+
+  it("焦點在某個控制項上時按 PageDown，焦點留在原地", async () => {
+    stubPlatform("Win32")
+    const { user } = await renderHome()
+    const settings = screen.getByRole("button", { name: "設定" })
+    settings.focus()
+
+    await user.keyboard("{PageDown}")
+
+    expect(settings).toHaveFocus()
+  })
+
+  it("捲動容器可以用程式聚焦，但不在 Tab 順序裡，也不畫焦點框", async () => {
+    stubPlatform("Win32")
+    await renderHome()
+
+    expect(scroller()).toHaveAttribute("tabindex", "-1")
+    expect(scroller()).toHaveClass("outline-hidden")
+  })
+})

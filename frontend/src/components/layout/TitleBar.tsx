@@ -29,7 +29,7 @@ export function TitleBar({ className }: { className?: string }) {
             aria-label="關閉視窗"
             title="關閉視窗"
             onClick={closeWindow}
-            className={cn(windowButton, "hover:bg-danger-solid hover:text-on-danger-solid active:bg-danger-solid/80")}
+            className={cn(windowButton, "hover:bg-danger-solid hover:text-on-danger-solid hover:outline-on-danger-solid active:bg-danger-solid/80")}
           >
             <X className="size-3.5" />
           </button>

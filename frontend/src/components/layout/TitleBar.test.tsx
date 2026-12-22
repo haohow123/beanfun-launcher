@@ -49,6 +49,15 @@ describe("標題列", () => {
     expect(screen.queryByRole("button", { name: /最大化|還原/ })).toBeNull()
   })
 
+  it("Windows 上關閉視窗在紅底時，焦點框換成紅底上的文字色", () => {
+    stubPlatform("Win32")
+    render(<TitleBar />)
+
+    const close = screen.getByRole("button", { name: "關閉視窗" })
+    expect(close).toHaveClass("outline-highlight", "hover:bg-danger-solid", "hover:outline-on-danger-solid")
+    expect(screen.getByRole("button", { name: "最小化" })).not.toHaveClass("hover:outline-on-danger-solid")
+  })
+
   it("macOS 上有標題和拖曳區，沒有視窗按鈕", () => {
     stubPlatform("MacIntel")
     const { container } = render(<TitleBar />)
