@@ -78,21 +78,18 @@ type ApplyResult struct {
 	OK      bool     `json:"ok"`
 	Errors  []string `json:"errors"`
 	Channel Channel  `json:"channel"`
-	Tasks   int      `json:"tasks"`
 }
 
 type RemoveResult struct {
-	OK      bool     `json:"ok"`
-	Errors  []string `json:"errors"`
-	Removed int      `json:"removed"`
+	OK     bool     `json:"ok"`
+	Errors []string `json:"errors"`
 }
 
 type TaskDetail struct {
-	Name      string  `json:"name"`
-	Script    *string `json:"script"`
-	Config    *string `json:"config"`
-	Log       *string `json:"log"`
-	Removable *bool   `json:"removable"`
+	Name   string  `json:"name"`
+	Script *string `json:"script"`
+	Config *string `json:"config"`
+	Log    *string `json:"log"`
 }
 
 type StatusResult struct {
@@ -152,16 +149,8 @@ func orEmpty[T any](s []T) []T {
 }
 
 func (c *Client) WriteSnapshot(ctx context.Context, config, snapshot string) (ApplyResult, error) {
-	return c.apply(ctx, queryTimeout, "-ConfigPath", config, "-SnapshotPath", snapshot, "-NoTasks", "-Json")
-}
-
-func (c *Client) Install(ctx context.Context, config, snapshot string) (ApplyResult, error) {
-	return c.apply(ctx, tasksTimeout, "-ConfigPath", config, "-SnapshotPath", snapshot, "-LogPath", c.logPath(), "-Json")
-}
-
-func (c *Client) apply(ctx context.Context, timeout time.Duration, args ...string) (ApplyResult, error) {
 	var r ApplyResult
-	if err := c.query(ctx, timeout, &r, &r.OK, installScript, args...); err != nil {
+	if err := c.query(ctx, queryTimeout, &r, &r.OK, installScript, "-ConfigPath", config, "-SnapshotPath", snapshot, "-NoTasks", "-Json"); err != nil {
 		return ApplyResult{}, err
 	}
 	return r, nil

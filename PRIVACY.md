@@ -26,14 +26,17 @@ personal data beyond what is strictly required to operate.
   banner image), and the game-server IPs `202.80.104.24:8484` and
   `202.80.104.27:8484` for the status probe. The game itself, once
   launched, connects to `tw.login.maplestory.beanfun.com:8484`.
-- Discord reminders, only while you have them turned on or installed to
-  Windows (then also while the launcher is closed) and only if your
-  `reminders.json` has a webhook: the messages built from that file (text,
+- Discord reminders, only while you have them turned on and the launcher
+  is open, and only if your `reminders.json` has a webhook: the messages built from that file (text,
   role mentions, the link to the latest poll) go to that webhook
   at `discord.com` or `discordapp.com` (or their `ptb.` and `canary.`
   hosts), under `/api/webhooks/` or `/api/v<N>/webhooks/`. After a poll is
   posted, the webhook's own details are read once from the same address,
   to get the server ID for a link to that poll. No Beanfun account, token or identifier is sent.
+  Version 0.5.0 could install scheduled tasks that also sent while the
+  launcher was closed. The first start of a newer version removes them and
+  turns reminders on in the launcher instead; until that has worked, they
+  keep sending. Tasks you installed yourself are left alone.
 - The default reminder list, only when you press 使用預設清單 or 更新行事曆:
   the launcher downloads
   <https://haohow123.github.io/windows-discord-reminders/preset.json>
@@ -82,24 +85,19 @@ personal data beyond what is strictly required to operate.
   account ID; the files themselves are never copied or modified.
   If you use reminders it also stores whether they are on, the name of
   the file you chose, the day you chose it, whether it is the default list,
-  the last day whose 00:00
-  reminders were handled, which version of the scripts the scheduled
-  tasks were installed with, and whether you hid the home card. Local only,
-  no credentials.
+  the last day whose 00:00 reminders were handled, whether you hid the
+  home card, and how many scheduled tasks of an earlier version were
+  removed, until you dismiss that note. Local only, no credentials.
 - **Reminders folder** at `%LOCALAPPDATA%\beanfun-launcher\reminders\`
   (Windows) holds the reminder scripts, their log, the link to the latest poll, and a copy of the
   `reminders.json` you chose or of the default list, with your webhook and
-  role if you had set them, plus a second copy for the scheduled tasks
-  if you install them. While the default list is being
-  applied there is one more copy, deleted right after. **If you set a Discord
+  role if you had set them. While the default list is being
+  applied there is one more copy, deleted right after. The copy that
+  scheduled tasks of version 0.5.0 read is deleted with them, and stays
+  only if tasks installed another way are mixed in with them. **If you set a Discord
   webhook URL, the copies hold it unencrypted**, like the original. Anyone who has the
   URL can post to that channel. The launcher never shows it or writes it
   to a log.
-- **Scheduled tasks** in `\windows-discord-reminders\` in Windows Task
-  Scheduler, one per sending time, exist only if you choose 安裝到
-  Windows and confirm it. They run as you, without administrator rights,
-  and keep sending when the launcher is closed or deleted. Remove them
-  with 從 Windows 移除, or with the command in the README.
 
 ## Open source
 

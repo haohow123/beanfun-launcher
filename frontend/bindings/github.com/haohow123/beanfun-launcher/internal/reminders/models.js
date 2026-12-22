@@ -6,59 +6,6 @@
 // @ts-ignore: Unused imports
 import { Create as $Create } from "@wailsio/runtime";
 
-export class ApplyResult {
-    /**
-     * Creates a new ApplyResult instance.
-     * @param {Partial<ApplyResult>} [$$source = {}] - The source object to create the ApplyResult.
-     */
-    constructor($$source = {}) {
-        if (!("ok" in $$source)) {
-            /**
-             * @member
-             * @type {boolean}
-             */
-            this["ok"] = false;
-        }
-        if (!("errors" in $$source)) {
-            /**
-             * @member
-             * @type {string[]}
-             */
-            this["errors"] = [];
-        }
-        if (!("channel" in $$source)) {
-            /**
-             * @member
-             * @type {Channel}
-             */
-            this["channel"] = Channel.$zero;
-        }
-        if (!("tasks" in $$source)) {
-            /**
-             * @member
-             * @type {number}
-             */
-            this["tasks"] = 0;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new ApplyResult instance from a string or object.
-     * @param {any} [$$source = {}]
-     * @returns {ApplyResult}
-     */
-    static createFrom($$source = {}) {
-        const $$createField1_0 = $$createType0;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("errors" in $$parsedSource) {
-            $$parsedSource["errors"] = $$createField1_0($$parsedSource["errors"]);
-        }
-        return new ApplyResult(/** @type {Partial<ApplyResult>} */($$parsedSource));
-    }
-}
-
 /**
  * @readonly
  * @enum {string}
@@ -389,52 +336,6 @@ export const PreviewKind = {
     PreviewNotices: "notices",
 };
 
-export class RemoveResult {
-    /**
-     * Creates a new RemoveResult instance.
-     * @param {Partial<RemoveResult>} [$$source = {}] - The source object to create the RemoveResult.
-     */
-    constructor($$source = {}) {
-        if (!("ok" in $$source)) {
-            /**
-             * @member
-             * @type {boolean}
-             */
-            this["ok"] = false;
-        }
-        if (!("errors" in $$source)) {
-            /**
-             * @member
-             * @type {string[]}
-             */
-            this["errors"] = [];
-        }
-        if (!("removed" in $$source)) {
-            /**
-             * @member
-             * @type {number}
-             */
-            this["removed"] = 0;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new RemoveResult instance from a string or object.
-     * @param {any} [$$source = {}]
-     * @returns {RemoveResult}
-     */
-    static createFrom($$source = {}) {
-        const $$createField1_0 = $$createType0;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("errors" in $$parsedSource) {
-            $$parsedSource["errors"] = $$createField1_0($$parsedSource["errors"]);
-        }
-        return new RemoveResult(/** @type {Partial<RemoveResult>} */($$parsedSource));
-    }
-}
-
 export class State {
     /**
      * Creates a new State instance.
@@ -455,12 +356,12 @@ export class State {
              */
             this["enabled"] = false;
         }
-        if (!("scheduled" in $$source)) {
+        if (!("tasksRemoved" in $$source)) {
             /**
              * @member
-             * @type {boolean}
+             * @type {number}
              */
-            this["scheduled"] = false;
+            this["tasksRemoved"] = 0;
         }
         if (!("fileName" in $$source)) {
             /**
@@ -546,27 +447,6 @@ export class Tasks {
              * @type {string[]}
              */
             this["times"] = [];
-        }
-        if (!("script" in $$source)) {
-            /**
-             * @member
-             * @type {string}
-             */
-            this["script"] = "";
-        }
-        if (!("locked" in $$source)) {
-            /**
-             * @member
-             * @type {boolean}
-             */
-            this["locked"] = false;
-        }
-        if (!("stale" in $$source)) {
-            /**
-             * @member
-             * @type {boolean}
-             */
-            this["stale"] = false;
         }
 
         Object.assign(this, $$source);

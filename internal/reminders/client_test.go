@@ -41,8 +41,6 @@ func TestClient_CommandLines(t *testing.T) {
 			"install.ps1", []string{"-ConfigPath", "a.json", "-DryRun", "-Json"}},
 		{"snapshot", func(c *Client) error { _, err := c.WriteSnapshot(t.Context(), "a.json", "s.json"); return err },
 			"install.ps1", []string{"-ConfigPath", "a.json", "-SnapshotPath", "s.json", "-NoTasks", "-Json"}},
-		{"install", func(c *Client) error { _, err := c.Install(t.Context(), "a.json", "s.json"); return err },
-			"install.ps1", []string{"-ConfigPath", "a.json", "-SnapshotPath", "s.json", "-LogPath", log, "-Json"}},
 		{"status", func(c *Client) error { _, err := c.Status(t.Context()); return err },
 			"install.ps1", []string{"-Status", "-Json"}},
 		{"uninstall", func(c *Client) error { _, err := c.Uninstall(t.Context(), "s.json"); return err },
@@ -102,7 +100,7 @@ func TestClient_StatusNulls(t *testing.T) {
 		t.Fatalf("Status: %v", err)
 	}
 	d := got.Details[0]
-	if !got.Installed || got.Tasks != 1 || d.Script != nil || d.Config == nil || *d.Config != `C:\a.json` || d.Removable != nil {
+	if !got.Installed || got.Tasks != 1 || d.Script != nil || d.Config == nil || *d.Config != `C:\a.json` {
 		t.Fatalf("Status = %+v", got)
 	}
 }

@@ -1,15 +1,20 @@
 import { Bell, BellOff, ChevronRight } from "lucide-react"
 import { type ReactNode } from "react"
 
-import { Channel, type State, TaskOwner } from "@bindings/reminders"
-import { LOCKED_TASKS_TEXT, ReminderNotice, STALE_TASKS_TEXT, TASKS_SEND_TEXT } from "@/components/reminders/ReminderNotice"
+import { Channel, type State } from "@bindings/reminders"
+import { ReminderNotice } from "@/components/reminders/ReminderNotice"
 import { useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { Button } from "@/components/ui/button"
 import { friendlyError, isNoDesktopUser } from "@/lib/errors"
 import { cardSummary, isFileMissing, MISSING_FILE_TEXT, pollName } from "@/lib/reminders"
 import { cn } from "@/lib/utils"
-import { type TasksDialogKind } from "@/state/reminders"
-import { useHideReminderCardMutation, useRemindersOverviewQuery, useRemindersStateQuery, useSetRemindersEnabledMutation } from "@/queries/reminders"
+import {
+  useDismissTasksRemovedMutation,
+  useHideReminderCardMutation,
+  useRemindersOverviewQuery,
+  useRemindersStateQuery,
+  useSetRemindersEnabledMutation,
+} from "@/queries/reminders"
 
 const NAME = "遊戲重置提醒"
 
@@ -50,18 +55,6 @@ function ProblemCard({ children }: { children: ReactNode }) {
       <CardRow title={NAME} />
       <ReminderNotice className="mx-3 mb-3 px-2.5">{children}</ReminderNotice>
     </div>
-  )
-}
-
-function TasksProblemCard({ text, action, kind }: { text: string; action: string; kind: TasksDialogKind }) {
-  const { openTasks } = useReminderDialogs()
-  return (
-    <ProblemCard>
-      <span className="min-w-0 flex-1 text-pretty">{text}</span>
-      <Button variant="outline" size="sm" className="text-foreground" onClick={() => openTasks(kind)}>
-        {action}
-      </Button>
-    </ProblemCard>
   )
 }
 
@@ -109,7 +102,7 @@ function OffCard({ channel }: { channel: Channel }) {
   return (
     <div className="panel flex flex-col overflow-clip">
       <div className="flex items-center gap-2 pr-3">
-        <CardRow off className="flex-1" title="提醒已關閉" detail={`接下來 7 天的${pollName(channel)}、通知和活動都不會發送`} />
+        <CardRow off className="flex-1" title="提醒已關閉" detail={`launcher 不會發接下來 7 天的${pollName(channel)}、通知和活動`} />
         <Button variant="outline" size="sm" disabled={setEnabled.isPending} onClick={() => setEnabled.mutate(true)}>
           開啟
         </Button>
@@ -131,27 +124,49 @@ function loadFailureText(error: unknown): string {
 function ConfiguredCard({ state }: { state: State }) {
   const overview = useRemindersOverviewQuery()
   if (!overview.data) {
-    if (!state.enabled && !state.scheduled) return <OffCard channel={Channel.$zero} />
+    if (!state.enabled) return <OffCard channel={Channel.$zero} />
     if (overview.isError) return <ProblemCard>{loadFailureText(overview.error)}</ProblemCard>
     return <CardRow className="panel" title={NAME} detail="讀取中…" />
   }
-  const { tasks, check } = overview.data
-  if (tasks.owner === TaskOwner.TasksOther) {
-    if (tasks.locked) return <TasksProblemCard text={LOCKED_TASKS_TEXT} action="怎麼處理" kind="admin" />
-    return <TasksProblemCard text={TASKS_SEND_TEXT} action="改由 launcher 發送…" kind="remove" />
-  }
+  const { check } = overview.data
   if (!check.ok) return <ProblemCard>設定檔有問題，提醒不會發送。點開後到設定重新選擇。</ProblemCard>
-  const isScheduled = tasks.owner === TaskOwner.TasksLauncher
-  if (isScheduled && tasks.stale) return <TasksProblemCard text={STALE_TASKS_TEXT} action="重新安裝…" kind="install" />
-  if (!state.enabled && !isScheduled) return <OffCard channel={check.channel} />
+  if (!state.enabled) return <OffCard channel={check.channel} />
   return <CardRow className="panel" {...cardSummary(check, overview.dataUpdatedAt)} />
+}
+
+function TasksRemovedNote({ count }: { count: number }) {
+  const dismiss = useDismissTasksRemovedMutation()
+  return (
+    <div className="flex flex-col gap-1 rounded-md border bg-slot px-3 py-2 text-xs">
+      <div className="flex items-center gap-2">
+        <span className="min-w-0 flex-1 text-pretty">launcher 不再用 Windows 排程發提醒，已移除之前裝的 {count} 個排程。之後 launcher 開著時才會發。</span>
+        <Button variant="outline" size="sm" disabled={dismiss.isPending} onClick={() => dismiss.mutate()}>
+          知道了
+        </Button>
+      </div>
+      {dismiss.isError && (
+        <p role="alert" className="text-destructive">
+          {friendlyError(dismiss.error)}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function CurrentCard({ state }: { state: State }) {
+  if (state.hasFile) return <ConfiguredCard state={state} />
+  if (isFileMissing(state) && (state.enabled || !state.cardHidden)) return <MissingFileCard />
+  if (state.cardHidden) return null
+  return <SetupCard />
 }
 
 export function ReminderCard() {
   const { data: state } = useRemindersStateQuery()
   if (!state) return null
-  if (state.hasFile) return <ConfiguredCard state={state} />
-  if (isFileMissing(state) && (state.enabled || !state.cardHidden)) return <MissingFileCard />
-  if (state.cardHidden) return null
-  return <SetupCard />
+  return (
+    <>
+      {state.tasksRemoved > 0 && <TasksRemovedNote count={state.tasksRemoved} />}
+      <CurrentCard state={state} />
+    </>
+  )
 }

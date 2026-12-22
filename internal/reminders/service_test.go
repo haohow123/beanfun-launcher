@@ -39,10 +39,14 @@ func (f *fakeStore) SaveReminders(p Prefs) error {
 type fakeScheduler struct {
 	beat    func(context.Context) time.Duration
 	stopped int
+	onStart func()
 }
 
 func (f *fakeScheduler) Heartbeat(_ string, _ time.Duration, fn func(context.Context) time.Duration) {
 	f.beat = fn
+	if f.onStart != nil {
+		f.onStart()
+	}
 }
 
 func (f *fakeScheduler) Stop(string) {
@@ -62,6 +66,7 @@ type world struct {
 	tasks     []string
 	onTasks   func() string
 	checkErr  error
+	statusErr bool
 	refuse    bool
 	sends     []string
 	checks    int
@@ -81,6 +86,9 @@ func (w *world) run(ctx context.Context, _ string, args ...string) (deelevate.Re
 	case slices.Contains(args, "-Status"):
 		if w.onStatus != nil {
 			w.onStatus()
+		}
+		if w.statusErr {
+			return deelevate.Result{}, errors.New("busy")
 		}
 		if w.details != "" {
 			return reply(`{"ok":true,"installed":true,"tasks":2,"details":` + w.details + `}`)
