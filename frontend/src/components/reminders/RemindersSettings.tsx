@@ -105,8 +105,7 @@ function NoFile({ isMissing, file, editor, preset, onUsePreset }: FileProps & { 
         </ReminderNotice>
       )}
       <p className="text-xs text-pretty text-muted-foreground">
-        按「使用預設清單」就能看接下來 7 天。要收到提醒，再打開下面的「發送提醒」。想發到 Discord 或自己改內容，到 reminders
-        網頁設定並下載，再選擇那個檔案。
+        按「使用預設清單」就能看接下來 7 天。要收到提醒，再打開下面的「發送提醒」。想發到 Discord 或自己改內容，到 reminders 網頁設定並下載，再選擇那個檔案。
       </p>
       <div className="flex flex-wrap gap-2">
         <UsePresetButton preset={preset} disabled={isBusy} onUse={onUsePreset} />

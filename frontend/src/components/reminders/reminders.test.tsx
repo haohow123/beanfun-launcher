@@ -154,9 +154,7 @@ describe("首頁提醒卡片", () => {
     expect(await homeButton(/今天 2 個待辦/)).toBeVisible()
   })
 
-  it.each([
-    ["設定檔不合格", { check: new CheckResult({ errors: ["壞了"] }) }, "設定檔有問題，提醒不會發送"],
-  ])("%s時優先提示", async (_name, overview, text) => {
+  it.each([["設定檔不合格", { check: new CheckResult({ errors: ["壞了"] }) }, "設定檔有問題，提醒不會發送"]])("%s時優先提示", async (_name, overview, text) => {
     seed({ hasFile: true, enabled: true }, overview)
     await renderHome()
 

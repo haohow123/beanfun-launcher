@@ -61,12 +61,7 @@ export function MethodSection({ overview, hasFile, isOn }: MethodProps) {
   const blocker = overview ? cannotInstall(overview.check) : ""
   const canPickWindows = blocker === "" && !tasks?.locked
   return (
-    <fieldset
-      id={TASKS_SECTION_ID}
-      tabIndex={-1}
-      disabled={!isOn || !hasFile || !overview}
-      className="flex min-w-0 flex-col gap-2 outline-hidden"
-    >
+    <fieldset id={TASKS_SECTION_ID} tabIndex={-1} disabled={!isOn || !hasFile || !overview} className="flex min-w-0 flex-col gap-2 outline-hidden">
       <legend className="mb-1.5 text-sm font-medium">發送方式</legend>
       <div className={cn(SEGMENTED_GROUP_CLASS, "grid-cols-2")}>
         <label className={SEGMENTED_OPTION_CLASS}>

@@ -160,11 +160,14 @@ function Remove({ overview, keepsSending }: { overview: Overview; keepsSending: 
   const isTakeOver = tasks.owner !== TaskOwner.TasksLauncher
 
   function run() {
-    remove.mutate({ owner: tasks.owner, resume: keepsSending }, {
-      onSuccess: (result) => {
-        if (result.ok) closeTasks()
+    remove.mutate(
+      { owner: tasks.owner, resume: keepsSending },
+      {
+        onSuccess: (result) => {
+          if (result.ok) closeTasks()
+        },
       },
-    })
+    )
   }
 
   return (
