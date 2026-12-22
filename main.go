@@ -19,6 +19,7 @@ import (
 	"github.com/haohow123/beanfun-launcher/internal/launcher"
 	"github.com/haohow123/beanfun-launcher/internal/maple"
 	"github.com/haohow123/beanfun-launcher/internal/notify"
+	"github.com/haohow123/beanfun-launcher/internal/reminders"
 	"github.com/haohow123/beanfun-launcher/internal/settings"
 	"github.com/haohow123/beanfun-launcher/internal/webview2data"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -87,6 +88,15 @@ func main() {
 
 	alertSvc := alertsound.NewService(settingsFile)
 
+	remindersDir, err := reminders.DefaultDir()
+	if err != nil {
+		slog.Warn("reminders: no cache dir", "err", err)
+	}
+	emitRemindersChanged := func() {
+		emit(reminders.ChangedEvent, nil)
+	}
+	remindersSvc := reminders.NewService(remindersDir, settingsFile, mgr, emitRemindersChanged)
+
 	notifyServerOnline := func() {
 		alertSvc.PlaySelected()
 		if err := notify.PushServerOnline(appName); err != nil {
@@ -113,6 +123,7 @@ func main() {
 			application.NewServiceWithOptions(mapleSvc, diag.ServiceOptions),
 			application.NewServiceWithOptions(notifSvc, diag.ServiceOptions),
 			application.NewServiceWithOptions(alertSvc, diag.ServiceOptions),
+			application.NewServiceWithOptions(remindersSvc, diag.ServiceOptions),
 			application.NewServiceWithOptions(settings.NewService(settingsFile), diag.ServiceOptions),
 		},
 		Assets: application.AssetOptions{

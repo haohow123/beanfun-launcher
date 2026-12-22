@@ -7,6 +7,7 @@ import { flushSync } from "react-dom"
 import { type Option, type Sound } from "@bindings/alertsound"
 import { AppShell } from "@/components/layout/AppShell"
 import { LoadError } from "@/components/LoadError"
+import { useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { StaleHint } from "@/components/StaleHint"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -47,6 +48,7 @@ function focusOnMount(el: HTMLElement | null) {
 export function SettingsPage() {
   const setSettingsOpen = useSetAtom(settingsOpenAtom)
   const opener = useAtomValue(settingsOpenerAtom)
+  const { openManage } = useReminderDialogs()
   const options = useAlertSoundOptionsQuery()
   const selected = useAlertSoundSelectedQuery()
   const [lastError, setLastError] = useState<string>()
@@ -442,6 +444,16 @@ export function SettingsPage() {
           </div>
         )}
         {renderGamePathEffectiveHint()}
+      </section>
+
+      <section className="flex items-center gap-3 border-b p-4">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-medium">遊戲重置提醒</h2>
+          <p className="text-xs text-muted-foreground">每天整理待辦，活動到點提醒你</p>
+        </div>
+        <Button variant="outline" size="sm" aria-label="設定遊戲重置提醒" onClick={openManage}>
+          設定
+        </Button>
       </section>
 
       <section className="flex flex-col gap-2 p-4">

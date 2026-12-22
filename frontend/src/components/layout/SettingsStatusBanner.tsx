@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { alertSoundOptionsQueryKey, alertSoundSelectedQueryKey } from "@/queries/alertSound"
 import { gamePathQueryKey } from "@/queries/gamePath"
 import { loginsQueryKey } from "@/queries/logins"
+import { remindersStateQueryKey } from "@/queries/reminders"
 import { settingsStatusQueryKey, useSettingsStatusQuery } from "@/queries/settings"
 import { dismissedBackupPathAtom } from "@/state/settings"
 
@@ -61,7 +62,14 @@ export function SettingsStatusBanner() {
   if (!content) return null
 
   function reload() {
-    for (const queryKey of [settingsStatusQueryKey, alertSoundOptionsQueryKey, alertSoundSelectedQueryKey, gamePathQueryKey, loginsQueryKey]) {
+    for (const queryKey of [
+      settingsStatusQueryKey,
+      alertSoundOptionsQueryKey,
+      alertSoundSelectedQueryKey,
+      gamePathQueryKey,
+      loginsQueryKey,
+      remindersStateQueryKey,
+    ]) {
       void qc.invalidateQueries({ queryKey })
     }
   }

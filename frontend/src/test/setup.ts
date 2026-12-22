@@ -55,6 +55,18 @@ vi.mock("@bindings/maple", async (importOriginal) => {
   }
 })
 
+vi.mock("@bindings/reminders", async (importOriginal) => {
+  const orig = await importOriginal<typeof import("@bindings/reminders")>()
+  const { fakeService } = await import("./fakeService")
+  return {
+    ...orig,
+    Service: fakeService(orig.Service, {
+      State: async () => new orig.State({ cardHidden: true }),
+      Overview: async () => new orig.Overview(),
+    }),
+  }
+})
+
 vi.mock("@bindings/settings", async (importOriginal) => {
   const orig = await importOriginal<typeof import("@bindings/settings")>()
   const { fakeService } = await import("./fakeService")
@@ -91,6 +103,23 @@ vi.mock("@wailsio/runtime", async (importOriginal) => {
       Question: vi.fn(async () => ""),
     },
   }
+})
+
+Object.defineProperties(HTMLDialogElement.prototype, {
+  showModal: {
+    configurable: true,
+    value(this: HTMLDialogElement) {
+      this.setAttribute("open", "")
+      this.querySelector<HTMLElement>("[autofocus]")?.focus()
+    },
+  },
+  close: {
+    configurable: true,
+    value(this: HTMLDialogElement) {
+      this.removeAttribute("open")
+      this.dispatchEvent(new Event("close"))
+    },
+  },
 })
 
 beforeEach(() => {

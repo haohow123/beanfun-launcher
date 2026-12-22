@@ -16,3 +16,11 @@ func powershellPath() (string, error) {
 	}
 	return filepath.Join(system, "WindowsPowerShell", "v1.0", "powershell.exe"), nil
 }
+
+func explorerPath() (string, error) {
+	dir, err := windows.GetSystemWindowsDirectory()
+	if err != nil {
+		return "", fmt.Errorf("reminders: windows directory: %w", err)
+	}
+	return filepath.Join(dir, "explorer.exe"), nil
+}

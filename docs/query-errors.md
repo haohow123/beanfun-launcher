@@ -30,6 +30,7 @@ so it must not send the user to the login page.
 | Alert sound selection | `讀不到目前選的提示音` with its reason and a retry above the card, no row is marked; left out when the options failed too, since that error's retry reads both | Same hint as the options |
 | Game path | `讀不到遊戲位置` with a retry under the description; the input's placeholder is empty so it does not claim the game was not found | Saved path stays, hint under the description |
 | Settings file status | The settings banner says `讀不到設定檔狀態，畫面上的值可能不是已存的設定。` with 重新讀取 | Same banner, shown in place of the last known status |
+| Reminders | The home card says why sending is paused or `讀不到提醒設定，點開可以重試。`; both reminder pages show `讀不到提醒設定` with a retry. The switch still works | Older data stays; the hint is at the top of each reminder page, not on the home card |
 | Server status, QR code | Unchanged: the banner shows 狀態未知, the login page shows 產生失敗 with its reason | |
 
 A login list that loaded as empty and then fails to reload still shows the

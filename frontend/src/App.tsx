@@ -3,6 +3,8 @@ import { useAtom, useAtomValue } from "jotai"
 
 import { LoginService, type LoginInfo } from "@bindings/beanfun"
 import { TitleBar } from "@/components/layout/TitleBar"
+import { ManageDialog } from "@/components/reminders/ManageDialog"
+import { UpcomingDialog } from "@/components/reminders/UpcomingDialog"
 import { HomePage } from "@/pages/HomePage"
 import { LoginPage } from "@/pages/LoginPage"
 import { LoginsErrorPage } from "@/pages/LoginsErrorPage"
@@ -11,6 +13,7 @@ import { useGameStateEventBridge } from "@/queries/gameState"
 import { useLoginsChangedBridge, useLoginsQuery } from "@/queries/logins"
 import { useMapleStatusEventBridge } from "@/queries/mapleStatus"
 import { resetQRQueries, useQRStateEventBridge } from "@/queries/qrLogin"
+import { useRemindersChangedBridge } from "@/queries/reminders"
 import { useSessionEndedBridge } from "@/queries/session"
 import { addingLoginAtom } from "@/state/auth"
 import { settingsOpenAtom, settingsVisitAtom } from "@/state/settings"
@@ -47,6 +50,7 @@ function App() {
   useQRStateEventBridge()
   useSessionEndedBridge()
   useLoginsChangedBridge()
+  useRemindersChangedBridge()
 
   const logins = useLoginsQuery()
   const [adding, setAdding] = useAtom(addingLoginAtom)
@@ -82,6 +86,8 @@ function App() {
           )}
         </div>
       </div>
+      <UpcomingDialog />
+      <ManageDialog />
       <TitleBar className="order-first" />
     </div>
   )

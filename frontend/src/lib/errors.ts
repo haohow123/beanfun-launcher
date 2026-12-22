@@ -24,6 +24,10 @@ export const FRIENDLY: ReadonlyArray<readonly [string, string]> = [
   ["game path is not an exe", "遊戲位置必須是 .exe 執行檔"],
   ["UAC elevation cancelled", "已取消系統管理員權限確認，遊戲未啟動"],
   ["failed to spawn game process", "遊戲啟動失敗"],
+  ["reminders: only available on Windows", "提醒只能在 Windows 上使用"],
+  ["reminders: script gave no usable result", "提醒腳本沒有正常執行，請再試一次"],
+  ["reminders: no file chosen", "還沒選擇設定檔"],
+  ["reminders: turned off", "提醒已關閉，開啟後才能發到 Discord"],
   ["only supported on Windows", "此平台不支援啟動遊戲"],
 ]
 
@@ -69,8 +73,16 @@ export function isGamePathError(err: unknown): boolean {
   )
 }
 
+export function isNoDesktopUser(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err)
+  return message.includes("no desktop user to write as")
+}
+
 export function friendlyError(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err)
+  if (isNoDesktopUser(err) && message.startsWith("reminders:")) {
+    return "找不到目前登入的 Windows 使用者，提醒無法使用。用自己的 Windows 帳號重新開啟 launcher"
+  }
   for (const [needle, friendly] of FRIENDLY) {
     if (message.includes(needle)) return friendly
   }

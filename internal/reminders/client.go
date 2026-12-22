@@ -13,6 +13,7 @@ import (
 )
 
 const (
+	openTimeout  = 15 * time.Second
 	queryTimeout = time.Minute
 	testTimeout  = time.Minute
 	tasksTimeout = 5 * time.Minute
@@ -23,6 +24,8 @@ var (
 	ErrNoResult   = errors.New("reminders: script gave no usable result")
 	ErrSendFailed = errors.New("reminders: send failed")
 )
+
+const EditorURL = "https://haohow123.github.io/windows-discord-reminders/"
 
 type Channel string
 
@@ -63,6 +66,12 @@ type CheckResult struct {
 	Times   []string       `json:"times"`
 	Events  []Event        `json:"events"`
 	Preview []PreviewEntry `json:"preview"`
+	Counts  *Counts        `json:"counts"`
+}
+
+type Counts struct {
+	Items  int `json:"items"`
+	Events int `json:"events"`
 }
 
 type ApplyResult struct {
@@ -107,10 +116,11 @@ type Client struct {
 	dir        string
 	run        runFunc
 	powershell func() (string, error)
+	explorer   func() (string, error)
 }
 
 func NewClient(dir string) *Client {
-	return &Client{dir: dir, run: deelevate.Run, powershell: powershellPath}
+	return &Client{dir: dir, run: deelevate.Run, powershell: powershellPath, explorer: explorerPath}
 }
 
 func (c *Client) logPath() string {
@@ -123,7 +133,22 @@ func (c *Client) Check(ctx context.Context, config string) (CheckResult, error) 
 	if err != nil {
 		return CheckResult{}, err
 	}
-	return r, nil
+	return r.withLists(), nil
+}
+
+func (r CheckResult) withLists() CheckResult {
+	r.Errors = orEmpty(r.Errors)
+	r.Times = orEmpty(r.Times)
+	r.Events = orEmpty(r.Events)
+	r.Preview = orEmpty(r.Preview)
+	return r
+}
+
+func orEmpty[T any](s []T) []T {
+	if s == nil {
+		return []T{}
+	}
+	return s
 }
 
 func (c *Client) WriteSnapshot(ctx context.Context, config, snapshot string) (ApplyResult, error) {
@@ -168,12 +193,25 @@ func (c *Client) SendTest(ctx context.Context, snapshot string) (TestResult, err
 
 func (c *Client) Send(ctx context.Context, snapshot string, at time.Time) error {
 	res, err := c.script(ctx, sendTimeout, sendScript,
-		"-ConfigPath", snapshot, "-LogPath", c.logPath(), "-Time", at.Format("15:04"), "-Date", at.Format("2006-01-02"))
+		"-ConfigPath", snapshot, "-LogPath", c.logPath(), "-Time", at.Format(clockFmt), "-Date", at.Format(dayFmt))
 	if err != nil {
 		return err
 	}
 	if res.ExitCode != 0 {
 		return fmt.Errorf("%w: exit code %d", ErrSendFailed, res.ExitCode)
+	}
+	return nil
+}
+
+func (c *Client) OpenEditor(ctx context.Context) error {
+	exe, err := c.explorer()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, openTimeout)
+	defer cancel()
+	if _, err := c.run(ctx, exe, EditorURL); err != nil {
+		return fmt.Errorf("reminders: open the editor: %w", err)
 	}
 	return nil
 }

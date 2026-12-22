@@ -23,6 +23,38 @@
     visibility: hidden;
   }
 
+  .switch {
+    appearance: none;
+    flex: none;
+    inline-size: 36px;
+    block-size: 20px;
+    padding: 2px;
+    border-radius: 999px;
+    background-color: var(--color-rim-strong);
+    cursor: pointer;
+  }
+  .switch::before {
+    content: "";
+    display: block;
+    inline-size: 16px;
+    block-size: 16px;
+    border-radius: 999px;
+    background-color: var(--color-page);
+  }
+  .switch:checked {
+    background-color: var(--color-highlight);
+  }
+  .switch:checked::before {
+    translate: 16px;
+  }
+  .switch:focus-visible {
+    outline: 2px solid var(--color-highlight);
+    outline-offset: 2px;
+  }
+  .switch:disabled {
+    cursor: default;
+  }
+
   .page-stack {
     display: grid;
     min-block-size: 100%;
@@ -82,6 +114,13 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
+    .switch,
+    .switch::before {
+      transition-property: background-color, translate;
+      transition-duration: var(--motion-exit-duration);
+      transition-timing-function: var(--motion-enter-easing);
+    }
+
     .collapsible {
       transition:
         grid-template-rows var(--motion-enter-duration) var(--motion-enter-easing),

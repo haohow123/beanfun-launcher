@@ -46,7 +46,7 @@ page, so the defaults on screen are not mistaken for saved values. When
 ## Writing
 
 Every setter (`SavePrefs`, `SaveGameExePath`, `SaveLoginName`,
-`SaveAppearance`) reads the file again and replaces only its own field, so
+`SaveAppearance`, `SaveReminders`) reads the file again and replaces only its own field, so
 saving one setting never drops another, including after a load that reset
 an unknown alert sound kind.
 
