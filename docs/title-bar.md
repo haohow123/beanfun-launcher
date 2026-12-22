@@ -36,9 +36,22 @@ render.
 
 | Platform | Bar |
 |---|---|
-| Windows | 32px, `bg-page`, no border or shadow. The text "Beanfun Launcher" on the left (`text-xs`, `text-dim`, not a heading), and two buttons on the right. |
+| Windows | 32px, `bg-page`, no border or shadow. On the left the app icon at 16px and the text "Beanfun Launcher" (`text-xs`, `text-dim`, not a heading), and two buttons on the right. |
 | macOS (`task dev`) | 50px, no buttons. It matches `InvisibleTitleBarHeight: 50` in `main.go`; the left padding keeps the text clear of the traffic lights. |
 | Anything else | Not rendered. |
+
+## App icon (Windows)
+
+The native title bar showed the app icon, so the launcher's own shows it
+too. `frontend/src/assets/app-icon-32.png` is the 32px image inside
+`build/windows/icon.ico`, byte for byte, drawn at 16px so it stays sharp
+up to 200% scaling. It is a copy because the Vite dev server does not
+serve files outside `frontend/`.
+
+- `alt=""`: the name is in the text next to it.
+- `draggable={false}`: otherwise a press on the icon drags the picture
+  instead of the window.
+- macOS title bars have no app icon, so the bar there has none.
 
 ## Window buttons (Windows)
 
@@ -158,10 +171,12 @@ and below it, and the page read as sitting low.
 ## Tests
 
 - `frontend/src/components/layout/TitleBar.test.tsx`: on Windows the bar
-  has the title and exactly 最小化 and 關閉視窗 in the 視窗控制 group,
+  has the icon, the title and exactly 最小化 and 關閉視窗 in the 視窗控制 group,
   each calls only its own `Window` method, there is no maximise, and
   關閉視窗 has the class that changes its outline colour on hover; on
   macOS there are no buttons; elsewhere nothing renders.
+- `frontend/src/app-icon.test.ts`: the title bar icon is the 32px image in
+  `icon.ico`.
 - `frontend/src/App.test.tsx`: there is one bar, outside every `.page`,
   with no `inert` or `hidden` ancestor while settings is open; the pages
   are in a positioned scroll container that does not contain the bar; the

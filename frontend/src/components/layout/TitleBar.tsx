@@ -1,6 +1,7 @@
 import { Window } from "@wailsio/runtime"
 import { Minus, X } from "lucide-react"
 
+import appIcon from "@/assets/app-icon-32.png"
 import { isMacOS, isWindows } from "@/lib/platform"
 import { cn } from "@/lib/utils"
 
@@ -19,7 +20,8 @@ export function TitleBar({ className }: { className?: string }) {
   if (isWindows()) {
     return (
       <div className={cn("app-titlebar flex h-8 shrink-0 items-center bg-page", className)}>
-        <span className="min-w-0 flex-1 truncate pl-4 text-xs font-medium text-dim select-none">{APP_TITLE}</span>
+        <img src={appIcon} alt="" draggable={false} className="ml-4 size-4 shrink-0" />
+        <span className="min-w-0 flex-1 truncate pl-2 text-xs font-medium text-dim select-none">{APP_TITLE}</span>
         <fieldset aria-label="視窗控制" className="flex">
           <button type="button" aria-label="最小化" title="最小化" onClick={minimiseWindow} className={cn(windowButton, "hover:bg-hover active:bg-slot")}>
             <Minus className="size-3.5" />
