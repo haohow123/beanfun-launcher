@@ -29,6 +29,13 @@ export function NoteDialogCancelled(detail) {
 }
 
 /**
+ * @returns {$CancellablePromise<void>}
+ */
+export function OpenEditor() {
+    return $Call.ByID(582881735);
+}
+
+/**
  * @returns {$CancellablePromise<$models.Overview>}
  */
 export function Overview() {

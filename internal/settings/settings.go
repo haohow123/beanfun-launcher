@@ -350,8 +350,14 @@ func (f *File) SaveAppearance(a string) error {
 	return f.saveLocked(s)
 }
 
-func (f *File) LoadReminders() reminders.Prefs {
-	return f.Load().Reminders
+func (f *File) LoadReminders() (reminders.Prefs, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	s, err := f.loadLocked()
+	if errors.Is(err, ErrUnreadable) {
+		return reminders.Prefs{}, err
+	}
+	return s.Reminders, nil
 }
 
 func (f *File) SaveReminders(p reminders.Prefs) error {

@@ -13,6 +13,7 @@ import (
 )
 
 const (
+	openTimeout  = 15 * time.Second
 	queryTimeout = time.Minute
 	testTimeout  = time.Minute
 	tasksTimeout = 5 * time.Minute
@@ -23,6 +24,8 @@ var (
 	ErrNoResult   = errors.New("reminders: script gave no usable result")
 	ErrSendFailed = errors.New("reminders: send failed")
 )
+
+const EditorURL = "https://haohow123.github.io/windows-discord-reminders/"
 
 type Channel string
 
@@ -113,10 +116,11 @@ type Client struct {
 	dir        string
 	run        runFunc
 	powershell func() (string, error)
+	explorer   func() (string, error)
 }
 
 func NewClient(dir string) *Client {
-	return &Client{dir: dir, run: deelevate.Run, powershell: powershellPath}
+	return &Client{dir: dir, run: deelevate.Run, powershell: powershellPath, explorer: explorerPath}
 }
 
 func (c *Client) logPath() string {
@@ -195,6 +199,19 @@ func (c *Client) Send(ctx context.Context, snapshot string, at time.Time) error 
 	}
 	if res.ExitCode != 0 {
 		return fmt.Errorf("%w: exit code %d", ErrSendFailed, res.ExitCode)
+	}
+	return nil
+}
+
+func (c *Client) OpenEditor(ctx context.Context) error {
+	exe, err := c.explorer()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, openTimeout)
+	defer cancel()
+	if _, err := c.run(ctx, exe, EditorURL); err != nil {
+		return fmt.Errorf("reminders: open the editor: %w", err)
 	}
 	return nil
 }

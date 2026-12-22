@@ -34,7 +34,7 @@ type Prefs struct {
 }
 
 type PrefsStore interface {
-	LoadReminders() Prefs
+	LoadReminders() (Prefs, error)
 	SaveReminders(Prefs) error
 }
 
@@ -70,6 +70,7 @@ type Service struct {
 
 	mu       sync.Mutex
 	prefs    Prefs
+	stale    bool
 	times    []string
 	timesDay string
 	last     time.Time
@@ -84,13 +85,15 @@ func NewService(dir string, store PrefsStore, sched Scheduler, onChanged func())
 }
 
 func newService(client *Client, store PrefsStore, sched Scheduler) *Service {
+	prefs, err := store.LoadReminders()
 	return &Service{
 		client: client,
 		store:  store,
 		sched:  sched,
 		now:    time.Now,
 		spawn:  func(f func()) { go f() },
-		prefs:  store.LoadReminders(),
+		prefs:  prefs,
+		stale:  err != nil,
 
 		onChanged: func() {},
 	}
@@ -111,7 +114,24 @@ func (s *Service) enabled() bool {
 	return s.prefs.Enabled
 }
 
+func (s *Service) reload() {
+	s.mu.Lock()
+	if !s.stale {
+		s.mu.Unlock()
+		return
+	}
+	prefs, err := s.store.LoadReminders()
+	if err == nil {
+		s.prefs, s.stale = prefs, false
+	}
+	s.mu.Unlock()
+	if err == nil {
+		s.resume()
+	}
+}
+
 func (s *Service) State() State {
+	s.reload()
 	s.mu.Lock()
 	p := s.prefs
 	s.mu.Unlock()
@@ -125,6 +145,7 @@ func (s *Service) State() State {
 }
 
 func (s *Service) SetCardHidden(hidden bool) error {
+	s.reload()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	next := s.prefs
@@ -169,6 +190,7 @@ func (s *Service) Choose(path string) (CheckResult, error) {
 	if err := s.prepare(); err != nil {
 		return CheckResult{}, err
 	}
+	s.reload()
 	s.fileMu.Lock()
 	defer s.fileMu.Unlock()
 	ctx := context.Background()
@@ -194,6 +216,7 @@ func (s *Service) Choose(path string) (CheckResult, error) {
 }
 
 func (s *Service) SetEnabled(on bool) error {
+	s.reload()
 	if on {
 		if err := s.prepare(); err != nil {
 			return err
@@ -225,16 +248,29 @@ func (s *Service) SetEnabled(on bool) error {
 }
 
 func (s *Service) SendTest() (TestResult, error) {
-	if !s.enabled() {
-		return TestResult{}, ErrOff
-	}
 	if err := s.prepare(); err != nil {
 		return TestResult{}, err
 	}
 	if !s.hasFile() {
 		return TestResult{}, ErrNoFile
 	}
-	return s.client.SendTest(context.Background(), s.snapshot())
+	s.fileMu.Lock()
+	defer s.fileMu.Unlock()
+	ctx := context.Background()
+	if !s.enabled() {
+		check, err := s.client.Check(ctx, s.snapshot())
+		if err != nil {
+			return TestResult{}, err
+		}
+		if !check.OK || check.Channel != ChannelWindows {
+			return TestResult{}, ErrOff
+		}
+	}
+	return s.client.SendTest(ctx, s.snapshot())
+}
+
+func (s *Service) OpenEditor() error {
+	return s.client.OpenEditor(context.Background())
 }
 
 func (s *Service) NoteDialogCancelled(detail string) {

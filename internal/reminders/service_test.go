@@ -16,11 +16,17 @@ import (
 )
 
 type fakeStore struct {
-	prefs Prefs
-	err   error
+	prefs   Prefs
+	err     error
+	loadErr error
 }
 
-func (f *fakeStore) LoadReminders() Prefs { return f.prefs }
+func (f *fakeStore) LoadReminders() (Prefs, error) {
+	if f.loadErr != nil {
+		return Prefs{}, f.loadErr
+	}
+	return f.prefs, nil
+}
 
 func (f *fakeStore) SaveReminders(p Prefs) error {
 	if f.err != nil {
@@ -343,19 +349,69 @@ func TestMainWiring(t *testing.T) {
 	}
 }
 
-func TestService_TestMessageOnlyWhileOn(t *testing.T) {
+func TestService_TestMessage(t *testing.T) {
+	tests := []struct {
+		name    string
+		channel Channel
+		enabled bool
+		wantErr error
+	}{
+		{"discord while on", ChannelDiscord, true, nil},
+		{"discord while off", ChannelDiscord, false, ErrOff},
+		{"unknown channel while off", "", false, ErrOff},
+		{"windows while off", ChannelWindows, false, nil},
+		{"windows while on", ChannelWindows, true, nil},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+			w.svc.prefs.Enabled = tc.enabled
+			sent := false
+			w.svc.client.run = func(_ context.Context, _ string, args ...string) (deelevate.Result, error) {
+				sent = sent || slices.Contains(args, "-Test")
+				return deelevate.Result{Stdout: []byte(`{"ok":true,"channel":"` + string(tc.channel) + `"}`)}, nil
+			}
+			_, err := w.svc.SendTest()
+			if !errors.Is(err, tc.wantErr) || sent != (tc.wantErr == nil) {
+				t.Fatalf("SendTest = %v, sent = %v; want %v", err, sent, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestService_ReloadsUnreadableSettings(t *testing.T) {
 	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
-	ran := false
-	w.svc.client.run = func(context.Context, string, ...string) (deelevate.Result, error) {
-		ran = true
-		return deelevate.Result{Stdout: []byte(`{"ok":true}`)}, nil
+	saved := Prefs{Enabled: true, MidnightDone: "2026-12-22", FileName: "reminders.json"}
+	w.store.prefs, w.store.loadErr = saved, errors.New("locked")
+	now := w.svc.now
+	w.svc = newService(w.svc.client, w.store, w.sched)
+	w.svc.now = now
+	w.svc.resume()
+	if w.svc.State().Enabled || w.sched.beat != nil {
+		t.Fatal("reminders run although the settings could not be read")
 	}
-	if _, err := w.svc.SendTest(); !errors.Is(err, ErrOff) || ran {
-		t.Fatalf("SendTest = %v, script ran = %v; want ErrOff and no script", err, ran)
+	w.store.loadErr = nil
+	if err := w.svc.SetCardHidden(true); err != nil {
+		t.Fatal(err)
 	}
-	w.svc.prefs.Enabled = true
-	if got, err := w.svc.SendTest(); err != nil || !got.OK {
-		t.Fatalf("SendTest = %+v, %v", got, err)
+	saved.CardHidden = true
+	if w.store.prefs != saved || w.sched.beat == nil {
+		t.Fatalf("saved prefs = %+v, running = %v; want %+v and running", w.store.prefs, w.sched.beat != nil, saved)
+	}
+}
+
+func TestClient_OpenEditor(t *testing.T) {
+	var exe string
+	var got []string
+	c := &Client{
+		explorer: func() (string, error) { return "explorer", nil },
+		run: func(_ context.Context, name string, args ...string) (deelevate.Result, error) {
+			exe, got = name, args
+			return deelevate.Result{ExitCode: 1}, nil
+		},
+	}
+	if err := c.OpenEditor(t.Context()); err != nil || exe != "explorer" || !slices.Equal(got, []string{EditorURL}) {
+		t.Fatalf("OpenEditor = %v, ran %q %q", err, exe, got)
 	}
 }
 
