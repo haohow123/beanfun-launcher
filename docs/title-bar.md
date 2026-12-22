@@ -139,7 +139,8 @@ layer.
 
 The dialog's bar is also last in the dialog's DOM and first on screen.
 `showModal()` focuses the first focusable element in the dialog, and that
-has to be the dialog's own 關閉, not 最小化.
+has to be the dialog's own 返回, not 最小化. Chromium also counts the
+scrolling area as focusable, so 返回 carries the `autofocus` attribute.
 
 ## Page shell
 
@@ -153,8 +154,6 @@ and below it, and the page read as sitting low.
 
 - The title and icons do not dim when the window loses focus. CSS has no
   selector for it, and a focus/blur listener was left out.
-- The dialog's 關閉 and the window's 關閉視窗 are about 20px apart. The
-  dialog has no caller yet; its header is unchanged.
 
 ## Tests
 
@@ -171,7 +170,7 @@ and below it, and the page read as sitting low.
   Shift+Tab, Enter and a letter do not; with focus on a control, PageDown
   leaves it there.
 - `frontend/src/components/FullPageDialog.test.tsx`: the dialog has its
-  own bar, and its focusable elements are 關閉, 最小化, 關閉視窗 in that
+  own bar, and its focusable elements are 返回, 最小化, 關閉視窗 in that
   order.
 - `frontend/src/source-hygiene.test.ts`: no file in `frontend/src` uses
   the native drag-region property, and `index.css` has the drag rule and

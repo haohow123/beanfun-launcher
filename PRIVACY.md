@@ -13,16 +13,28 @@ personal data beyond what is strictly required to operate.
   machine and makes no network connection.
 - Probes Gamania game-server IPs to display server-up status
   (TCP SYN + close, no application data sent).
+- Optionally, sends reminders you wrote yourself, to a Discord channel or
+  as Windows notifications. This is off until you choose a
+  `reminders.json` and turn it on.
 
 ## What the app does NOT do
 
 - No telemetry, no analytics, no error reporting "phone home".
-- No network connections beyond the endpoints listed here, all
-  Gamania-owned: `tw.beanfun.com`, `login.beanfun.com`,
+- No network connections beyond the endpoints listed here. Without
+  Discord reminders they are all Gamania-owned: `tw.beanfun.com`, `login.beanfun.com`,
   `tw.newlogin.beanfun.com`, `tw.hicdn.beanfun.com` (the home page
   banner image), and the game-server IPs `202.80.104.24:8484` and
   `202.80.104.27:8484` for the status probe. The game itself, once
   launched, connects to `tw.login.maplestory.beanfun.com:8484`.
+- Discord reminders, only while you have them turned on and only if your
+  `reminders.json` has a webhook: the reminder text goes to that webhook
+  at `discord.com` or `discordapp.com` (or their `ptb.` and `canary.`
+  hosts), under `/api/webhooks/` or `/api/v<N>/webhooks/`. After a poll is
+  posted, the webhook's own details are read once from the same address,
+  to get the server ID for a link to that poll. No Beanfun account, token or identifier is sent.
+- The button 開啟 reminders 網頁 opens
+  <https://haohow123.github.io/windows-discord-reminders/> in your own
+  browser. The launcher itself does not contact it.
 - No third-party login providers, no OAuth proxies.
 - No auto-update mechanism that downloads code from external
   sources.
@@ -32,7 +44,8 @@ personal data beyond what is strictly required to operate.
   settings page) and confirm a `Data` folder or `Data.wz` archive
   sits next to it, listing the `.wav` files in the Windows `Media`
   folder to offer them as alert sounds, or reading the header of,
-  and playing, WAV files you add yourself as alert sounds.
+  and playing, WAV files you add yourself as alert sounds, or reading
+  the `reminders.json` you choose.
 
 ## Local data
 
@@ -60,7 +73,15 @@ personal data beyond what is strictly required to operate.
   the game executable path you set on the settings page, and the
   names you gave login groups, each keyed by that account's Beanfun
   account ID; the files themselves are never copied or modified.
-  Local only, no credentials.
+  If you use reminders it also stores whether they are on, the name of
+  the file you chose and the day you chose it. Local only, no
+  credentials.
+- **Reminders folder** at `%LOCALAPPDATA%\beanfun-launcher\reminders\`
+  (Windows) holds the reminder scripts, their log, the link to the latest poll, and a copy of the
+  `reminders.json` you chose. **If that file has a Discord webhook URL,
+  the copy holds it unencrypted**, like the original. Anyone who has the
+  URL can post to that channel. The launcher never shows it or writes it
+  to a log.
 
 ## Open source
 

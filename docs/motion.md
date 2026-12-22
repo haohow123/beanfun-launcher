@@ -97,16 +97,17 @@ Measured: the entering page's opacity runs 0 to 1 in 200ms and its shift
 
 ## Full-page dialog: native `<dialog>`
 
-`FullPageDialog` is a `<dialog>` that covers the window. The caller holds
-a ref and opens it with `showModal()`; the close control is a submit
-button in a `<form method="dialog">`. The browser provides the modal
+`FullPageDialog` is a `<dialog>` that covers the window. The caller opens
+it with `showModal()`; 返回 is a submit button in a
+`<form method="dialog">`. The header sticks to the top of the scrolling
+area and is inside it, so arrow keys scroll while 返回 has the focus. The browser provides the modal
 behaviour: the rest of the page is inert, Esc closes it, and focus goes
 back to the control that opened it. The component adds no role, focus
 trap or key handler.
 
 The dialog covers the page's title bar and makes it inert, so it renders
 its own `TitleBar`, last in its DOM and first on screen. The first
-focusable element is still the dialog's 關閉
+focusable element is still the dialog's 返回
 ([title-bar.md](title-bar.md)).
 
 The entry uses `@starting-style`; the exit transitions `display` and
@@ -164,7 +165,8 @@ both on Windows.
   native `<dialog>` named by its title with a `method="dialog"` close
   control, which comes before the title bar's buttons.
 
-jsdom runs no CSS transitions and has no `showModal()`, so the tests
+jsdom runs no CSS transitions and has no `showModal()`
+(`frontend/src/test/setup.ts` stands in for it), so the tests
 cover structure and attributes only. Durations, frame-by-frame movement,
 tab order, Esc and focus return were measured in Chromium with Playwright
 for #154 and are not part of `npm test`.

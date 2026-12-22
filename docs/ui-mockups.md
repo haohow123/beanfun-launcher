@@ -227,3 +227,12 @@ flowchart TB
   「← 返回」 link; a successful scan adds a group instead of replacing
   the current login. Scanning an account that is already logged in
   replaces that group in place.
+
+---
+
+## Discord reminders (#144)
+
+The mockup is the canvas 「launcher：接下來 7 天」 linked in #144, not this
+file. What each screen says and when is in [reminders.md](reminders.md).
+On the home screen the reminder card sits between 啟動(可切換帳號) and the
+login groups.
