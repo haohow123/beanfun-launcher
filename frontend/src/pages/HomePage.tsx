@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { Clipboard } from "@wailsio/runtime"
-import { useAtom, useAtomValue, useSetAtom } from "jotai"
+import { useAtom, useSetAtom } from "jotai"
 import { useEffect, useRef, useState } from "react"
 
 import { type Account } from "@bindings/beanfun"
@@ -17,7 +17,7 @@ import { useFetchOTPMutation, useLaunchAccountMutation, useSpawnGameCleanMutatio
 import { MAX_LOGINS, loginsQueryKey, useLoginsQuery, useLogoutAllMutation, useLogoutLoginMutation } from "@/queries/logins"
 import { resetQRQueries } from "@/queries/qrLogin"
 import { addingLoginAtom, sessionEndNoticeAtom } from "@/state/auth"
-import { openSettingsSectionAtom, settingsOpenAtom } from "@/state/settings"
+import { settingsOpenAtom } from "@/state/settings"
 
 interface FallbackOTP {
   loginId: string
@@ -66,8 +66,7 @@ function isVariablesFor(v: { loginId: string; account: Account } | undefined, lo
 }
 
 export function HomePage() {
-  const settingsOpen = useAtomValue(settingsOpenAtom)
-  const openSettingsSection = useSetAtom(openSettingsSectionAtom)
+  const [settingsOpen, setSettingsOpen] = useAtom(settingsOpenAtom)
   const qc = useQueryClient()
   const logoutAll = useLogoutAllMutation()
   const logoutLogin = useLogoutLoginMutation()
@@ -149,7 +148,7 @@ export function HomePage() {
   }
 
   function goToSettings() {
-    openSettingsSection("game-path")
+    setSettingsOpen(true)
   }
 
   // Shared by both launch entry points: a missing game path can only be fixed on the settings page.

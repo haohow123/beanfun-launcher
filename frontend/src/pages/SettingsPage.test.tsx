@@ -12,7 +12,7 @@ import { renderWithProviders } from "@/test/render"
 
 function renderSettings() {
   const view = renderWithProviders(<SettingsPage />)
-  act(() => view.store.set(openSectionsAtom, { appearance: true, "game-path": true, reminders: true, "alert-sound": true }))
+  act(() => view.store.set(openSectionsAtom, { reminders: true, "alert-sound": true }))
   return view
 }
 
@@ -254,52 +254,44 @@ describe("收合的區塊", () => {
     return within(screen.getByRole("heading", { name: title }).closest("summary")!)
   }
 
-  it("預設全部收合，標題列寫目前的設定", async () => {
-    vi.mocked(SettingsService.Appearance).mockResolvedValue("dark")
-    vi.mocked(LauncherService.GamePath).mockResolvedValue(new GamePathInfo({ setting: "D:\\M.exe", check: new GameCheck({ ok: true }) }))
+  it("外觀和遊戲位置固定顯示，提醒和提示音預設收合", async () => {
+    vi.mocked(AlertSoundService.Options).mockResolvedValue([new Option({ sound: new Sound({ kind: "none" }), label: "無聲", group: "none" })])
+    vi.mocked(AlertSoundService.Selected).mockResolvedValue(new Selection({ sound: new Sound({ kind: "none" }) }))
     renderWithProviders(<SettingsPage />)
 
-    expect(await headerOf("外觀").findByText("深色")).toBeVisible()
-    expect(await headerOf("遊戲位置").findByText("自訂位置")).toBeVisible()
-    expect(screen.getByRole("radio", { name: "深色" })).not.toBeVisible()
+    expect(await headerOf("伺服器開機提示音").findByText("無聲")).toBeVisible()
+    expect(screen.getByRole("radio", { name: "深色" })).toBeVisible()
+    expect(screen.getByLabelText("遊戲位置")).toBeVisible()
+    expect(screen.getByRole("heading", { name: "外觀" }).closest("details")).toBeNull()
+    expect(screen.getByRole("heading", { name: "遊戲位置" }).closest("details")).toBeNull()
+    expect(screen.getByText("伺服器從關閉變成開啟時播放")).not.toBeVisible()
   })
 
-  it("有問題時標題列改寫警告", async () => {
-    vi.mocked(LauncherService.GamePath).mockResolvedValue(new GamePathInfo({ check: new GameCheck({ ok: false }) }))
+  it("音檔不見時標題列改寫警告", async () => {
+    vi.mocked(AlertSoundService.Options).mockResolvedValue([])
     vi.mocked(AlertSoundService.Selected).mockResolvedValue(new Selection({ sound: new Sound({ kind: "custom", path: "D:\\a.wav" }), missing: true }))
     renderWithProviders(<SettingsPage />)
 
-    expect(await headerOf("遊戲位置").findByText("找不到遊戲")).toBeVisible()
     expect(await headerOf("伺服器開機提示音").findByText("找不到音檔")).toBeVisible()
   })
 
   it("點標題展開，再點一次收合", async () => {
     const { user } = renderWithProviders(<SettingsPage />)
-    const title = screen.getByRole("heading", { name: "外觀" })
+    const title = screen.getByRole("heading", { name: "伺服器開機提示音" })
 
     await user.click(title)
-    expect(await screen.findByRole("radio", { name: "深色" })).toBeVisible()
+    expect(await screen.findByText("伺服器從關閉變成開啟時播放")).toBeVisible()
     await user.click(title)
-    await waitFor(() => expect(screen.getByRole("radio", { name: "深色" })).not.toBeVisible())
+    await waitFor(() => expect(screen.getByText("伺服器從關閉變成開啟時播放")).not.toBeVisible())
   })
 
-  it("改了遊戲位置就收合，一樣會存檔", async () => {
-    const { user } = renderSettings()
-    await user.type(await screen.findByLabelText("遊戲位置"), "D:\\Games\\MapleStory.exe")
-    screen.getByRole("heading", { name: "遊戲位置" }).closest<HTMLElement>("summary")!.focus()
-
-    await waitFor(() => expect(LauncherService.SetGamePath).toHaveBeenCalledWith("D:\\Games\\MapleStory.exe"))
-  })
-
-  it("返回時路徑存不起來，會展開遊戲位置並回到輸入框", async () => {
+  it("返回時路徑存不起來，會留在設定頁並回到輸入框", async () => {
     vi.mocked(LauncherService.SetGamePath).mockRejectedValue(new Error("disk full"))
-    const { user, store } = renderSettings()
+    const { user } = renderSettings()
     const input = await screen.findByLabelText("遊戲位置")
     await user.type(input, "D:\\A.exe")
-    act(() => store.set(openSectionsAtom, {}))
     await user.click(screen.getByRole("button", { name: "返回" }))
 
     await waitFor(() => expect(input).toHaveFocus())
-    expect(input).toBeVisible()
   })
 })

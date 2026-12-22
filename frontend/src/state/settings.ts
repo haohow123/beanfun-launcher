@@ -1,6 +1,6 @@
 import { atom } from "jotai"
 
-export type SettingsSectionId = "appearance" | "game-path" | "reminders" | "alert-sound"
+export type SettingsSectionId = "reminders" | "alert-sound"
 
 const settingsOpenStateAtom = atom(false)
 
