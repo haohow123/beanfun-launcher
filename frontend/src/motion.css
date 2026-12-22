@@ -25,10 +25,13 @@
 
   .page-stack {
     display: grid;
+    min-block-size: 100%;
     overflow: clip;
   }
   .page {
     grid-area: 1 / 1;
+    display: flex;
+    flex-direction: column;
     min-inline-size: 0;
     transition-property: opacity, translate;
     transition-duration: var(--motion-enter-duration);

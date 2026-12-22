@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import { Account, LoginInfo, LoginService } from "@bindings/beanfun"
 import App from "@/App"
+import { stubPlatform } from "@/test/platform"
 import { renderWithProviders } from "@/test/render"
 
 async function renderHome() {
@@ -69,5 +70,50 @@ describe("進出設定頁", () => {
     expect(second).not.toBe(first)
     expect(document.querySelectorAll(".page-stack > .page")).toHaveLength(2)
     expect(screen.getByRole("button", { name: "← 返回" })).toHaveFocus()
+  })
+})
+
+describe("標題列與頁面的關係", () => {
+  function titleBars() {
+    return [...document.querySelectorAll<HTMLElement>(".app-titlebar")]
+  }
+
+  it("只有一條，不在任何頁面裡", async () => {
+    stubPlatform("Win32")
+    await renderHome()
+
+    expect(titleBars()).toHaveLength(1)
+    expect(titleBars()[0]?.closest(".page, .page-stack")).toBeNull()
+  })
+
+  it("設定頁開著時仍然只有一條，祖先沒有 inert 或 hidden", async () => {
+    stubPlatform("Win32")
+    const { user } = await renderHome()
+
+    await user.click(screen.getByRole("button", { name: "設定" }))
+    await screen.findByRole("heading", { name: "設定" })
+
+    expect(titleBars()).toHaveLength(1)
+    expect(titleBars()[0]?.closest("[inert], [hidden]")).toBeNull()
+    expect(screen.getByRole("button", { name: "關閉視窗" })).toBeInTheDocument()
+  })
+
+  it("頁面在標題列之外自己的捲動容器裡，容器是絕對定位子元素的定位基準", async () => {
+    stubPlatform("Win32")
+    await renderHome()
+
+    const scroller = document.querySelector(".page-stack")?.parentElement
+    expect(scroller).toHaveClass("relative", "min-h-0", "flex-1", "overflow-y-auto")
+    expect(scroller).not.toContainElement(titleBars()[0] ?? null)
+    expect(scroller?.parentElement).toHaveClass("h-dvh")
+  })
+
+  it("Tab 順序上視窗按鈕排在頁面的控制項之後", async () => {
+    stubPlatform("Win32")
+    await renderHome()
+
+    const buttons = screen.getAllByRole("button")
+    expect(buttons.slice(-2).map((button) => button.getAttribute("aria-label"))).toEqual(["最小化", "關閉視窗"])
+    expect(buttons.length).toBeGreaterThan(2)
   })
 })

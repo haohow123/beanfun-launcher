@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import { FullPageDialog } from "@/components/FullPageDialog"
+import { stubPlatform } from "@/test/platform"
 
 function renderDialog() {
   render(
@@ -38,5 +39,21 @@ describe("整頁跳窗", () => {
     const close = within(dialog).getByRole("button", { name: "關閉", hidden: true })
     expect(close).toHaveAttribute("type", "submit")
     expect(close.closest("form")).toHaveAttribute("method", "dialog")
+  })
+
+  it("Windows 上跳窗裡有自己的標題列", () => {
+    stubPlatform("Win32")
+    const dialog = renderDialog()
+
+    expect(dialog.querySelectorAll(".app-titlebar")).toHaveLength(1)
+    expect(within(dialog).getByRole("button", { name: "關閉視窗", hidden: true })).toBeInTheDocument()
+  })
+
+  it("Windows 上跳窗裡第一個可聚焦的元素是它自己的關閉鈕，不是視窗按鈕", () => {
+    stubPlatform("Win32")
+    const dialog = renderDialog()
+
+    const focusable = [...dialog.querySelectorAll("button, a[href], input, select, textarea, [tabindex]")]
+    expect(focusable.map((el) => el.getAttribute("aria-label"))).toEqual(["關閉", "最小化", "關閉視窗"])
   })
 })

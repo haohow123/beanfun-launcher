@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync/atomic"
 
 	"github.com/haohow123/beanfun-launcher/internal/alertsound"
@@ -129,10 +130,12 @@ func main() {
 	readyApp.Store(app)
 
 	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:         "Beanfun Launcher",
-		Width:         480,
-		Height:        640,
-		DisableResize: true,
+		Title:               "Beanfun Launcher",
+		Width:               480,
+		Height:              640,
+		DisableResize:       true,
+		Frameless:           runtime.GOOS == "windows",
+		MaximiseButtonState: application.ButtonDisabled,
 		Mac: application.MacWindow{
 			InvisibleTitleBarHeight: 50,
 			Backdrop:                application.MacBackdropTranslucent,

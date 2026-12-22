@@ -45,3 +45,22 @@ describe("跳過 lint 的指令", () => {
     expect(bad).toEqual([])
   })
 })
+
+describe("標題列的拖曳區", () => {
+  const nativeRegion = ["app", "region"].join("-")
+  const files = sourceFiles(join(root, "src"))
+  const css = readFileSync(join(root, "src", "index.css"), "utf8")
+
+  it("原始碼不用瀏覽器原生的拖曳區屬性", () => {
+    expect(files.length).toBeGreaterThan(10)
+    expect(files.filter((file) => readFileSync(file, "utf8").includes(nativeRegion)).map((file) => file.slice(root.length))).toEqual([])
+  })
+
+  it("標題列用 Wails 的拖曳屬性", () => {
+    expect(css).toMatch(/\.app-titlebar\s*\{\s*--wails-draggable:\s*drag;\s*\}/)
+  })
+
+  it("標題列裡的按鈕、連結與 data-no-drag 不拖曳", () => {
+    expect(css).toMatch(/\.app-titlebar button,\s*\.app-titlebar a,\s*\.app-titlebar \[data-no-drag\]\s*\{\s*--wails-draggable:\s*no-drag;\s*\}/)
+  })
+})
