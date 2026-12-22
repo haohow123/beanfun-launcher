@@ -17,6 +17,16 @@ describe("標題列", () => {
     expect(controls.map((button) => button.getAttribute("type"))).toEqual(["button", "button"])
   })
 
+  it("Windows 上標題左邊有 app 圖示，按住圖示拖曳的是視窗而不是圖片", () => {
+    stubPlatform("Win32")
+    const { container } = render(<TitleBar />)
+
+    const icon = container.querySelector("img")
+    expect(icon?.nextElementSibling).toBe(screen.getByText("Beanfun Launcher"))
+    expect(icon).toHaveAttribute("draggable", "false")
+    expect(icon).toHaveAttribute("alt", "")
+  })
+
   it("Windows 上按最小化只會最小化視窗", async () => {
     stubPlatform("Win32")
     const minimise = vi.spyOn(Window, "Minimise").mockResolvedValue()
