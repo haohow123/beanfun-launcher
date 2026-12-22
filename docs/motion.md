@@ -26,6 +26,7 @@ A new animation uses these properties, not its own numbers.
 |---|---|---|
 | Account group body (`LoginGroup`) | Height grows from 0, 200ms | Height shrinks to 0, 150ms |
 | Settings page and the page under it (`App`) | The entering page fades in and rises 16px, 200ms | The leaving page disappears at once |
+| Confirm dialog (`ConfirmDialog`) | Fades in, 200ms | Fades out, 150ms |
 | Full-page dialog (`FullPageDialog`) | Slides up from the bottom edge of the window, 250ms, fully opaque; the backdrop fades in | Slides back down out of the window, 180ms; the backdrop fades out |
 
 Going back from settings is the same switch the other way: the home or

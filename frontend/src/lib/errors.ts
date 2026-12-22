@@ -1,4 +1,7 @@
 export const FRIENDLY: ReadonlyArray<readonly [string, string]> = [
+  ["reminders: tasks removed but sending stays off", "排程已移除，但「跟著 launcher」沒有打開，請到提醒設定打開"],
+  ["reminders: tasks changed since they were read", "電腦上的提醒排程剛剛有變動，這次沒有動它們。關掉這個視窗，看過目前的狀態再試一次"],
+  ["reminders: tasks need an administrator to remove", "這些排程一般權限刪不掉，這次沒有動它們"],
   ["settings: file unreadable", "設定檔目前讀不到，這次沒有存檔，請稍後再試"],
   ["no desktop user to write as", "找不到目前登入的 Windows 使用者，這次沒有存檔。請用自己的 Windows 帳號開啟 launcher"],
   ["ip temporarily blocked", "beanfun 暫時鎖定此 IP，請稍後再試"],
@@ -76,6 +79,11 @@ export function isGamePathError(err: unknown): boolean {
 export function isNoDesktopUser(err: unknown): boolean {
   const message = err instanceof Error ? err.message : String(err)
   return message.includes("no desktop user to write as")
+}
+
+export function isTasksLocked(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err)
+  return message.includes("reminders: tasks need an administrator to remove")
 }
 
 export function friendlyError(err: unknown): string {

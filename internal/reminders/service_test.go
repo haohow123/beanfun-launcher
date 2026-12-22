@@ -58,6 +58,9 @@ type world struct {
 	mu        sync.Mutex
 	times     string
 	installed bool
+	details   string
+	tasks     []string
+	onTasks   func() string
 	checkErr  error
 	refuse    bool
 	sends     []string
@@ -78,6 +81,9 @@ func (w *world) run(ctx context.Context, _ string, args ...string) (deelevate.Re
 	case slices.Contains(args, "-Status"):
 		if w.onStatus != nil {
 			w.onStatus()
+		}
+		if w.details != "" {
+			return reply(`{"ok":true,"installed":true,"tasks":2,"details":` + w.details + `}`)
 		}
 		if w.installed {
 			return reply(`{"ok":true,"installed":true,"tasks":2}`)
@@ -103,7 +109,7 @@ func (w *world) run(ctx context.Context, _ string, args ...string) (deelevate.Re
 		}
 		return reply(`{"ok":true,"channel":"windows"}`)
 	}
-	return reply(`{"ok":true,"channel":"windows"}`)
+	return w.changeTasks(args)
 }
 
 func newWorld(t *testing.T, start string, times string) *world {
@@ -255,7 +261,7 @@ func TestService_ScheduledTasksSendInstead(t *testing.T) {
 	w.beatAt(t, "2026-12-22 20:00:00")
 	w.wantSends(t)
 	o, err := w.svc.Overview()
-	if err != nil || !o.BlockedByTasks || w.svc.State() != (State{HasFile: true, Enabled: true}) {
+	if err != nil || o.Tasks.Owner != TasksOther || w.svc.State() != (State{HasFile: true, Enabled: true}) {
 		t.Fatalf("Overview = %+v, %v", o, err)
 	}
 }

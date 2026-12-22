@@ -2,7 +2,7 @@ import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tansta
 import { Events } from "@wailsio/runtime"
 import { useEffect } from "react"
 
-import { Service as RemindersService } from "@bindings/reminders"
+import { Service as RemindersService, type TaskOwner } from "@bindings/reminders"
 import { settingsStatusQueryKey } from "@/queries/settings"
 
 export const remindersStateQueryKey = ["reminders", "state"] as const
@@ -25,7 +25,7 @@ export function useRemindersOverviewQuery() {
   return useQuery({
     queryKey: remindersOverviewQueryKey,
     queryFn: () => RemindersService.Overview(),
-    enabled: state.data?.hasFile === true,
+    enabled: state.data?.hasFile === true || state.data?.scheduled === true,
   })
 }
 
@@ -49,14 +49,32 @@ async function refreshState(qc: QueryClient) {
   await qc.invalidateQueries({ queryKey: remindersStateQueryKey })
 }
 
+async function refreshStateAndOverview(qc: QueryClient) {
+  await refreshState(qc)
+  await qc.invalidateQueries({ queryKey: remindersOverviewQueryKey })
+}
+
 export function useChooseRemindersMutation() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (path: string) => RemindersService.Choose(path),
-    onSettled: async () => {
-      await refreshState(qc)
-      await qc.invalidateQueries({ queryKey: remindersOverviewQueryKey })
-    },
+    onSettled: () => refreshStateAndOverview(qc),
+  })
+}
+
+export function useInstallTasksMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (replacing: TaskOwner) => RemindersService.InstallTasks(replacing),
+    onSettled: () => refreshStateAndOverview(qc),
+  })
+}
+
+export function useRemoveTasksMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (owner: TaskOwner) => RemindersService.RemoveTasks(owner),
+    onSettled: () => refreshStateAndOverview(qc),
   })
 }
 

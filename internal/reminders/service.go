@@ -31,6 +31,8 @@ type Prefs struct {
 	FileName     string `json:"fileName,omitempty"`
 	ChosenOn     string `json:"chosenOn,omitempty"`
 	CardHidden   bool   `json:"cardHidden,omitempty"`
+	TasksVersion string `json:"tasksVersion,omitempty"`
+	TasksChange  string `json:"tasksChange,omitempty"`
 }
 
 type PrefsStore interface {
@@ -44,8 +46,9 @@ type Scheduler interface {
 }
 
 type State struct {
-	HasFile bool `json:"hasFile"`
-	Enabled bool `json:"enabled"`
+	HasFile   bool `json:"hasFile"`
+	Enabled   bool `json:"enabled"`
+	Scheduled bool `json:"scheduled"`
 
 	FileName   string `json:"fileName"`
 	ChosenOn   string `json:"chosenOn"`
@@ -53,8 +56,8 @@ type State struct {
 }
 
 type Overview struct {
-	BlockedByTasks bool        `json:"blockedByTasks"`
-	Check          CheckResult `json:"check"`
+	Tasks Tasks       `json:"tasks"`
+	Check CheckResult `json:"check"`
 }
 
 type Service struct {
@@ -66,6 +69,7 @@ type Service struct {
 	now    func() time.Time
 	spawn  func(func())
 
+	tasksMu  sync.Mutex
 	fileMu   sync.Mutex
 	switchMu sync.Mutex
 
@@ -111,6 +115,7 @@ func (s *Service) resume() {
 	if s.enabled() {
 		s.start()
 	}
+	s.spawn(s.keepTasksCurrent)
 }
 
 func (s *Service) enabled() bool {
@@ -143,6 +148,7 @@ func (s *Service) State() State {
 	return State{
 		HasFile:    s.hasFile(),
 		Enabled:    p.Enabled,
+		Scheduled:  p.TasksVersion != "" || p.TasksChange != "",
 		FileName:   p.FileName,
 		ChosenOn:   p.ChosenOn,
 		CardHidden: p.CardHidden,
@@ -180,7 +186,8 @@ func (s *Service) Overview() (Overview, error) {
 	if err := errors.Join(statusErr, checkErr); err != nil {
 		return Overview{}, err
 	}
-	o.BlockedByTasks = status.Installed
+	o.Tasks = s.describe(status)
+	o.Tasks.Stale = o.Tasks.Owner == TasksLauncher && s.outdated(o.Tasks, o.Check)
 	return o, nil
 }
 
@@ -287,7 +294,7 @@ func (s *Service) SendTest() (TestResult, error) {
 		if err != nil {
 			return TestResult{}, err
 		}
-		if !check.OK || check.Channel != ChannelWindows {
+		if (!check.OK || check.Channel != ChannelWindows) && !s.sentByOwnTasks(ctx) {
 			return TestResult{}, ErrOff
 		}
 	}

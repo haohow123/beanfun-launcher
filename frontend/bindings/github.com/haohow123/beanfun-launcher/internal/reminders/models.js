@@ -6,6 +6,59 @@
 // @ts-ignore: Unused imports
 import { Create as $Create } from "@wailsio/runtime";
 
+export class ApplyResult {
+    /**
+     * Creates a new ApplyResult instance.
+     * @param {Partial<ApplyResult>} [$$source = {}] - The source object to create the ApplyResult.
+     */
+    constructor($$source = {}) {
+        if (!("ok" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["ok"] = false;
+        }
+        if (!("errors" in $$source)) {
+            /**
+             * @member
+             * @type {string[]}
+             */
+            this["errors"] = [];
+        }
+        if (!("channel" in $$source)) {
+            /**
+             * @member
+             * @type {Channel}
+             */
+            this["channel"] = Channel.$zero;
+        }
+        if (!("tasks" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["tasks"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ApplyResult instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {ApplyResult}
+     */
+    static createFrom($$source = {}) {
+        const $$createField1_0 = $$createType0;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("errors" in $$parsedSource) {
+            $$parsedSource["errors"] = $$createField1_0($$parsedSource["errors"]);
+        }
+        return new ApplyResult(/** @type {Partial<ApplyResult>} */($$parsedSource));
+    }
+}
+
 /**
  * @readonly
  * @enum {string}
@@ -232,12 +285,12 @@ export class Overview {
      * @param {Partial<Overview>} [$$source = {}] - The source object to create the Overview.
      */
     constructor($$source = {}) {
-        if (!("blockedByTasks" in $$source)) {
+        if (!("tasks" in $$source)) {
             /**
              * @member
-             * @type {boolean}
+             * @type {Tasks}
              */
-            this["blockedByTasks"] = false;
+            this["tasks"] = (new Tasks());
         }
         if (!("check" in $$source)) {
             /**
@@ -256,8 +309,12 @@ export class Overview {
      * @returns {Overview}
      */
     static createFrom($$source = {}) {
-        const $$createField1_0 = $$createType9;
+        const $$createField0_0 = $$createType9;
+        const $$createField1_0 = $$createType10;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("tasks" in $$parsedSource) {
+            $$parsedSource["tasks"] = $$createField0_0($$parsedSource["tasks"]);
+        }
         if ("check" in $$parsedSource) {
             $$parsedSource["check"] = $$createField1_0($$parsedSource["check"]);
         }
@@ -332,6 +389,52 @@ export const PreviewKind = {
     PreviewNotices: "notices",
 };
 
+export class RemoveResult {
+    /**
+     * Creates a new RemoveResult instance.
+     * @param {Partial<RemoveResult>} [$$source = {}] - The source object to create the RemoveResult.
+     */
+    constructor($$source = {}) {
+        if (!("ok" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["ok"] = false;
+        }
+        if (!("errors" in $$source)) {
+            /**
+             * @member
+             * @type {string[]}
+             */
+            this["errors"] = [];
+        }
+        if (!("removed" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["removed"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new RemoveResult instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {RemoveResult}
+     */
+    static createFrom($$source = {}) {
+        const $$createField1_0 = $$createType0;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("errors" in $$parsedSource) {
+            $$parsedSource["errors"] = $$createField1_0($$parsedSource["errors"]);
+        }
+        return new RemoveResult(/** @type {Partial<RemoveResult>} */($$parsedSource));
+    }
+}
+
 export class State {
     /**
      * Creates a new State instance.
@@ -351,6 +454,13 @@ export class State {
              * @type {boolean}
              */
             this["enabled"] = false;
+        }
+        if (!("scheduled" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["scheduled"] = false;
         }
         if (!("fileName" in $$source)) {
             /**
@@ -385,6 +495,88 @@ export class State {
     static createFrom($$source = {}) {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new State(/** @type {Partial<State>} */($$parsedSource));
+    }
+}
+
+/**
+ * @readonly
+ * @enum {string}
+ */
+export const TaskOwner = {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero: "",
+
+    TasksNone: "none",
+    TasksLauncher: "launcher",
+    TasksOther: "other",
+};
+
+export class Tasks {
+    /**
+     * Creates a new Tasks instance.
+     * @param {Partial<Tasks>} [$$source = {}] - The source object to create the Tasks.
+     */
+    constructor($$source = {}) {
+        if (!("owner" in $$source)) {
+            /**
+             * @member
+             * @type {TaskOwner}
+             */
+            this["owner"] = TaskOwner.$zero;
+        }
+        if (!("count" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["count"] = 0;
+        }
+        if (!("times" in $$source)) {
+            /**
+             * @member
+             * @type {string[]}
+             */
+            this["times"] = [];
+        }
+        if (!("script" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["script"] = "";
+        }
+        if (!("locked" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["locked"] = false;
+        }
+        if (!("stale" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["stale"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Tasks instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {Tasks}
+     */
+    static createFrom($$source = {}) {
+        const $$createField2_0 = $$createType0;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("times" in $$parsedSource) {
+            $$parsedSource["times"] = $$createField2_0($$parsedSource["times"]);
+        }
+        return new Tasks(/** @type {Partial<Tasks>} */($$parsedSource));
     }
 }
 
@@ -447,4 +639,5 @@ const $$createType5 = Counts.createFrom;
 const $$createType6 = $Create.Nullable($$createType5);
 const $$createType7 = EventDate.createFrom;
 const $$createType8 = $Create.Array($$createType7);
-const $$createType9 = CheckResult.createFrom;
+const $$createType9 = Tasks.createFrom;
+const $$createType10 = CheckResult.createFrom;
