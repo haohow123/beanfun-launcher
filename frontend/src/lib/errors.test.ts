@@ -33,6 +33,18 @@ describe("friendlyError", () => {
     expect(friendlyError(new Error(raw))).toBe("這個音檔無法播放，請確認檔案還在，或換一個 WAV 檔")
   })
 
+  it("提醒腳本寫不進去時，說是哪個資料夾和怎麼處理，不叫人只是再試一次", () => {
+    const text = friendlyError(new Error("reminders: write scripts: open lib.ps1-1.tmp: Access is denied."))
+    expect(text).toContain("%LOCALAPPDATA%\\beanfun-launcher")
+    expect(text).toContain("改名")
+    expect(text).not.toContain("再試一次")
+  })
+
+  it("沒有桌面使用者而寫不了提醒腳本時，說的是使用者的問題", () => {
+    const text = friendlyError(new Error("reminders: write scripts: deelevate: no desktop user to write as"))
+    expect(text).toContain("找不到目前登入的 Windows 使用者")
+  })
+
   it.each([
     ["settings: not saved: rename a b: Access is denied.", "設定沒有存成功，請再試一次"],
     ["settings: not saved: deelevate: no desktop user to write as", "找不到目前登入的 Windows 使用者，這次沒有存檔。請用自己的 Windows 帳號開啟 launcher"],
