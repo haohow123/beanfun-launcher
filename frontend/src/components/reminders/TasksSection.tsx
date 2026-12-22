@@ -88,9 +88,9 @@ export function TasksSection({ overview, hasFile }: { overview: Overview | undef
       aria-labelledby="reminders-tasks-heading"
       className="flex flex-col gap-2 border-t border-dashed pt-3 outline-hidden"
     >
-      <h3 id="reminders-tasks-heading" className="text-sm font-medium">
+      <h4 id="reminders-tasks-heading" className="text-sm font-medium">
         安裝到 Windows
-      </h3>
+      </h4>
       {overview?.tasks.owner === TaskOwner.TasksLauncher ? (
         <Installed tasks={overview.tasks} check={overview.check} hasFile={hasFile} />
       ) : (

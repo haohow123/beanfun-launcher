@@ -130,3 +130,5 @@ afterEach(() => {
   cleanup()
   vi.resetAllMocks()
 })
+
+Element.prototype.scrollIntoView = vi.fn()

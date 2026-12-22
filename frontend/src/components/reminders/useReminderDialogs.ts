@@ -2,10 +2,10 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useSetAtom } from "jotai"
 
 import { refreshOnOpen } from "@/queries/reminders"
-import { manageVisitAtom, type TasksDialogKind, tasksDialogAtom, upcomingVisitAtom } from "@/state/reminders"
+import { type TasksDialogKind, tasksDialogAtom, upcomingVisitAtom } from "@/state/reminders"
+import { openSettingsSectionAtom } from "@/state/settings"
 
 export const UPCOMING_DIALOG_ID = "reminders-upcoming"
-export const MANAGE_DIALOG_ID = "reminders-manage"
 export const TASKS_DIALOG_ID = "reminders-tasks"
 export const TASKS_SECTION_ID = "reminders-tasks-section"
 
@@ -16,25 +16,20 @@ function findDialog(id: string): HTMLDialogElement | null {
 export function useReminderDialogs() {
   const qc = useQueryClient()
   const setUpcomingVisit = useSetAtom(upcomingVisitAtom)
-  const setManageVisit = useSetAtom(manageVisitAtom)
+  const openSettingsSection = useSetAtom(openSettingsSectionAtom)
   const setTasksDialog = useSetAtom(tasksDialogAtom)
 
-  function show(id: string, setVisit: typeof setUpcomingVisit) {
-    const dialog = findDialog(id)
+  function openUpcoming() {
+    const dialog = findDialog(UPCOMING_DIALOG_ID)
     if (!dialog || dialog.open) return
-    setVisit((visits) => visits + 1)
+    setUpcomingVisit((visits) => visits + 1)
     refreshOnOpen(qc)
     dialog.showModal()
   }
 
-  function openUpcoming() {
-    if (findDialog(UPCOMING_DIALOG_ID)?.open) findDialog(MANAGE_DIALOG_ID)?.close()
-    else show(UPCOMING_DIALOG_ID, setUpcomingVisit)
-  }
-
   function openManage() {
-    if (findDialog(MANAGE_DIALOG_ID)?.open) findDialog(UPCOMING_DIALOG_ID)?.close()
-    else show(MANAGE_DIALOG_ID, setManageVisit)
+    findDialog(UPCOMING_DIALOG_ID)?.close()
+    openSettingsSection("reminders")
   }
 
   function openTasks(kind: TasksDialogKind) {

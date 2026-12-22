@@ -7,7 +7,14 @@ import { Service as SettingsService } from "@bindings/settings"
 import { SettingsPage } from "@/pages/SettingsPage"
 import { alertSoundOptionsQueryKey, alertSoundSelectedQueryKey } from "@/queries/alertSound"
 import { gamePathQueryKey } from "@/queries/gamePath"
+import { openSectionsAtom } from "@/state/settings"
 import { renderWithProviders } from "@/test/render"
+
+function renderSettings() {
+  const view = renderWithProviders(<SettingsPage />)
+  act(() => view.store.set(openSectionsAtom, { appearance: true, "game-path": true, reminders: true, "alert-sound": true }))
+  return view
+}
 
 const meta = () => document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')!
 
@@ -19,12 +26,12 @@ describe("外觀", () => {
   afterEach(() => meta().remove())
 
   it("預設選系統", async () => {
-    renderWithProviders(<SettingsPage />)
+    renderSettings()
     await waitFor(() => expect(screen.getByRole("radio", { name: "系統" })).toBeChecked())
   })
 
   it("選深色會馬上套用並存檔", async () => {
-    const { user } = renderWithProviders(<SettingsPage />)
+    const { user } = renderSettings()
     await waitFor(() => expect(screen.getByRole("radio", { name: "系統" })).toBeChecked())
     await user.click(screen.getByRole("radio", { name: "深色" }))
     expect(meta().content).toBe("dark")
@@ -34,7 +41,7 @@ describe("外觀", () => {
 
   it("存檔失敗就換回原本的外觀並顯示錯誤", async () => {
     vi.mocked(SettingsService.SetAppearance).mockRejectedValueOnce(new Error("disk full"))
-    const { user } = renderWithProviders(<SettingsPage />)
+    const { user } = renderSettings()
     await waitFor(() => expect(screen.getByRole("radio", { name: "系統" })).toBeChecked())
     await user.click(screen.getByRole("radio", { name: "淺色" }))
     await waitFor(() => expect(meta().content).toBe("light dark"))
@@ -51,7 +58,7 @@ describe("遊戲位置", () => {
   }
 
   it("輸入框有「遊戲位置」的標籤，而且不檢查拼字", async () => {
-    renderWithProviders(<SettingsPage />)
+    renderSettings()
     const input = await screen.findByLabelText("遊戲位置")
     expect(input).toHaveAttribute("spellcheck", "false")
   })
@@ -59,7 +66,7 @@ describe("遊戲位置", () => {
   it("按 Enter 會存檔，接著離開輸入框不會再存一次", async () => {
     const pending = deferred()
     vi.mocked(LauncherService.SetGamePath).mockReturnValue(pending.promise as never)
-    const { user } = renderWithProviders(<SettingsPage />)
+    const { user } = renderSettings()
     const input = await screen.findByLabelText("遊戲位置")
 
     await user.type(input, "D:\\Games\\MapleStory.exe{Enter}")
@@ -77,7 +84,7 @@ describe("遊戲位置", () => {
     vi.mocked(LauncherService.SetGamePath)
       .mockReturnValueOnce(first.promise as never)
       .mockReturnValueOnce(second.promise as never)
-    const { user } = renderWithProviders(<SettingsPage />)
+    const { user } = renderSettings()
     const input = await screen.findByLabelText("遊戲位置")
 
     await user.type(input, "D:\\A.exe{Enter}")
@@ -95,7 +102,7 @@ describe("遊戲位置", () => {
   })
 
   it("離開輸入框一樣會存檔", async () => {
-    const { user } = renderWithProviders(<SettingsPage />)
+    const { user } = renderSettings()
     const input = await screen.findByLabelText("遊戲位置")
 
     await user.type(input, "D:\\Games\\MapleStory.exe")
@@ -106,7 +113,7 @@ describe("遊戲位置", () => {
   })
 
   it("內容沒變時按 Enter 不會存檔", async () => {
-    const { user } = renderWithProviders(<SettingsPage />)
+    const { user } = renderSettings()
     const input = await screen.findByLabelText("遊戲位置")
 
     await user.type(input, "{Enter}")
@@ -116,7 +123,7 @@ describe("遊戲位置", () => {
 
   it("提示音清單是有名稱的 fieldset", async () => {
     vi.mocked(AlertSoundService.Options).mockResolvedValue([new Option({ sound: new Sound({ kind: "none" }), label: "不播放", group: "none" })])
-    renderWithProviders(<SettingsPage />)
+    renderSettings()
 
     expect(await screen.findByRole("group", { name: "伺服器開機提示音" })).toBeVisible()
   })
@@ -125,7 +132,7 @@ describe("遊戲位置", () => {
 describe("遊戲位置讀取失敗", () => {
   it("第一次就讀不到時顯示錯誤和重試，輸入框不顯示找不到遊戲", async () => {
     vi.mocked(LauncherService.GamePath).mockRejectedValue(new Error("boom"))
-    const { user } = renderWithProviders(<SettingsPage />)
+    const { user } = renderSettings()
 
     expect(await screen.findByText(/讀不到遊戲位置/)).toHaveAttribute("role", "alert")
     expect(screen.getByLabelText("遊戲位置")).toHaveAttribute("placeholder", "")
@@ -139,14 +146,14 @@ describe("遊戲位置讀取失敗", () => {
 
   it("還在讀取時輸入框不顯示找不到遊戲", async () => {
     vi.mocked(LauncherService.GamePath).mockReturnValue(new Promise(() => undefined) as never)
-    renderWithProviders(<SettingsPage />)
+    renderSettings()
 
     expect(await screen.findByLabelText("遊戲位置")).toHaveAttribute("placeholder", "")
   })
 
   it("已有資料時重新讀取失敗，保留原本的路徑並提示可以重試", async () => {
     vi.mocked(LauncherService.GamePath).mockResolvedValue(new GamePathInfo({ setting: "D:\\Maple\\MapleStory.exe", check: new GameCheck({ ok: true }) }))
-    const { queryClient } = renderWithProviders(<SettingsPage />)
+    const { queryClient } = renderSettings()
     await waitFor(() => expect(screen.getByLabelText("遊戲位置")).toHaveValue("D:\\Maple\\MapleStory.exe"))
 
     vi.mocked(LauncherService.GamePath).mockRejectedValue(new Error("boom"))
@@ -164,7 +171,7 @@ describe("提示音讀取失敗", () => {
 
   it("清單第一次就讀不到時顯示錯誤和重試", async () => {
     vi.mocked(AlertSoundService.Options).mockRejectedValue(new Error("boom"))
-    const { user } = renderWithProviders(<SettingsPage />)
+    const { user } = renderSettings()
 
     const alert = await screen.findByText(/讀不到提示音：/)
     expect(alert).toHaveAttribute("role", "alert")
@@ -178,7 +185,7 @@ describe("提示音讀取失敗", () => {
   it("讀不到目前選的提示音時在清單上方說明，按重試會選回來", async () => {
     vi.mocked(AlertSoundService.Options).mockResolvedValue([silent])
     vi.mocked(AlertSoundService.Selected).mockRejectedValue(new Error("boom"))
-    const { user } = renderWithProviders(<SettingsPage />)
+    const { user } = renderSettings()
 
     const message = await screen.findByText(/讀不到目前選的提示音：/)
     expect(message).toHaveAttribute("role", "alert")
@@ -194,7 +201,7 @@ describe("提示音讀取失敗", () => {
   it("清單和目前選的都讀不到時只顯示一則錯誤", async () => {
     vi.mocked(AlertSoundService.Options).mockRejectedValue(new Error("boom"))
     vi.mocked(AlertSoundService.Selected).mockRejectedValue(new Error("boom"))
-    renderWithProviders(<SettingsPage />)
+    renderSettings()
 
     expect(await screen.findByText(/讀不到提示音：/)).toBeVisible()
     expect(screen.queryByText(/讀不到目前選的提示音/)).toBeNull()
@@ -203,7 +210,7 @@ describe("提示音讀取失敗", () => {
   it("已有清單時重新讀取失敗，清單留著，重試會兩個都重讀", async () => {
     vi.mocked(AlertSoundService.Options).mockResolvedValue([silent])
     vi.mocked(AlertSoundService.Selected).mockResolvedValue(new Selection({ sound: new Sound({ kind: "none" }) }))
-    const { user, queryClient } = renderWithProviders(<SettingsPage />)
+    const { user, queryClient } = renderSettings()
     await waitFor(() => expect(screen.getByRole("radio", { name: "不播放" })).toBeChecked())
 
     vi.mocked(AlertSoundService.Options).mockRejectedValue(new Error("boom"))
@@ -229,7 +236,7 @@ describe("提示音讀取失敗", () => {
   it("只有目前選的提示音重新讀取失敗時也會提示", async () => {
     vi.mocked(AlertSoundService.Options).mockResolvedValue([silent])
     vi.mocked(AlertSoundService.Selected).mockResolvedValue(new Selection({ sound: new Sound({ kind: "none" }) }))
-    const { queryClient } = renderWithProviders(<SettingsPage />)
+    const { queryClient } = renderSettings()
     await waitFor(() => expect(screen.getByRole("radio", { name: "不播放" })).toBeChecked())
 
     vi.mocked(AlertSoundService.Selected).mockRejectedValue(new Error("boom"))
@@ -239,5 +246,60 @@ describe("提示音讀取失敗", () => {
 
     expect(await screen.findByText(/提示音讀取失敗/)).toBeVisible()
     expect(screen.getByRole("radio", { name: "不播放" })).toBeChecked()
+  })
+})
+
+describe("收合的區塊", () => {
+  function headerOf(title: string) {
+    return within(screen.getByRole("heading", { name: title }).closest("summary")!)
+  }
+
+  it("預設全部收合，標題列寫目前的設定", async () => {
+    vi.mocked(SettingsService.Appearance).mockResolvedValue("dark")
+    vi.mocked(LauncherService.GamePath).mockResolvedValue(new GamePathInfo({ setting: "D:\\M.exe", check: new GameCheck({ ok: true }) }))
+    renderWithProviders(<SettingsPage />)
+
+    expect(await headerOf("外觀").findByText("深色")).toBeVisible()
+    expect(await headerOf("遊戲位置").findByText("自訂位置")).toBeVisible()
+    expect(screen.getByRole("radio", { name: "深色" })).not.toBeVisible()
+  })
+
+  it("有問題時標題列改寫警告", async () => {
+    vi.mocked(LauncherService.GamePath).mockResolvedValue(new GamePathInfo({ check: new GameCheck({ ok: false }) }))
+    vi.mocked(AlertSoundService.Selected).mockResolvedValue(new Selection({ sound: new Sound({ kind: "custom", path: "D:\\a.wav" }), missing: true }))
+    renderWithProviders(<SettingsPage />)
+
+    expect(await headerOf("遊戲位置").findByText("找不到遊戲")).toBeVisible()
+    expect(await headerOf("伺服器開機提示音").findByText("找不到音檔")).toBeVisible()
+  })
+
+  it("點標題展開，再點一次收合", async () => {
+    const { user } = renderWithProviders(<SettingsPage />)
+    const title = screen.getByRole("heading", { name: "外觀" })
+
+    await user.click(title)
+    expect(await screen.findByRole("radio", { name: "深色" })).toBeVisible()
+    await user.click(title)
+    await waitFor(() => expect(screen.getByRole("radio", { name: "深色" })).not.toBeVisible())
+  })
+
+  it("改了遊戲位置就收合，一樣會存檔", async () => {
+    const { user } = renderSettings()
+    await user.type(await screen.findByLabelText("遊戲位置"), "D:\\Games\\MapleStory.exe")
+    screen.getByRole("heading", { name: "遊戲位置" }).closest<HTMLElement>("summary")!.focus()
+
+    await waitFor(() => expect(LauncherService.SetGamePath).toHaveBeenCalledWith("D:\\Games\\MapleStory.exe"))
+  })
+
+  it("返回時路徑存不起來，會展開遊戲位置並回到輸入框", async () => {
+    vi.mocked(LauncherService.SetGamePath).mockRejectedValue(new Error("disk full"))
+    const { user, store } = renderSettings()
+    const input = await screen.findByLabelText("遊戲位置")
+    await user.type(input, "D:\\A.exe")
+    act(() => store.set(openSectionsAtom, {}))
+    await user.click(screen.getByRole("button", { name: "返回" }))
+
+    await waitFor(() => expect(input).toHaveFocus())
+    expect(input).toBeVisible()
   })
 })

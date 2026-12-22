@@ -1,17 +1,20 @@
 import { Dialogs } from "@wailsio/runtime"
 import { useAtomValue, useSetAtom } from "jotai"
-import { Play, Plus, TriangleAlert, X } from "lucide-react"
+import { ChevronLeft, Play, Plus, TriangleAlert, X } from "lucide-react"
 import { type FocusEvent, type ReactNode, type SyntheticEvent, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 
 import { type Option, type Sound } from "@bindings/alertsound"
 import { AppShell } from "@/components/layout/AppShell"
 import { LoadError } from "@/components/LoadError"
-import { useReminderDialogs } from "@/components/reminders/useReminderDialogs"
+import { REMINDER_CARD_ID } from "@/components/reminders/ReminderCard"
+import { RemindersSettings } from "@/components/reminders/RemindersSettings"
+import { sectionHeadingId, SettingsSection } from "@/components/settings/SettingsSection"
 import { StaleHint } from "@/components/StaleHint"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { friendlyError, friendlyGameCheckProblem, friendlyGameCheckWarning, isDialogCancelled } from "@/lib/errors"
+import { type SectionValue, warning } from "@/lib/sectionValue"
 import {
   noteDialogCancelled,
   sameSound,
@@ -24,7 +27,7 @@ import {
 } from "@/queries/alertSound"
 import { useGamePathQuery, useSetGamePathMutation, useTestGamePathMutation } from "@/queries/gamePath"
 import { type Appearance, useAppearanceQuery, useSetAppearanceMutation } from "@/queries/settings"
-import { settingsOpenAtom, settingsOpenerAtom } from "@/state/settings"
+import { openSettingsSectionAtom, settingsOpenAtom, settingsOpenerAtom, settingsTargetAtom } from "@/state/settings"
 
 const APPEARANCES: { value: Appearance; label: string }[] = [
   { value: "light", label: "淺色" },
@@ -42,13 +45,15 @@ const GROUP_LABELS: Record<string, string> = {
 }
 
 function focusOnMount(el: HTMLElement | null) {
-  el?.focus()
+  el?.focus({ preventScroll: true })
+  el?.closest(".page")?.scrollIntoView({ block: "start" })
 }
 
 export function SettingsPage() {
   const setSettingsOpen = useSetAtom(settingsOpenAtom)
   const opener = useAtomValue(settingsOpenerAtom)
-  const { openManage } = useReminderDialogs()
+  const target = useAtomValue(settingsTargetAtom)
+  const openSettingsSection = useSetAtom(openSettingsSectionAtom)
   const options = useAlertSoundOptionsQuery()
   const selected = useAlertSoundSelectedQuery()
   const [lastError, setLastError] = useState<string>()
@@ -59,7 +64,8 @@ export function SettingsPage() {
   const removeCustomMutation = useRemoveCustomAlertSoundMutation({ onError: onMutationError })
 
   const gamePath = useGamePathQuery()
-  const gamePathSectionRef = useRef<HTMLElement>(null)
+  const gamePathSectionRef = useRef<HTMLDivElement>(null)
+  const gamePathInputRef = useRef<HTMLInputElement>(null)
   const [gamePathInput, setGamePathInput] = useState<string>()
   const [gamePathError, setGamePathError] = useState<string>()
   const savedGamePath = gamePath.data?.setting ?? ""
@@ -81,12 +87,17 @@ export function SettingsPage() {
         await setGamePathMutation.mutateAsync(trimmed)
         setGamePathInput(undefined)
       } catch (err) {
-        setGamePathError(friendlyError(err))
+        flushSync(() => {
+          setGamePathError(friendlyError(err))
+          openSettingsSection("game-path")
+        })
+        gamePathInputRef.current?.focus()
         return
       }
     }
     flushSync(() => setSettingsOpen(false))
     if (opener?.isConnected) opener.focus()
+    else if (target === "reminders") document.getElementById(REMINDER_CARD_ID)?.focus()
   }
 
   function selectSound(snd: Sound) {
@@ -337,18 +348,40 @@ export function SettingsPage() {
     )
   }
 
+  function appearanceValue(): SectionValue {
+    if (appearanceError) return warning("沒有存檔")
+    return { text: APPEARANCES.find(({ value }) => value === appearance.data)?.label ?? "" }
+  }
+
+  function gamePathSummary(): SectionValue {
+    if (gamePathError) return warning("路徑沒有存檔")
+    if (gamePath.isLoadingError) return warning("讀不到設定")
+    if (!gamePath.data) return { text: "讀取中…" }
+    if (!gamePath.data.check.ok) return warning("找不到遊戲")
+    if (isEnvGamePath) return { text: "環境變數指定" }
+    return { text: savedGamePath ? "自訂位置" : "自動偵測" }
+  }
+
+  function alertSoundValue(): SectionValue {
+    if (options.isLoadingError || selected.isLoadingError) return warning("讀不到設定")
+    if (!options.data || !selected.data) return { text: "讀取中…" }
+    if (selected.data.missing) return warning("找不到音檔")
+    return { text: options.data.find((opt) => isChecked(opt.sound))?.label ?? "" }
+  }
+
   return (
     <AppShell mainClassName="flex-col items-stretch p-0">
-      <div className="flex items-center gap-2 border-b p-4">
-        <Button variant="ghost" size="sm" ref={focusOnMount} onClick={goBack}>
-          ← 返回
+      <div className="sticky top-0 z-10 flex items-center gap-2 border-b bg-background px-4 py-3">
+        <Button variant="outline" size="sm" ref={target ? undefined : focusOnMount} onClick={goBack}>
+          <ChevronLeft />
+          返回
         </Button>
         <h1 className="text-base font-semibold">設定</h1>
       </div>
 
-      <section className="border-b p-4">
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-medium">外觀</legend>
+      <SettingsSection id="appearance" title="外觀" value={appearanceValue()}>
+        <fieldset>
+          <legend className="sr-only">外觀</legend>
           <div className="grid grid-cols-3 gap-1 rounded-lg border border-rim bg-slot p-1">
             {APPEARANCES.map(({ value, label }) => (
               <label
@@ -371,96 +404,83 @@ export function SettingsPage() {
             ))}
           </div>
         </fieldset>
-        {appearanceError && <p className="mt-2 text-xs text-destructive">{appearanceError}</p>}
-      </section>
+        {appearanceError && <p className="text-xs text-destructive">{appearanceError}</p>}
+      </SettingsSection>
 
-      <section ref={gamePathSectionRef} className="flex flex-col gap-2 border-b p-4">
-        <div>
-          <h2 className="text-sm font-medium">
-            <label htmlFor="game-path-input">遊戲位置</label>
-          </h2>
+      <SettingsSection id="game-path" title="遊戲位置" value={gamePathSummary()}>
+        <div ref={gamePathSectionRef} className="flex flex-col gap-2">
           <p id="game-path-hint" className="text-xs text-muted-foreground">
             自訂 MapleStory.exe 的位置，留空則自動偵測
           </p>
-        </div>
 
-        {gamePath.isRefetchError && <StaleHint subject="遊戲位置" isFetching={gamePath.isFetching} onRetry={retryGamePath} />}
-        {gamePath.isLoadingError && (
-          <div className="flex items-center gap-1">
-            <p role="alert" className="min-w-0 text-xs text-destructive">
-              讀不到遊戲位置：{friendlyError(gamePath.error)}
-            </p>
-            <Button variant="outline" size="xs" className="shrink-0" onClick={retryGamePath}>
-              重試
-            </Button>
-          </div>
-        )}
-
-        <form className="flex items-center gap-2" onSubmit={handleGamePathSubmit}>
-          <input
-            id="game-path-input"
-            type="text"
-            spellCheck={false}
-            aria-describedby="game-path-hint"
-            className="slot h-7 flex-1 px-2 text-sm outline-none placeholder:text-muted-foreground"
-            value={gamePathValue}
-            placeholder={gamePathPlaceholder()}
-            disabled={isEnvGamePath}
-            onChange={(e) => {
-              testGamePathMutation.reset()
-              setGamePathInput(e.target.value)
-            }}
-            onBlur={handleGamePathBlur}
-          />
-          <Button type="button" variant="outline" size="sm" disabled={isEnvGamePath || setGamePathMutation.isPending} onClick={handleBrowseGamePath}>
-            瀏覽…
-          </Button>
-          {savedGamePath && (
-            <Button type="button" variant="ghost" size="sm" disabled={isEnvGamePath || setGamePathMutation.isPending} onClick={handleClearGamePath}>
-              清除
-            </Button>
+          {gamePath.isRefetchError && <StaleHint subject="遊戲位置" isFetching={gamePath.isFetching} onRetry={retryGamePath} />}
+          {gamePath.isLoadingError && (
+            <div className="flex items-center gap-1">
+              <p role="alert" className="min-w-0 text-xs text-destructive">
+                讀不到遊戲位置：{friendlyError(gamePath.error)}
+              </p>
+              <Button variant="outline" size="xs" className="shrink-0" onClick={retryGamePath}>
+                重試
+              </Button>
+            </div>
           )}
-        </form>
 
-        {renderGamePathEnvNotice()}
-
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" disabled={testGamePathMutation.isPending || setGamePathMutation.isPending} onClick={handleTestGamePath}>
-            {testGamePathMutation.isPending ? "測試中…" : "測試"}
-          </Button>
-          <div aria-live="polite">{renderGamePathTestResult()}</div>
-        </div>
-
-        {gamePathError && (
-          <div className="flex items-center gap-2">
-            <p role="alert" className="text-xs text-destructive">
-              {gamePathError}
-            </p>
-            {gamePathInput !== undefined && (
-              <Button variant="ghost" size="sm" onClick={handleRestoreGamePath}>
-                還原
+          <form className="flex items-center gap-2" onSubmit={handleGamePathSubmit}>
+            <input
+              ref={gamePathInputRef}
+              type="text"
+              spellCheck={false}
+              aria-labelledby={sectionHeadingId("game-path")}
+              aria-describedby="game-path-hint"
+              className="slot h-7 flex-1 px-2 text-sm outline-none placeholder:text-muted-foreground"
+              value={gamePathValue}
+              placeholder={gamePathPlaceholder()}
+              disabled={isEnvGamePath}
+              onChange={(e) => {
+                testGamePathMutation.reset()
+                setGamePathInput(e.target.value)
+              }}
+              onBlur={handleGamePathBlur}
+            />
+            <Button type="button" variant="outline" size="sm" disabled={isEnvGamePath || setGamePathMutation.isPending} onClick={handleBrowseGamePath}>
+              瀏覽…
+            </Button>
+            {savedGamePath && (
+              <Button type="button" variant="ghost" size="sm" disabled={isEnvGamePath || setGamePathMutation.isPending} onClick={handleClearGamePath}>
+                清除
               </Button>
             )}
+          </form>
+
+          {renderGamePathEnvNotice()}
+
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" disabled={testGamePathMutation.isPending || setGamePathMutation.isPending} onClick={handleTestGamePath}>
+              {testGamePathMutation.isPending ? "測試中…" : "測試"}
+            </Button>
+            <div aria-live="polite">{renderGamePathTestResult()}</div>
           </div>
-        )}
-        {renderGamePathEffectiveHint()}
-      </section>
 
-      <section className="flex items-center gap-3 border-b p-4">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-medium">遊戲重置提醒</h2>
-          <p className="text-xs text-muted-foreground">每天整理待辦，活動到點提醒你</p>
+          {gamePathError && (
+            <div className="flex items-center gap-2">
+              <p role="alert" className="text-xs text-destructive">
+                {gamePathError}
+              </p>
+              {gamePathInput !== undefined && (
+                <Button variant="ghost" size="sm" onClick={handleRestoreGamePath}>
+                  還原
+                </Button>
+              )}
+            </div>
+          )}
+          {renderGamePathEffectiveHint()}
         </div>
-        <Button variant="outline" size="sm" aria-label="設定遊戲重置提醒" onClick={openManage}>
-          設定
-        </Button>
-      </section>
+      </SettingsSection>
 
-      <section className="flex flex-col gap-2 p-4">
-        <div>
-          <h2 className="text-sm font-medium">伺服器開機提示音</h2>
-          <p className="text-xs text-muted-foreground">伺服器從關閉變成開啟時播放</p>
-        </div>
+      <RemindersSettings />
+
+      <SettingsSection id="alert-sound" title="伺服器開機提示音" value={alertSoundValue()}>
+        <p className="text-xs text-muted-foreground">伺服器從關閉變成開啟時播放</p>
 
         {(options.isRefetchError || selected.isRefetchError) && (
           <StaleHint subject="提示音" isFetching={options.isFetching || selected.isFetching} onRetry={retryAlertSound} />
@@ -487,7 +507,7 @@ export function SettingsPage() {
         </div>
 
         {lastError && <p className="text-xs text-destructive">{lastError}</p>}
-      </section>
+      </SettingsSection>
     </AppShell>
   )
 }

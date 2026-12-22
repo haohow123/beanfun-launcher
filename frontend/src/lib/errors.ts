@@ -1,5 +1,5 @@
 export const FRIENDLY: ReadonlyArray<readonly [string, string]> = [
-  ["reminders: tasks removed but sending stays off", "排程已移除，但「跟著 launcher」沒有打開，請到提醒設定打開"],
+  ["reminders: tasks removed but sending stays off", "排程已移除，但「跟著 launcher」沒有打開，請到設定的「遊戲重置提醒」打開"],
   ["reminders: tasks changed since they were read", "電腦上的提醒排程剛剛有變動，這次沒有動它們。關掉這個視窗，看過目前的狀態再試一次"],
   ["reminders: tasks need an administrator to remove", "這些排程一般權限刪不掉，這次沒有動它們"],
   ["settings: file unreadable", "設定檔目前讀不到，這次沒有存檔，請稍後再試"],
