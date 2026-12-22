@@ -167,6 +167,12 @@ content. `SyncScripts` writes them to
 - Not next to the launcher or in a temporary folder: scheduled tasks point
   at this path, and must keep working when the launcher is moved or deleted.
 
+When the folder cannot be written, for example because it is a link to a
+folder the user has no rights to, the screen names the folder and asks the
+user to rename it, not to delete it: it also holds the copy of
+`reminders.json` and what the scheduled tasks read. The next action that
+runs a script writes the folder again, so the launcher need not restart.
+
 `TestSyncScripts_ListsEveryEmbeddedScript` fails when a new module version
 embeds a script `scriptNames` does not list.
 
