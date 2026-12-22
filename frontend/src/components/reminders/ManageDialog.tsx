@@ -3,7 +3,7 @@ import { useAtomValue } from "jotai"
 import { ChevronRight, TriangleAlert } from "lucide-react"
 import { useId, useState } from "react"
 
-import { Channel, type Overview, type State } from "@bindings/reminders"
+import { Channel, type CheckResult, type Overview, type State } from "@bindings/reminders"
 import { FullPageDialog } from "@/components/FullPageDialog"
 import { LoadError } from "@/components/LoadError"
 import { ReminderProblems } from "@/components/reminders/ReminderNotice"
@@ -114,7 +114,14 @@ function CurrentFile({ state, overview, file }: { state: State; overview: Overvi
       <div className="flex items-center gap-2">
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="text-sm break-words">{state.fileName || "reminders.json"}</span>
-          <span className="text-xs text-pretty text-muted-foreground">{fileSummary(state, check)}</span>
+          <span className="text-xs text-pretty text-muted-foreground">
+            {fileSummary(state, check).map((part, index, parts) => (
+              <span key={part} className="inline-block">
+                {part}
+                {index < parts.length - 1 && "・"}
+              </span>
+            ))}
+          </span>
         </div>
         <Button variant="outline" size="sm" focusableWhenDisabled disabled={file.isBusy} className="data-disabled:opacity-50" onClick={file.pick}>
           {file.isChecking ? "檢查中…" : "重新選擇…"}
@@ -122,7 +129,7 @@ function CurrentFile({ state, overview, file }: { state: State; overview: Overvi
       </div>
       <ChooseError error={file.error} />
       {check?.ok === false && (
-        <ReminderProblems title={`目前的設定檔有 ${check.errors.length} 個問題，提醒不會發送`} errors={check.errors}>
+        <ReminderProblems title={`目前的設定檔有 ${check.errors.length} 個問題，launcher 不會發送`} errors={check.errors}>
           到網頁修正後重新下載，再選一次。
         </ReminderProblems>
       )}
@@ -158,12 +165,12 @@ function SendingSection({ state, overview }: { state: State; overview: Overview 
   return (
     <section className={cn(sectionClass, "gap-3", !state.hasFile && "opacity-50")}>
       <h2 className="text-sm font-semibold">發送方式</h2>
-      <div className="flex items-center gap-3">
+      <div className="relative flex items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <label htmlFor={switchId} className="text-sm font-medium">
+          <label htmlFor={switchId} className={cn("text-sm font-medium after:absolute after:inset-0", state.hasFile && "cursor-pointer")}>
             跟著 launcher
           </label>
-          <span id={hintId} className="text-xs text-pretty text-muted-foreground">
+          <span id={hintId} className={cn("text-xs text-pretty", overview?.blockedByTasks ? "text-warning" : "text-muted-foreground")}>
             {sendingHint(enabled, overview?.blockedByTasks ?? false)}
           </span>
         </div>
@@ -199,9 +206,12 @@ function testOutcome(test: TestMutation): { text: string; className: string } {
   return { text: "已送出。右下角應該會跳出通知；沒看到的話，檢查 Windows 的通知設定和專注模式。", className: "text-success" }
 }
 
-function testHint(isWindows: boolean, enabled: boolean): string {
-  if (isWindows) return "在這台電腦跳 Windows 通知"
-  if (!enabled) return "開啟「跟著 launcher」後才能測試"
+function testHint(state: State, check: CheckResult | undefined): string {
+  if (!state.hasFile) return "選擇設定檔後才能測試"
+  if (!check) return ""
+  if (!check.ok) return "設定檔沒有問題後才能測試"
+  if (check.channel === Channel.ChannelWindows) return "在這台電腦跳 Windows 通知"
+  if (!state.enabled) return "開啟「跟著 launcher」後才能測試"
   return "會發到 Discord 頻道，頻道裡的人都看得到"
 }
 
@@ -211,21 +221,21 @@ function TestSection({ state, overview, test }: { state: State; overview: Overvi
   const outcome = testOutcome(test)
   const idleLabel = isWindows ? "跳一則測試通知" : "發送測試訊息"
   return (
-    <section className={cn(sectionClass, "gap-2", !state.hasFile && "opacity-50")}>
+    <section className={cn(sectionClass, !state.hasFile && "opacity-50")}>
       <div className="flex items-center gap-2">
         <Button
           variant="outline"
           size="sm"
           focusableWhenDisabled={test.isPending}
           disabled={!isReady || test.isPending}
-          className="data-disabled:opacity-50"
+          className={state.hasFile ? "data-disabled:opacity-50" : "disabled:opacity-100 data-disabled:opacity-100"}
           onClick={() => test.mutate()}
         >
           {test.isPending ? "送出中…" : idleLabel}
         </Button>
-        <span className="min-w-0 text-xs text-muted-foreground">{testHint(isWindows, state.enabled)}</span>
+        <span className="min-w-0 text-xs text-muted-foreground">{testHint(state, overview?.check)}</span>
       </div>
-      <p aria-live="polite" className={cn("text-xs text-pretty empty:hidden", outcome.className)}>
+      <p aria-live="polite" className={cn("text-xs text-pretty not-empty:mt-2", outcome.className)}>
         {outcome.text}
       </p>
     </section>

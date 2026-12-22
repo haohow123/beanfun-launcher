@@ -20,7 +20,7 @@ const DATES_SHOWN = 3
 function StripLink({ children }: { children: ReactNode }) {
   const { openManage } = useReminderDialogs()
   return (
-    <Button variant="link" size="xs" className="h-auto rounded-sm px-0 text-inherit underline" onClick={openManage}>
+    <Button variant="link" size="xs" className="-my-1 h-6 rounded-sm px-0 text-inherit underline" onClick={openManage}>
       {children}
     </Button>
   )
@@ -35,7 +35,7 @@ function EventDates({ dates, today, highlightFirst }: { dates: EventDate[]; toda
           className={cn("grid grid-cols-[128px_minmax(0,1fr)] items-baseline gap-2", highlightFirst && index === 0 ? "text-foreground" : "text-dim")}
         >
           <dt className="font-display text-xs font-semibold tabular-nums">{[dayTag(date, today), dayLabel(date)].filter(Boolean).join(" ")}</dt>
-          <dd className="text-sm break-words">{note}</dd>
+          <dd className="min-h-5 text-sm break-words">{note}</dd>
         </div>
       ))}
     </dl>
@@ -84,7 +84,7 @@ function DayBlock({ day, entries, today }: { day: string; entries: PreviewEntry[
   const tag = dayTag(day, today)
   return (
     <div className="flex flex-col gap-1">
-      <h3 className="flex items-center gap-1.5 text-xs font-semibold">
+      <h3 className="flex items-baseline gap-1.5 text-xs font-semibold">
         {tag && <span className="rounded-full bg-highlight px-1.5 leading-[18px] text-on-highlight">{tag}</span>}
         <span className="font-display tabular-nums">{dayLabel(day)}</span>
       </h3>
@@ -165,7 +165,15 @@ function Week({ check, today }: { check: CheckResult; today: string }) {
 }
 
 function StatusStrip({ enabled, blockedByTasks, channel }: { enabled: boolean; blockedByTasks: boolean; channel: Channel }) {
-  if (blockedByTasks) return <ReminderNotice>{TASKS_SEND_TEXT}</ReminderNotice>
+  if (blockedByTasks) {
+    return (
+      <ReminderNotice>
+        <TriangleAlert className="size-3.5 shrink-0" />
+        <span className="min-w-0 flex-1">{TASKS_SEND_TEXT}</span>
+        <StripLink>到設定處理</StripLink>
+      </ReminderNotice>
+    )
+  }
   if (!enabled) {
     return (
       <ReminderNotice>
@@ -208,15 +216,15 @@ function UpcomingContent() {
           <Week check={check} today={dayOf(overview.dataUpdatedAt)} />
           {!blockedByTasks && (
             <p className="text-xs text-pretty text-muted-foreground">
-              跟著 launcher：launcher 開著時才會發，關掉的這段時間不會發。錯過的提醒之後不會補發，只有當天的
-              {pollName(check.channel)}會在 launcher 開啟後補發一次。時間依這台電腦的時鐘。
+              跟著 launcher：launcher 開著時才會發，關掉的這段時間不會發。錯過的提醒之後不會補發，只有當天 00:00 的提醒和{pollName(check.channel)}會在 launcher
+              開啟後補發一次。時間依這台電腦的時鐘。
             </p>
           )}
         </>
       ) : (
         <ReminderNotice>
           <TriangleAlert className="size-3.5 shrink-0" />
-          <span className="min-w-0 flex-1">設定檔有問題，提醒不會發送。</span>
+          <span className="min-w-0 flex-1">設定檔有問題，launcher 不會發送。</span>
           <StripLink>到設定重新選擇</StripLink>
         </ReminderNotice>
       )}

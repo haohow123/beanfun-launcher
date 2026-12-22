@@ -28,8 +28,11 @@ run, and a user who has chosen no file never starts PowerShell.
 A heartbeat wakes at every minute. It reads today's times from the script
 once a day and after a new file is chosen, and starts `send.ps1`
 for each time that has come. Nothing is made up for the time the launcher
-was closed, with one exception: today's 00:00 to-dos are sent once when the
-launcher opens later that day. Turning reminders on, or choosing a new file
+was closed, with one exception: today's 00:00 (the to-dos and anything else set
+for that time) is sent once when the launcher opens later that day. 00:00
+is tried every day even when the script does not list it: asked after
+midnight, the script no longer counts an event whose last day is today.
+`send.ps1` does nothing when nothing is due. Turning reminders on, or choosing a new file
 while they are on, counts today's 00:00 as handled, so neither sends a
 surprise poll.
 
@@ -37,6 +40,11 @@ If the computer already has scheduled tasks from the reminders scripts, the
 launcher sends nothing, so nothing arrives twice. It asks again before every
 send. When the question itself fails it sends anyway: a duplicate is better
 than a missed reminder.
+
+Turning reminders off cancels a send under way and kills its script. A
+message Discord already has is not taken back. When on and off are pressed
+quickly, the last press wins even if turning on is still waiting for a
+script.
 
 ## Settings that could not be read at startup
 
@@ -54,8 +62,8 @@ browser does not run as administrator. The address is a constant.
 The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
 
 - The home card shows one state, the first that applies: scheduled tasks
-  exist, the read failed, the file is refused, off, what is left today, what
-  comes next. 「還有 N 個活動」 compares the time of each event with the clock,
+  exist, off with nothing read yet or the read failed, the read failed, the
+  file is refused, off, what is left today, what comes next. 「還有 N 個活動」 compares the time of each event with the clock,
   because `events[].dates` keeps today after the time has passed.
 - 不需要 hides the card for a user with no file. The row in the settings page
   is the way back.

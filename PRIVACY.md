@@ -27,7 +27,8 @@ personal data beyond what is strictly required to operate.
   `202.80.104.27:8484` for the status probe. The game itself, once
   launched, connects to `tw.login.maplestory.beanfun.com:8484`.
 - Discord reminders, only while you have them turned on and only if your
-  `reminders.json` has a webhook: the reminder text goes to that webhook
+  `reminders.json` has a webhook: the messages built from that file (text,
+  role mentions, the link to the latest poll) go to that webhook
   at `discord.com` or `discordapp.com` (or their `ptb.` and `canary.`
   hosts), under `/api/webhooks/` or `/api/v<N>/webhooks/`. After a poll is
   posted, the webhook's own details are read once from the same address,
@@ -74,8 +75,9 @@ personal data beyond what is strictly required to operate.
   names you gave login groups, each keyed by that account's Beanfun
   account ID; the files themselves are never copied or modified.
   If you use reminders it also stores whether they are on, the name of
-  the file you chose and the day you chose it. Local only, no
-  credentials.
+  the file you chose, the day you chose it, the last day whose 00:00
+  reminders were handled, and whether you hid the home card. Local only,
+  no credentials.
 - **Reminders folder** at `%LOCALAPPDATA%\beanfun-launcher\reminders\`
   (Windows) holds the reminder scripts, their log, the link to the latest poll, and a copy of the
   `reminders.json` you chose. **If that file has a Discord webhook URL,

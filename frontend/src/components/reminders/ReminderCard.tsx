@@ -28,7 +28,10 @@ function CardRow({ title, detail, off = false, className }: RowProps) {
       id={REMINDER_CARD_ID}
       type="button"
       onClick={openUpcoming}
-      className={cn("flex min-w-0 items-center gap-3 px-3 py-2.5 text-left outline-highlight hover:bg-hover focus-visible:outline-2", className)}
+      className={cn(
+        "flex min-w-0 items-center gap-3 px-3 py-2.5 text-left outline-highlight -outline-offset-2 hover:bg-hover focus-visible:outline-2",
+        className,
+      )}
     >
       {off ? <BellOff className="size-4 shrink-0 text-dim" /> : <Bell className="size-4 shrink-0" />}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -103,12 +106,12 @@ function loadFailureText(error: unknown): string {
 function ConfiguredCard({ state }: { state: State }) {
   const overview = useRemindersOverviewQuery()
   if (!overview.data) {
-    if (overview.isError) return <ProblemCard>{loadFailureText(overview.error)}</ProblemCard>
     if (!state.enabled) return <OffCard channel={Channel.$zero} />
+    if (overview.isError) return <ProblemCard>{loadFailureText(overview.error)}</ProblemCard>
     return <CardRow className="panel" title={NAME} detail="讀取中…" />
   }
   const { blockedByTasks, check } = overview.data
-  if (blockedByTasks) return <ProblemCard>{TASKS_SEND_TEXT}</ProblemCard>
+  if (blockedByTasks) return <ProblemCard>{TASKS_SEND_TEXT}點開後到設定看怎麼處理。</ProblemCard>
   if (!check.ok) return <ProblemCard>設定檔有問題，提醒不會發送。點開後到設定重新選擇。</ProblemCard>
   if (!state.enabled) return <OffCard channel={check.channel} />
   return <CardRow className="panel" {...cardSummary(check, overview.dataUpdatedAt)} />

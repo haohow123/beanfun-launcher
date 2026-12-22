@@ -62,23 +62,31 @@ type world struct {
 	refuse    bool
 	sends     []string
 	checks    int
+	onStatus  func()
+	onSend    func(context.Context)
 }
 
 func argAfter(args []string, name string) string {
 	return args[slices.Index(args, name)+1]
 }
 
-func (w *world) run(_ context.Context, _ string, args ...string) (deelevate.Result, error) {
+func (w *world) run(ctx context.Context, _ string, args ...string) (deelevate.Result, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	reply := func(s string) (deelevate.Result, error) { return deelevate.Result{Stdout: []byte(s)}, nil }
 	switch {
 	case slices.Contains(args, "-Status"):
+		if w.onStatus != nil {
+			w.onStatus()
+		}
 		if w.installed {
 			return reply(`{"ok":true,"installed":true,"tasks":2}`)
 		}
 		return reply(`{"ok":true,"installed":false,"tasks":0}`)
 	case slices.Contains(args, "-Time"):
+		if w.onSend != nil {
+			w.onSend(ctx)
+		}
 		w.sends = append(w.sends, argAfter(args, "-Date")+" "+argAfter(args, "-Time"))
 		return reply("")
 	case w.refuse:
@@ -227,7 +235,6 @@ func TestService_ChoosingAFileDoesNotSendItsMidnight(t *testing.T) {
 	w := newWorld(t, "2026-12-22 12:00:00", `["20:00"]`)
 	w.svc.prefs = Prefs{Enabled: true, MidnightDone: "2026-12-20"}
 	w.svc.resume()
-	w.beatAt(t, "2026-12-22 12:00:01")
 	w.times = `["00:00","12:05"]`
 	got, err := w.svc.Choose(chosenFile(t))
 	if err != nil || !got.OK {
@@ -251,6 +258,106 @@ func TestService_ScheduledTasksSendInstead(t *testing.T) {
 	if err != nil || !o.BlockedByTasks || w.svc.State() != (State{HasFile: true, Enabled: true}) {
 		t.Fatalf("Overview = %+v, %v", o, err)
 	}
+}
+
+func TestService_SkippingASendTellsTheUI(t *testing.T) {
+	w := newWorld(t, "2026-12-22 19:59:00", `["20:00"]`)
+	if err := w.svc.SetEnabled(true); err != nil {
+		t.Fatal(err)
+	}
+	w.beatAt(t, "2026-12-22 19:59:01")
+	changes := 0
+	w.svc.onChanged = func() { changes++ }
+	w.installed = true
+	w.beatAt(t, "2026-12-22 20:00:00")
+	w.wantSends(t)
+	if changes != 1 {
+		t.Fatalf("told the UI %d times, want 1", changes)
+	}
+}
+
+func TestService_TurningOffStopsASendUnderWay(t *testing.T) {
+	turnOff := func(t *testing.T, w *world) {
+		t.Helper()
+		if err := w.svc.SetEnabled(false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Run("before the script starts", func(t *testing.T) {
+		w := newWorld(t, "2026-12-22 19:59:00", `["20:00"]`)
+		if err := w.svc.SetEnabled(true); err != nil {
+			t.Fatal(err)
+		}
+		w.onStatus = func() { turnOff(t, w) }
+		w.beatAt(t, "2026-12-22 20:00:00")
+		w.wantSends(t)
+	})
+	t.Run("while the script runs", func(t *testing.T) {
+		w := newWorld(t, "2026-12-22 19:59:00", `["20:00"]`)
+		if err := w.svc.SetEnabled(true); err != nil {
+			t.Fatal(err)
+		}
+		var before, after error
+		w.onSend = func(ctx context.Context) {
+			before = ctx.Err()
+			turnOff(t, w)
+			after = ctx.Err()
+		}
+		w.beatAt(t, "2026-12-22 20:00:00")
+		if before != nil || !errors.Is(after, context.Canceled) {
+			t.Fatalf("send context: %v before and %v after turning off, want only the second cancelled", before, after)
+		}
+	})
+	t.Run("and not the ones after turning on again", func(t *testing.T) {
+		w := newWorld(t, "2026-12-22 19:59:00", `["20:00"]`)
+		for _, on := range []bool{true, false, true} {
+			if err := w.svc.SetEnabled(on); err != nil {
+				t.Fatal(err)
+			}
+		}
+		w.beatAt(t, "2026-12-22 20:00:00")
+		w.wantSends(t, "2026-12-22 20:00")
+	})
+}
+
+func TestService_TheLastSwitchWins(t *testing.T) {
+	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+	w.svc.fileMu.Lock()
+	on := make(chan error, 1)
+	go func() { on <- w.svc.SetEnabled(true) }()
+	for {
+		w.svc.mu.Lock()
+		arrived := w.svc.switches == 1
+		w.svc.mu.Unlock()
+		if arrived {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if err := w.svc.SetEnabled(false); err != nil {
+		t.Fatal(err)
+	}
+	w.svc.fileMu.Unlock()
+	if err := <-on; err != nil {
+		t.Fatal(err)
+	}
+	if w.svc.State().Enabled || w.store.prefs.Enabled || w.sched.beat != nil {
+		t.Fatal("reminders are on although the last request was to turn them off")
+	}
+}
+
+func TestService_AlwaysTriesMidnight(t *testing.T) {
+	w := newWorld(t, "2026-12-22 23:58:00", `[]`)
+	if err := w.svc.SetEnabled(true); err != nil {
+		t.Fatal(err)
+	}
+	w.beatAt(t, "2026-12-22 23:59:00")
+	w.wantSends(t)
+	w.beatAt(t, "2026-12-23 00:00:00")
+	w.wantSends(t, "2026-12-23 00:00")
+	w.refuse = true
+	w.beatAt(t, "2026-12-24 00:00:00")
+	w.wantSends(t, "2026-12-23 00:00")
 }
 
 func TestService_RetriesReadingTimes(t *testing.T) {
@@ -445,9 +552,9 @@ func TestService_ReportsChanges(t *testing.T) {
 	}{
 		{"2026-12-22 23:59:01", 1},
 		{"2026-12-22 23:59:59", 1},
-		{"2026-12-23 00:00:00", 2},
-		{"2026-12-23 00:04:00", 2},
-		{"2026-12-23 00:05:00", 3},
+		{"2026-12-23 00:00:00", 3},
+		{"2026-12-23 00:04:00", 3},
+		{"2026-12-23 00:05:00", 4},
 	} {
 		w.beatAt(t, step.at)
 		if changed != step.want {

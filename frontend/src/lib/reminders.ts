@@ -65,14 +65,14 @@ export function channelName(channel: Channel): string {
   return channel === Channel.ChannelDiscord ? "發到 Discord" : "跳 Windows 通知"
 }
 
-export function fileSummary(state: State, check: CheckResult | undefined): string {
+export function fileSummary(state: State, check: CheckResult | undefined): string[] {
   const parts: string[] = []
   if (check?.ok) {
     if (check.counts) parts.push(`${check.counts.items} 個提醒`, `${check.counts.events} 個活動`)
     parts.push(check.channel === Channel.ChannelDiscord ? "發到 Discord" : "沒有 webhook（Windows 通知）")
   }
   if (state.chosenOn) parts.push(`${shortDate(state.chosenOn)} 選取`)
-  return parts.join("・")
+  return parts
 }
 
 export function testFailureText(result: TestResult): string {

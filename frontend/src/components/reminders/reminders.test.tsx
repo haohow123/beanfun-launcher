@@ -50,6 +50,10 @@ function goodCheck(source: Partial<CheckResult> = {}) {
 
 let saved: State
 
+function summary(_: string, element: Element | null) {
+  return element?.tagName === "SPAN" && element.textContent === "12 個提醒・2 個活動・發到 Discord・12/14 選取"
+}
+
 function seed(state: Partial<State>, overview: Partial<Overview> = {}) {
   saved = new State({ fileName: "reminders.json", chosenOn: "2026-12-14", ...state })
   reminders.State.mockImplementation((async () => saved) as unknown as typeof RemindersService.State)
@@ -206,7 +210,7 @@ describe("提醒設定", () => {
     const manage = await openManage(await renderHome(), /今天 2 個待辦/)
 
     expect(manage.getByText("reminders.json")).toBeVisible()
-    expect(manage.getByText("12 個提醒・2 個活動・發到 Discord・12/14 選取")).toBeVisible()
+    expect(manage.getByText(summary)).toBeVisible()
     expect(manage.getByText("檔案裡有 webhook 網址，不要傳給別人。")).toBeVisible()
   })
 
@@ -233,7 +237,7 @@ describe("提醒設定", () => {
 
     await view.user.click(manage.getByRole("button", { name: "選擇設定檔…" }))
 
-    expect(await manage.findByText("12 個提醒・2 個活動・發到 Discord・12/14 選取")).toBeVisible()
+    expect(await manage.findByText(summary)).toBeVisible()
     expect(manage.getByRole("switch")).not.toBeChecked()
     expect(reminders.SetEnabled).not.toHaveBeenCalled()
     expect(manage.getByText("已套用新的設定檔")).toBeInTheDocument()
@@ -269,6 +273,15 @@ describe("提醒設定", () => {
     await waitFor(() => expect(reminders.NoteDialogCancelled).toHaveBeenCalled())
     expect(reminders.Choose).not.toHaveBeenCalled()
     expect(manage.queryByRole("alert")).toBeNull()
+  })
+
+  it("還沒選檔時說先選檔，不叫人去開不能按的開關", async () => {
+    seed({ hasFile: false, cardHidden: true })
+    const view = await renderHome()
+    await view.user.click(screen.getByRole("button", { name: "設定" }))
+    const manage = await openManage(view, "設定遊戲重置提醒")
+
+    expect(manage.getByText("選擇設定檔後才能測試")).toBeVisible()
   })
 
   it("關著時不能測試 Discord，開啟後可以，結果寫在按鈕下面", async () => {

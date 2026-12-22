@@ -78,17 +78,17 @@ describe("設定檔摘要", () => {
   const state = new State({ hasFile: true, chosenOn: "2026-12-14" })
 
   it("有總數、管道和選取日期", () => {
-    expect(fileSummary(state, check({ counts: new Counts({ items: 12, events: 2 }) }))).toBe("12 個提醒・2 個活動・發到 Discord・12/14 選取")
+    expect(fileSummary(state, check({ counts: new Counts({ items: 12, events: 2 }) })).join("・")).toBe("12 個提醒・2 個活動・發到 Discord・12/14 選取")
   })
 
   it("沒有 webhook", () => {
-    expect(fileSummary(state, check({ channel: Channel.ChannelWindows, counts: new Counts({ items: 1 }) }))).toBe(
+    expect(fileSummary(state, check({ channel: Channel.ChannelWindows, counts: new Counts({ items: 1 }) })).join("・")).toBe(
       "1 個提醒・0 個活動・沒有 webhook（Windows 通知）・12/14 選取",
     )
   })
 
   it("還沒讀到檢查結果時只寫選取日期", () => {
-    expect(fileSummary(state, undefined)).toBe("12/14 選取")
+    expect(fileSummary(state, undefined).join("・")).toBe("12/14 選取")
   })
 })
 

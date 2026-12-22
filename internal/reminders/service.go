@@ -66,7 +66,8 @@ type Service struct {
 	now    func() time.Time
 	spawn  func(func())
 
-	fileMu sync.Mutex
+	fileMu   sync.Mutex
+	switchMu sync.Mutex
 
 	mu       sync.Mutex
 	prefs    Prefs
@@ -75,6 +76,10 @@ type Service struct {
 	timesDay string
 	last     time.Time
 	sent     map[string]bool
+
+	switches  int
+	sending   context.Context
+	stopSends context.CancelFunc
 }
 
 func NewService(dir string, store PrefsStore, sched Scheduler, onChanged func()) *Service {
@@ -216,6 +221,10 @@ func (s *Service) Choose(path string) (CheckResult, error) {
 }
 
 func (s *Service) SetEnabled(on bool) error {
+	s.mu.Lock()
+	s.switches++
+	request := s.switches
+	s.mu.Unlock()
 	s.reload()
 	if on {
 		if err := s.prepare(); err != nil {
@@ -225,7 +234,13 @@ func (s *Service) SetEnabled(on bool) error {
 			return ErrNoFile
 		}
 	}
+	s.switchMu.Lock()
+	defer s.switchMu.Unlock()
 	s.mu.Lock()
+	if request != s.switches {
+		s.mu.Unlock()
+		return nil
+	}
 	next := s.prefs
 	next.Enabled = on
 	if on && !s.prefs.Enabled {
@@ -242,9 +257,19 @@ func (s *Service) SetEnabled(on bool) error {
 	if on {
 		s.start()
 	} else {
-		s.sched.Stop(heartbeatName)
+		s.stop()
 	}
 	return nil
+}
+
+func (s *Service) stop() {
+	s.mu.Lock()
+	if s.stopSends != nil {
+		s.stopSends()
+		s.sending, s.stopSends = nil, nil
+	}
+	s.mu.Unlock()
+	s.sched.Stop(heartbeatName)
 }
 
 func (s *Service) SendTest() (TestResult, error) {
@@ -304,6 +329,9 @@ func (s *Service) start() {
 	s.last = s.now()
 	s.sent = map[string]bool{}
 	s.timesDay = ""
+	if s.sending == nil {
+		s.sending, s.stopSends = context.WithCancel(context.Background())
+	}
 	s.mu.Unlock()
 	s.sched.Heartbeat(heartbeatName, 0, func(ctx context.Context) time.Duration {
 		s.tick(ctx)
@@ -316,8 +344,9 @@ func (s *Service) tick(ctx context.Context) {
 	if ctx.Err() != nil {
 		return
 	}
-	for _, at := range s.takeDue() {
-		s.spawn(func() { s.send(at) })
+	due, sending := s.takeDue()
+	for _, at := range due {
+		s.spawn(func() { s.send(sending, at) })
 	}
 }
 
@@ -347,7 +376,11 @@ func (s *Service) refreshTimes(ctx context.Context) {
 	if !check.OK {
 		slog.Warn("reminders: the scripts refuse the current file", "errors", len(check.Errors))
 	}
-	s.setTimes(today, check.Times)
+	times := check.Times
+	if check.OK {
+		times = append(times, midnight)
+	}
+	s.setTimes(today, times)
 	s.onChanged()
 }
 
@@ -357,12 +390,12 @@ func (s *Service) setTimes(day string, times []string) {
 	s.timesDay, s.times = day, times
 }
 
-func (s *Service) takeDue() []time.Time {
+func (s *Service) takeDue() ([]time.Time, context.Context) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
 	if !s.prefs.Enabled || s.timesDay != now.Format(dayFmt) {
-		return nil
+		return nil, nil
 	}
 	var due []time.Time
 	for _, at := range dueTimes(s.last, now, s.times, s.prefs.MidnightDone) {
@@ -376,7 +409,7 @@ func (s *Service) takeDue() []time.Time {
 		}
 	}
 	s.last = now
-	return due
+	return due, s.sending
 }
 
 func (s *Service) markMidnightLocked(now time.Time) {
@@ -386,10 +419,14 @@ func (s *Service) markMidnightLocked(now time.Time) {
 	}
 }
 
-func (s *Service) send(at time.Time) {
-	ctx := context.Background()
+func (s *Service) send(ctx context.Context, at time.Time) {
 	clock := at.Format(clockFmt)
+	defer s.onChanged()
 	status, err := s.client.Status(ctx)
+	if ctx.Err() != nil {
+		slog.Info("reminders: turned off before sending", "time", clock)
+		return
+	}
 	if err != nil {
 		slog.Warn("reminders: could not look for scheduled tasks, sending anyway", "time", clock, "err", err)
 	}
@@ -397,7 +434,6 @@ func (s *Service) send(at time.Time) {
 		slog.Info("reminders: scheduled tasks send this one", "time", clock)
 		return
 	}
-	defer s.onChanged()
 	if err := s.client.Send(ctx, s.snapshot(), at); err != nil {
 		slog.Warn("reminders: send failed", "time", clock, "err", err)
 		return

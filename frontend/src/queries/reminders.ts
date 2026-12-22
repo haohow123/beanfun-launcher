@@ -55,7 +55,7 @@ export function useChooseRemindersMutation() {
     mutationFn: (path: string) => RemindersService.Choose(path),
     onSettled: async () => {
       await refreshState(qc)
-      await qc.invalidateQueries({ queryKey: remindersOverviewQueryKey }, { cancelRefetch: false })
+      await qc.invalidateQueries({ queryKey: remindersOverviewQueryKey })
     },
   })
 }
