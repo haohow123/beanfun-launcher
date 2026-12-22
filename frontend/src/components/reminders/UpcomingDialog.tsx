@@ -1,8 +1,17 @@
 import { useAtomValue } from "jotai"
-import { Calendar, SlidersVertical, TriangleAlert } from "lucide-react"
+import { Bell, BellOff, Calendar, SlidersVertical, TriangleAlert } from "lucide-react"
 import { type ReactNode, useId, useState } from "react"
 
-import { Channel, PreviewKind, type CheckResult, type Event as ReminderEvent, type EventDate, type PreviewEntry, type Tasks } from "@bindings/reminders"
+import {
+  Channel,
+  PreviewKind,
+  type CheckResult,
+  type Event as ReminderEvent,
+  type EventDate,
+  type PreviewEntry,
+  type State,
+  type Tasks,
+} from "@bindings/reminders"
 import { FullPageDialog } from "@/components/FullPageDialog"
 import { LoadError } from "@/components/LoadError"
 import { REMINDER_CARD_ID } from "@/components/reminders/ReminderCard"
@@ -11,7 +20,7 @@ import { ReminderNotice } from "@/components/reminders/ReminderNotice"
 import { UPCOMING_DIALOG_ID, useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { StaleHint } from "@/components/StaleHint"
 import { Button } from "@/components/ui/button"
-import { channelName, dayLabel, dayOf, dayTag, groupByDay, isEmptyWeek, isFileMissing, MISSING_FILE_TEXT, pollName } from "@/lib/reminders"
+import { dayLabel, dayOf, dayTag, groupByDay, isEmptyWeek, isFileMissing, isSending, MISSING_FILE_TEXT, needsWebhook, statusParts } from "@/lib/reminders"
 import { cn } from "@/lib/utils"
 import { useOpenRemindersEditorMutation, useRemindersOverviewQuery, useRemindersStateQuery } from "@/queries/reminders"
 import { upcomingVisitAtom } from "@/state/reminders"
@@ -52,7 +61,7 @@ function EventPanel({ event, today }: { event: ReminderEvent; today: string }) {
       <div className="mb-2 flex items-baseline gap-2">
         <h3 className="min-w-0 flex-1 text-sm font-semibold break-words">{event.name}</h3>
         <span className="shrink-0 text-xs text-muted-foreground">
-          每次 <span className="font-display tabular-nums">{event.time}</span> 發送
+          每次 <span className="font-display tabular-nums">{event.time}</span>
         </span>
       </div>
       <EventDates dates={event.dates.slice(0, DATES_SHOWN)} today={today} highlightFirst />
@@ -115,7 +124,7 @@ function EmptyWeek() {
   return (
     <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
       <Calendar className="size-6 text-dim" />
-      <p className="text-sm font-semibold">接下來 7 天沒有會發的提醒</p>
+      <p className="text-sm font-semibold">接下來 7 天沒有提醒</p>
       <p className="max-w-[300px] text-xs text-pretty text-muted-foreground">
         到 reminders 網頁新增提醒或活動、下載設定檔後，在設定裡重新選擇檔案。也可能是提醒的開始日或結束日不在這 7 天內。
       </p>
@@ -130,11 +139,10 @@ function EmptyWeek() {
   )
 }
 
-function Week({ check, today }: { check: CheckResult; today: string }) {
+function Week({ check, state, today }: { check: CheckResult; state: State; today: string }) {
   const eventsId = useId()
   const itemsId = useId()
   if (isEmptyWeek(check)) return <EmptyWeek />
-  const isDiscord = check.channel === Channel.ChannelDiscord
   return (
     <>
       {check.events.length > 0 && (
@@ -155,11 +163,13 @@ function Week({ check, today }: { check: CheckResult; today: string }) {
             <h2 id={itemsId} className="text-xs font-semibold text-muted-foreground">
               提醒
             </h2>
-            <p className="text-xs text-pretty text-muted-foreground">
-              {isDiscord
-                ? "待辦每天 00:00 合成一則投票發出，做完一項勾一項；今天的待辦整天都會列著。通知在自己的時間發。"
-                : "待辦每天 00:00 合成一則通知；今天的待辦整天都會列著。通知在自己的時間發。"}
-            </p>
+            {isSending(state) && (
+              <p className="text-xs text-pretty text-muted-foreground">
+                {state.channel === Channel.ChannelDiscord
+                  ? "待辦每天 00:00 合成一則投票發出，做完一項勾一項；今天的待辦整天都會列著。通知在自己的時間發。"
+                  : "待辦每天 00:00 合成一則通知；今天的待辦整天都會列著。通知在自己的時間發。"}
+              </p>
+            )}
           </div>
           {groupByDay(check.preview).map(({ day, entries }) => (
             <DayBlock key={day} day={day} entries={entries} today={today} />
@@ -180,26 +190,22 @@ function StripWarning({ text, link }: { text: string; link?: string }) {
   )
 }
 
-function StatusStrip({ enabled, tasks, channel }: { enabled: boolean; tasks: Tasks; channel: Channel }) {
+function StatusStrip({ state, tasks }: { state: State; tasks: Tasks }) {
   if (tasks.count > 0) {
     return <StripWarning text="這台電腦另有提醒排程在發，launcher 不另外發。下面是 launcher 的清單，那些排程發的可能不一樣。" />
   }
-  if (!enabled) return <StripWarning text="提醒已關閉，下面的時間都不會發送。" link="到設定開啟" />
+  if (needsWebhook(state)) return <StripWarning text="還沒填 Discord 的 webhook，現在不會發。" link="到設定" />
+  const isOn = isSending(state)
+  const Icon = isOn ? Bell : BellOff
   return (
-    <div className="flex items-center gap-2 rounded-md bg-slot px-3 py-2 text-xs text-muted-foreground">
-      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-success" />
-      <span className="min-w-0 flex-1">{channelName(channel)}・launcher 開著時才發</span>
-      <StripLink>變更</StripLink>
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2 rounded-md bg-slot px-3 py-2 text-xs text-muted-foreground">
+        <Icon aria-hidden className="size-3.5 shrink-0" />
+        <span className="min-w-0 flex-1 break-words">{statusParts(state).join("・")}</span>
+        <StripLink>變更</StripLink>
+      </div>
+      {isOn && <p className="px-3 text-xs text-pretty text-muted-foreground">launcher 開著時才發；錯過的不補發，只有當天 00:00 的會補一次。</p>}
     </div>
-  )
-}
-
-function SendingNote({ channel }: { channel: Channel }) {
-  return (
-    <p className="text-xs text-pretty text-muted-foreground">
-      launcher 開著時才會發，關掉的這段時間不會發。錯過的提醒之後不會補發，只有當天 00:00 的提醒和{pollName(channel)}會在 launcher
-      開啟後補發一次。時間依這台電腦的時鐘。
-    </p>
   )
 }
 
@@ -213,7 +219,7 @@ function UpcomingContent() {
 
   if (state.data && isFileMissing(state.data)) return <StripWarning text={MISSING_FILE_TEXT} link="到設定重新選擇" />
   if (state.data?.hasFile === false) return <EmptyWeek />
-  if (!overview.data) {
+  if (!state.data || !overview.data) {
     if (overview.isError) return <LoadError subject="提醒設定" error={overview.error} onRetry={retry} isRetrying={overview.isFetching} />
     return <p className="text-sm text-muted-foreground">讀取提醒設定中…</p>
   }
@@ -224,9 +230,8 @@ function UpcomingContent() {
       {overview.isRefetchError && <StaleHint subject="提醒設定" isFetching={overview.isFetching} onRetry={retry} />}
       {check.ok ? (
         <>
-          <StatusStrip enabled={state.data?.enabled ?? false} tasks={tasks} channel={check.channel} />
-          <Week check={check} today={dayOf(overview.dataUpdatedAt)} />
-          {tasks.count === 0 && <SendingNote channel={check.channel} />}
+          <StatusStrip state={state.data} tasks={tasks} />
+          <Week check={check} state={state.data} today={dayOf(overview.dataUpdatedAt)} />
         </>
       ) : (
         <ReminderNotice>

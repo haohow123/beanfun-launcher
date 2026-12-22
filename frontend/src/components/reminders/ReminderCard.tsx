@@ -1,20 +1,14 @@
 import { Bell, BellOff, ChevronRight } from "lucide-react"
 import { type ReactNode } from "react"
 
-import { Channel, type State } from "@bindings/reminders"
+import { type State } from "@bindings/reminders"
 import { ReminderNotice } from "@/components/reminders/ReminderNotice"
 import { useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { Button } from "@/components/ui/button"
 import { friendlyError, isNoDesktopUser } from "@/lib/errors"
-import { cardSummary, isFileMissing, MISSING_FILE_TEXT, pollName } from "@/lib/reminders"
+import { cardSummary, isFileMissing, isSending, MISSING_FILE_TEXT } from "@/lib/reminders"
 import { cn } from "@/lib/utils"
-import {
-  useDismissTasksRemovedMutation,
-  useHideReminderCardMutation,
-  useRemindersOverviewQuery,
-  useRemindersStateQuery,
-  useSetRemindersEnabledMutation,
-} from "@/queries/reminders"
+import { useDismissTasksRemovedMutation, useHideReminderCardMutation, useRemindersOverviewQuery, useRemindersStateQuery } from "@/queries/reminders"
 
 const NAME = "遊戲重置提醒"
 
@@ -42,9 +36,10 @@ function CardRow({ title, detail, off = false, className }: RowProps) {
       {off ? <BellOff className="size-4 shrink-0 text-dim" /> : <Bell className="size-4 shrink-0" />}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-sm font-semibold">{title}</span>
-        {detail && <span className={cn("text-xs text-muted-foreground", !off && "truncate")}>{detail}</span>}
+        {detail && <span className="truncate text-xs text-muted-foreground">{detail}</span>}
+        {off && <span className="sr-only">目前不會發提醒</span>}
       </span>
-      {!off && <ChevronRight className="size-4 shrink-0 text-dim" />}
+      <ChevronRight className="size-4 shrink-0 text-dim" />
     </button>
   )
 }
@@ -97,25 +92,6 @@ function SetupCard() {
   )
 }
 
-function OffCard({ channel }: { channel: Channel }) {
-  const setEnabled = useSetRemindersEnabledMutation()
-  return (
-    <div className="panel flex flex-col overflow-clip">
-      <div className="flex items-center gap-2 pr-3">
-        <CardRow off className="flex-1" title="提醒已關閉" detail={`launcher 不會發接下來 7 天的${pollName(channel)}、通知和活動`} />
-        <Button variant="outline" size="sm" disabled={setEnabled.isPending} onClick={() => setEnabled.mutate(true)}>
-          開啟
-        </Button>
-      </div>
-      {setEnabled.isError && (
-        <p role="alert" className="px-3 pb-2.5 text-xs text-destructive">
-          {friendlyError(setEnabled.error)}
-        </p>
-      )}
-    </div>
-  )
-}
-
 function loadFailureText(error: unknown): string {
   if (isNoDesktopUser(error)) return "這次開啟時找不到 Windows 桌面，提醒先暫停。重新開啟 launcher 就會恢復。"
   return "讀不到提醒設定，點開可以重試。"
@@ -124,14 +100,12 @@ function loadFailureText(error: unknown): string {
 function ConfiguredCard({ state }: { state: State }) {
   const overview = useRemindersOverviewQuery()
   if (!overview.data) {
-    if (!state.enabled) return <OffCard channel={Channel.$zero} />
     if (overview.isError) return <ProblemCard>{loadFailureText(overview.error)}</ProblemCard>
     return <CardRow className="panel" title={NAME} detail="讀取中…" />
   }
   const { check } = overview.data
   if (!check.ok) return <ProblemCard>設定檔有問題，提醒不會發送。點開後到設定重新選擇。</ProblemCard>
-  if (!state.enabled) return <OffCard channel={check.channel} />
-  return <CardRow className="panel" {...cardSummary(check, overview.dataUpdatedAt)} />
+  return <CardRow className="panel" off={!isSending(state)} {...cardSummary(check, state.channel, overview.dataUpdatedAt)} />
 }
 
 function TasksRemovedNote({ count }: { count: number }) {
@@ -155,7 +129,7 @@ function TasksRemovedNote({ count }: { count: number }) {
 
 function CurrentCard({ state }: { state: State }) {
   if (state.hasFile) return <ConfiguredCard state={state} />
-  if (isFileMissing(state) && (state.enabled || !state.cardHidden)) return <MissingFileCard />
+  if (isFileMissing(state) && (isSending(state) || !state.cardHidden)) return <MissingFileCard />
   if (state.cardHidden) return null
   return <SetupCard />
 }

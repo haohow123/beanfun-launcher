@@ -12,12 +12,12 @@ import {
 import { type SectionValue, warning } from "@/lib/sectionValue"
 
 const TEST_FAILURES: Readonly<Record<string, string>> = {
-  webhook_gone: "Discord 找不到這個 webhook，可能已經被刪除。到 reminders 網頁換一個 webhook，重新下載設定檔，再套用到 launcher 或重新執行 install.ps1。",
+  webhook_gone: "Discord 找不到這個 webhook，可能已經被刪除。換一個 webhook，再重新套用設定。",
   rate_limited: "Discord 暫時限制發送，過一分鐘再試。",
   server_error: "Discord 暫時有問題，稍後再試。",
   network: "連不上 Discord，檢查網路後再試。",
   toast_failed: "Windows 通知跳不出來，檢查 Windows 的通知設定。",
-  no_config: "讀不到設定。重新把設定檔套用到 launcher，或重新執行 install.ps1。",
+  no_config: "讀不到設定。檢查設定後重新套用。",
   other: "沒有送出，原因不明。",
 }
 
@@ -72,8 +72,24 @@ export function pollName(channel: Channel): string {
   return channel === Channel.ChannelDiscord ? "待辦投票" : "待辦"
 }
 
-export function channelName(channel: Channel): string {
-  return channel === Channel.ChannelDiscord ? "發到 Discord" : "跳 Windows 通知"
+const CHANNEL_NAMES: Readonly<Record<string, string>> = {
+  [Channel.ChannelOff]: "不提醒",
+  [Channel.ChannelWindows]: "跳 Windows 通知",
+  [Channel.ChannelDiscord]: "發到 Discord",
+}
+
+const CHANNEL_VALUES: Readonly<Record<string, string>> = {
+  [Channel.ChannelOff]: "不提醒",
+  [Channel.ChannelWindows]: "Windows 通知",
+  [Channel.ChannelDiscord]: "Discord",
+}
+
+export function needsWebhook(state: State): boolean {
+  return state.channel === Channel.ChannelDiscord && !state.hasWebhook
+}
+
+export function isSending(state: State): boolean {
+  return state.channel !== Channel.ChannelOff && !needsWebhook(state)
 }
 
 export const MISSING_FILE_TEXT = "launcher 存的設定檔複本不見了，請重新選擇，或使用預設清單。"
@@ -84,7 +100,8 @@ export function isFileMissing(state: State): boolean {
 
 function sendingValue(state: State, overview: Overview | undefined, hasFailed: boolean): SectionValue {
   if (!overview) return hasFailed ? warning("讀不到設定") : { text: "讀取中…" }
-  return { text: state.enabled ? "已開啟" : "已關閉" }
+  if (needsWebhook(state)) return warning("還沒填 webhook")
+  return { text: `${state.preset ? "預設清單" : "自訂清單"}・${CHANNEL_VALUES[state.channel] ?? ""}` }
 }
 
 export function remindersValue(state: State | undefined, overview: Overview | undefined, hasFailed: boolean): SectionValue {
@@ -95,14 +112,21 @@ export function remindersValue(state: State | undefined, overview: Overview | un
   return sendingValue(state, overview, hasFailed)
 }
 
+export function listName(state: State): string {
+  return state.preset ? "預設清單" : state.fileName || "reminders.json"
+}
+
+function listDate(state: State): string[] {
+  return state.chosenOn ? [`${shortDate(state.chosenOn)} ${state.preset ? "更新" : "選取"}`] : []
+}
+
 export function fileSummary(state: State, check: CheckResult | undefined): string[] {
-  const parts: string[] = []
-  if (check?.ok) {
-    if (check.counts) parts.push(`${check.counts.items} 個提醒`, `${check.counts.events} 個活動`)
-    parts.push(check.channel === Channel.ChannelDiscord ? "發到 Discord" : "跳 Windows 通知")
-  }
-  if (state.chosenOn) parts.push(`${shortDate(state.chosenOn)} ${state.preset ? "更新" : "選取"}`)
-  return parts
+  const counts = check?.ok && check.counts ? [`${check.counts.items} 個提醒`, `${check.counts.events} 個活動`] : []
+  return [...counts, ...listDate(state)]
+}
+
+export function statusParts(state: State): string[] {
+  return [listName(state), ...listDate(state), CHANNEL_NAMES[state.channel] ?? ""]
 }
 
 export function testFailureText(result: TestResult): string {
@@ -136,7 +160,7 @@ function todayTitle(tasks: number, events: number, notices: number): string {
   return `今天 ${tasks} 個待辦・還有 ${rest.join("、")}`
 }
 
-export function cardSummary(check: CheckResult, at: number): { title: string; detail: string } {
+export function cardSummary(check: CheckResult, channel: Channel, at: number): { title: string; detail: string } {
   const today = dayOf(at)
   const isTasks = (entry: PreviewEntry) => entry.kind === PreviewKind.PreviewTasks
   const events = upcomingEvents(check.events, today, clockOf(at))
@@ -157,8 +181,8 @@ export function cardSummary(check: CheckResult, at: number): { title: string; de
 
   const polls = check.preview
     .filter((entry) => isTasks(entry))
-    .map((entry) => ({ day: entry.date, time: entry.time, text: `${pollName(check.channel)}（${entry.names.length} 項）` }))
+    .map((entry) => ({ day: entry.date, time: entry.time, text: `${pollName(channel)}（${entry.names.length} 項）` }))
   const next = [...polls, ...events, ...notices].toSorted(byTime)[0]
-  if (!next) return { title: "接下來 7 天沒有會發的提醒", detail: "點開看怎麼新增" }
-  return { title: "今天的提醒都發完了", detail: `下一個：${dayTag(next.day, today) ?? dayLabel(next.day)} ${next.time} ${next.text}` }
+  if (!next) return { title: "接下來 7 天沒有提醒", detail: "點開看怎麼新增" }
+  return { title: "今天沒有提醒了", detail: `下一個：${dayTag(next.day, today) ?? dayLabel(next.day)} ${next.time} ${next.text}` }
 }

@@ -6,7 +6,7 @@ toolchain go1.26.12
 
 require (
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3
-	github.com/haohow123/windows-discord-reminders v0.3.1
+	github.com/haohow123/windows-discord-reminders v0.3.2
 	github.com/wailsapp/wails/v3 v3.1.0
 	golang.org/x/net v0.60.0
 	golang.org/x/sys v0.48.0

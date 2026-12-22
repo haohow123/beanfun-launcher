@@ -10,7 +10,9 @@ export {
 export {
     Channel,
     CheckResult,
+    Chosen,
     Counts,
+    Discord,
     Event,
     EventDate,
     Overview,

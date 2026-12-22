@@ -38,11 +38,11 @@ func saveCases() []saveCase {
 		{
 			name: "SaveReminders",
 			save: func(f *File) error {
-				return f.SaveReminders(reminders.Prefs{Enabled: true, MidnightDone: "2026-12-22"})
+				return f.SaveReminders(reminders.Prefs{Channel: reminders.ChannelWindows, MidnightDone: "2026-12-22"})
 			},
 			want: func() Settings {
 				s := Defaults()
-				s.Reminders = reminders.Prefs{Enabled: true, MidnightDone: "2026-12-22"}
+				s.Reminders = reminders.Prefs{Channel: reminders.ChannelWindows, MidnightDone: "2026-12-22"}
 				return s
 			},
 		},

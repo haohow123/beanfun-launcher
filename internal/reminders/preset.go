@@ -1,25 +1,17 @@
 package reminders
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
-	"log/slog"
 	"net/http"
-	"os"
-	"path/filepath"
-	"strings"
 	"time"
 )
 
 const (
 	PresetURL = EditorURL + "preset.json"
 
-	presetName    = "preset.json"
 	presetTimeout = 20 * time.Second
 	maxPresetSize = 256 << 10
 )
@@ -27,7 +19,6 @@ const (
 var (
 	ErrPresetDownload = errors.New("reminders: could not download the preset")
 	ErrFileChanged    = errors.New("reminders: another file was applied during the download")
-	ErrKeepWebhook    = errors.New("reminders: could not read the webhook in use")
 )
 
 func downloadPreset(ctx context.Context, url string) ([]byte, error) {
@@ -56,40 +47,6 @@ func downloadPreset(ctx context.Context, url string) ([]byte, error) {
 	return body, nil
 }
 
-func isDestination(field string) bool {
-	return strings.EqualFold(field, "webhook") || strings.EqualFold(field, "role")
-}
-
-func parseFields(content []byte) (map[string]json.RawMessage, bool) {
-	var fields map[string]json.RawMessage
-	err := json.Unmarshal(bytes.TrimPrefix(content, []byte("\ufeff")), &fields)
-	return fields, err == nil && fields != nil
-}
-
-func withDestinationOf(preset, current []byte) ([]byte, error) {
-	merged, ok := parseFields(preset)
-	if !ok {
-		return nil, fmt.Errorf("%w: not a JSON object", ErrPresetDownload)
-	}
-	for field := range merged {
-		if isDestination(field) {
-			delete(merged, field)
-		}
-	}
-	if current != nil {
-		own, ok := parseFields(current)
-		if !ok {
-			return nil, ErrKeepWebhook
-		}
-		for field, value := range own {
-			if isDestination(field) {
-				merged[field] = value
-			}
-		}
-	}
-	return json.Marshal(merged)
-}
-
 func (s *Service) UsePreset() (CheckResult, error) {
 	if err := s.prepare(); err != nil {
 		return CheckResult{}, err
@@ -101,55 +58,21 @@ func (s *Service) UsePreset() (CheckResult, error) {
 	if err != nil {
 		return CheckResult{}, err
 	}
+	list, err := listFor(preset, destination{})
+	if err != nil {
+		return CheckResult{}, fmt.Errorf("%w: not a JSON object", ErrPresetDownload)
+	}
 	s.fileMu.Lock()
 	defer s.fileMu.Unlock()
 	if s.appliedFiles() != before {
 		return CheckResult{}, ErrFileChanged
 	}
-	defer s.removeDownloads()
-	path := filepath.Join(s.client.dir, presetName)
-	if err := s.writePreset(path, preset); err != nil {
-		return CheckResult{}, err
-	}
-	return s.apply(ctx, path, true)
+	chosen, err := s.apply(ctx, list, stagedName, true)
+	return chosen.Check, err
 }
 
 func (s *Service) appliedFiles() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.applied
-}
-
-func (s *Service) removeDownloads() {
-	err := asUserFn(func() error {
-		var failures []error
-		for _, pattern := range []string{presetName, presetName + "-*.tmp"} {
-			paths, err := filepath.Glob(filepath.Join(s.client.dir, pattern))
-			failures = append(failures, err)
-			for _, path := range paths {
-				failures = append(failures, os.Remove(path))
-			}
-		}
-		return errors.Join(failures...)
-	})
-	if err != nil {
-		slog.Warn("reminders: could not remove a downloaded list", "err", err)
-	}
-}
-
-func (s *Service) writePreset(path string, preset []byte) error {
-	return asUserFn(func() error {
-		current, err := os.ReadFile(s.snapshot())
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return ErrKeepWebhook
-		}
-		merged, err := withDestinationOf(preset, current)
-		if err != nil {
-			return err
-		}
-		if err := replaceFile(path, merged); err != nil {
-			return fmt.Errorf("reminders: write scripts: %w", err)
-		}
-		return nil
-	})
 }

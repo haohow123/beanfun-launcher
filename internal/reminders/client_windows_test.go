@@ -109,3 +109,31 @@ func TestRealScripts_Status(t *testing.T) {
 		t.Fatalf("Status = %+v, %v", got, err)
 	}
 }
+
+func TestRealScripts_CheckDiscordFields(t *testing.T) {
+	const webhook = "https://discord.com/api/webhooks/123456789012345678/abcDEF"
+	s := newService(realClient(t), &fakeStore{}, &fakeScheduler{})
+	tests := []struct {
+		name  string
+		saved Discord
+		want  []string
+	}{
+		{"webhook and role", Discord{webhook, "123456789012345678"}, nil},
+		{"webhook only", Discord{webhook, ""}, nil},
+		{"nothing", Discord{}, nil},
+		{"both wrong", Discord{"https://example.com/abc", "12"}, []string{"webhook", "role"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := s.checkDiscord(tc.saved)
+			if err != nil || len(got) != len(tc.want) {
+				t.Fatalf("checkDiscord = %q, %v; want problems with %q", got, err, tc.want)
+			}
+			for i, field := range tc.want {
+				if !strings.Contains(got[i], field) || strings.Contains(got[i], "example.com") {
+					t.Errorf("problem %d = %q, want it about %s without the address", i, got[i], field)
+				}
+			}
+		})
+	}
+}

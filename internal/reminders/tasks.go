@@ -103,7 +103,7 @@ func (s *Service) retireOwnTasks() {
 	if takeOver && s.hasFile() {
 		err := s.update(func(p *Prefs) { p.MidnightDone = s.now().Format(dayFmt) })
 		if err == nil {
-			err = s.switchTo(true, request)
+			err = s.takeOverSending(request)
 		}
 		if err != nil {
 			slog.Warn("reminders: could not turn on after removing the scheduled tasks", "err", err)
@@ -113,6 +113,17 @@ func (s *Service) retireOwnTasks() {
 	if err := s.settleRetired(removed); err != nil {
 		slog.Warn("reminders: could not settle the removed scheduled tasks", "err", err)
 	}
+}
+
+func (s *Service) takeOverSending(request int) error {
+	to, err := s.destination()
+	if err != nil {
+		return err
+	}
+	if to.channel == ChannelOff {
+		to.channel = channelFor(to.discord)
+	}
+	return s.switchTo(to.channel, request)
 }
 
 func (s *Service) removeOwnTasks(ctx context.Context, changeBefore string) bool {
