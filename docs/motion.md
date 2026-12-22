@@ -67,13 +67,16 @@ gap to the next group constant on every frame.
 ## Settings page: `hidden` and a start style
 
 `App` renders `.page-stack`, a one-cell grid, with each page as a `.page`
-in the same cell. The page that is not showing has `hidden` and `inert`.
+in the same cell. The stack sits in the scroll container under the title
+bar; the bar is outside the stack and does not take part in the switch
+([title-bar.md](title-bar.md)). The page that is not showing has `hidden` and `inert`.
 The leaving page is `display: none` from the first frame, and
 `@starting-style` gives the entering page the frame it animates from.
 
 `.page-stack` has `overflow: clip` so the 16px shift never makes the
-document taller; the measured scroll height only takes the two pages' own
-values and the layout width does not change.
+scroll container's content taller; the measured scroll height only takes
+the two pages' own values and the layout width does not change. The
+document itself does not scroll.
 
 The home or login page stays mounted, as before
 ([query-errors.md](query-errors.md)). The settings page is first rendered
@@ -101,6 +104,11 @@ behaviour: the rest of the page is inert, Esc closes it, and focus goes
 back to the control that opened it. The component adds no role, focus
 trap or key handler.
 
+The dialog covers the page's title bar and makes it inert, so it renders
+its own `TitleBar`, last in its DOM and first on screen. The first
+focusable element is still the dialog's 關閉
+([title-bar.md](title-bar.md)).
+
 The entry uses `@starting-style`; the exit transitions `display` and
 `overlay` with `allow-discrete` so the dialog stays in the top layer
 while it slides out. `::backdrop` is `bg-scrim/30` and fades.
@@ -115,7 +123,7 @@ first pair tried (300/200): the top edge at 473px after 50ms, 165px after
 when it has left, and focus is back on the opener.
 
 The dialog is sized by `inset: 0` with automatic width and height, not
-viewport units, which would include the page's scrollbar. Its `display`
+viewport units. Its `display`
 comes from `.full-page-dialog[open]`; a display utility passed in
 `className` would keep a closed dialog rendered over the window, so layout
 goes on the children.
@@ -154,7 +162,7 @@ both on Windows.
   read-failure hint is outside the inert body.
 - `frontend/src/components/FullPageDialog.test.tsx`: the dialog is a
   native `<dialog>` named by its title with a `method="dialog"` close
-  control.
+  control, which comes before the title bar's buttons.
 
 jsdom runs no CSS transitions and has no `showModal()`, so the tests
 cover structure and attributes only. Durations, frame-by-frame movement,
