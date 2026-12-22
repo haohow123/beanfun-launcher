@@ -61,7 +61,8 @@ function summary(_: string, element: Element | null) {
 }
 
 function seed(state: Partial<State>, overview: Partial<Overview> = {}) {
-  saved = new State({ fileName: "reminders.json", chosenOn: "2026-12-14", ...state })
+  const chosen = state.hasFile ? { fileName: "reminders.json", chosenOn: "2026-12-14" } : {}
+  saved = new State({ ...chosen, ...state })
   reminders.State.mockImplementation((async () => saved) as unknown as typeof RemindersService.State)
   reminders.Overview.mockResolvedValue(new Overview({ check: goodCheck(), tasks: new Tasks({ owner: TaskOwner.TasksNone }), ...overview }))
   reminders.SetEnabled.mockImplementation((async (on: boolean) => {
@@ -231,7 +232,7 @@ describe("提醒設定", () => {
     seed({ hasFile: false })
     vi.mocked(Dialogs.OpenFile).mockResolvedValue("C:\\r\\reminders.json")
     reminders.Choose.mockImplementation((async () => {
-      saved = Object.assign(new State(), saved, { hasFile: true })
+      saved = Object.assign(new State(), saved, { hasFile: true, fileName: "reminders.json", chosenOn: "2026-12-14" })
       return goodCheck()
     }) as unknown as typeof RemindersService.Choose)
     const view = await renderHome()
@@ -288,6 +289,76 @@ describe("提醒設定", () => {
     const manage = await openManage(view, "設定遊戲重置提醒")
 
     expect(manage.getByText("選擇設定檔後才能測試")).toBeVisible()
+  })
+
+  it("選過檔案後仍然可以開啟 reminders 網頁", async () => {
+    seed({ hasFile: true, enabled: true })
+    const view = await renderHome()
+    const manage = await openManage(view, /今天 2 個待辦/)
+    await view.user.click(await manage.findByRole("button", { name: "開啟 reminders 網頁" }))
+
+    expect(reminders.OpenEditor).toHaveBeenCalledOnce()
+  })
+
+  it("設定檔有問題時，提示裡可以直接開啟網頁，打不開會說明", async () => {
+    seed({ hasFile: true, enabled: true }, { check: new CheckResult({ ok: false, errors: ["第 2 個提醒沒有名稱"] }) })
+    reminders.OpenEditor.mockRejectedValue(new Error("壞了"))
+    const view = await renderHome()
+    const manage = await openManage(view, /遊戲重置提醒/)
+    const problems = await manage.findByRole("alert")
+    expect(problems).toHaveTextContent("目前的設定檔有 1 個問題")
+    await view.user.click(within(problems).getByRole("button", { name: "開啟網頁修正" }))
+
+    expect(await manage.findByText(/網頁沒有打開/)).toBeVisible()
+  })
+
+  it("launcher 存的設定檔不見時，再打開會請使用者重新選擇，不寫 0 個問題", async () => {
+    seed({ hasFile: true, enabled: true })
+    const view = await renderHome()
+    await homeButton(/今天 2 個待辦/)
+    saved = Object.assign(new State(), saved, { hasFile: false })
+    const manage = await openManage(view, /今天 2 個待辦/)
+
+    expect(await manage.findByText("launcher 存的設定檔複本不見了，請重新選擇 reminders.json。")).toBeVisible()
+    expect(manage.getByRole("button", { name: "選擇設定檔…" })).toBeVisible()
+    expect(manage.getByText("重新選擇設定檔後才會發送。")).toBeVisible()
+    expect(manage.queryByText(/個問題/)).toBeNull()
+  })
+
+  it("launcher 存的設定檔不見時，首頁就算收起過卡片也會提示", async () => {
+    seed({ hasFile: false, enabled: true, cardHidden: true, fileName: "reminders.json" })
+    const view = await renderHome()
+    await view.user.click(await homeButton("重新選擇"))
+
+    expect(screen.getByRole("dialog", { name: "提醒設定" })).toBeVisible()
+  })
+
+  it("launcher 存的設定檔不見時，仍然可以關掉提醒，收起過的卡片就不再提示", async () => {
+    seed({ hasFile: false, enabled: true, cardHidden: true, fileName: "reminders.json" })
+    const view = await renderHome()
+    await view.user.click(await homeButton("重新選擇"))
+    await view.user.click(within(screen.getByRole("dialog", { name: "提醒設定" })).getByRole("switch"))
+
+    expect(reminders.SetEnabled).toHaveBeenCalledWith(false)
+    await waitFor(() => expect(document.getElementById("reminder-card")).toBeNull())
+  })
+
+  it("launcher 存的設定檔不見時，接下來 7 天帶到設定重新選擇", async () => {
+    seed({ hasFile: false, enabled: true, fileName: "reminders.json" })
+    const view = await renderHome()
+    await view.user.click(await homeButton("遊戲重置提醒"))
+    await view.user.click(within(screen.getByRole("dialog", { name: "接下來 7 天" })).getByRole("button", { name: "到設定重新選擇" }))
+
+    expect(screen.getByRole("dialog", { name: "提醒設定" })).toBeVisible()
+  })
+
+  it("檢查沒通過但沒有列出問題時，不寫 0 個問題", async () => {
+    seed({ hasFile: true, enabled: true }, { check: new CheckResult({ ok: false, errors: [] }) })
+    const view = await renderHome()
+    const manage = await openManage(view, "遊戲重置提醒")
+
+    expect(await manage.findByRole("button", { name: "重新選擇…" })).toBeVisible()
+    expect(manage.queryByText(/個問題/)).toBeNull()
   })
 
   it("關著時不能測試 Discord，開啟後可以，結果寫在按鈕下面", async () => {

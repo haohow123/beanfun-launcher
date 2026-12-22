@@ -19,7 +19,9 @@ has chosen no file and installed no tasks never starts PowerShell.
 - `snapshot.json` in the scripts folder: a copy of the chosen file, written
   by the scripts after they accept it. Editing or deleting the original
   changes nothing until it is chosen again. A refused file leaves the
-  previous copy in use.
+  previous copy in use. If the copy disappears while the name in
+  `settings.json` is still there, every screen asks for the file again
+  instead of showing the setup of a first visit.
 - `installed.json` in the same folder: the copy the scheduled tasks read.
   It is a separate file because `uninstall.ps1` deletes the one it is given.
 - In `settings.json`, under `reminders`: on or off, the file's name (not its

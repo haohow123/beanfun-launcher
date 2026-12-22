@@ -65,6 +65,12 @@ export function channelName(channel: Channel): string {
   return channel === Channel.ChannelDiscord ? "發到 Discord" : "跳 Windows 通知"
 }
 
+export const MISSING_FILE_TEXT = "launcher 存的設定檔複本不見了，請重新選擇 reminders.json。"
+
+export function isFileMissing(state: State): boolean {
+  return !state.hasFile && state.fileName !== ""
+}
+
 export function fileSummary(state: State, check: CheckResult | undefined): string[] {
   const parts: string[] = []
   if (check?.ok) {

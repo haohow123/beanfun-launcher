@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useSetAtom } from "jotai"
 
-import { refreshOldOverview } from "@/queries/reminders"
+import { refreshOnOpen } from "@/queries/reminders"
 import { manageVisitAtom, type TasksDialogKind, tasksDialogAtom, upcomingVisitAtom } from "@/state/reminders"
 
 export const UPCOMING_DIALOG_ID = "reminders-upcoming"
@@ -23,7 +23,7 @@ export function useReminderDialogs() {
     const dialog = findDialog(id)
     if (!dialog || dialog.open) return
     setVisit((visits) => visits + 1)
-    refreshOldOverview(qc)
+    refreshOnOpen(qc)
     dialog.showModal()
   }
 

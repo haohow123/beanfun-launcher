@@ -15,13 +15,14 @@ import {
 import { FullPageDialog } from "@/components/FullPageDialog"
 import { LoadError } from "@/components/LoadError"
 import { REMINDER_CARD_ID } from "@/components/reminders/ReminderCard"
+import { OpenEditorButton, OpenEditorError } from "@/components/reminders/OpenEditor"
 import { LOCKED_TASKS_TEXT, ReminderNotice, STALE_TASKS_TEXT, TASKS_SEND_TEXT } from "@/components/reminders/ReminderNotice"
 import { UPCOMING_DIALOG_ID, useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { StaleHint } from "@/components/StaleHint"
 import { Button } from "@/components/ui/button"
-import { channelName, dayLabel, dayOf, dayTag, groupByDay, isEmptyWeek, pollName } from "@/lib/reminders"
+import { channelName, dayLabel, dayOf, dayTag, groupByDay, isEmptyWeek, isFileMissing, MISSING_FILE_TEXT, pollName } from "@/lib/reminders"
 import { cn } from "@/lib/utils"
-import { useRemindersOverviewQuery, useRemindersStateQuery } from "@/queries/reminders"
+import { useOpenRemindersEditorMutation, useRemindersOverviewQuery, useRemindersStateQuery } from "@/queries/reminders"
 import { upcomingVisitAtom } from "@/state/reminders"
 
 const DATES_SHOWN = 3
@@ -118,6 +119,7 @@ function DayBlock({ day, entries, today }: { day: string; entries: PreviewEntry[
 }
 
 function EmptyWeek() {
+  const editor = useOpenRemindersEditorMutation()
   const { openManage } = useReminderDialogs()
   return (
     <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
@@ -126,9 +128,13 @@ function EmptyWeek() {
       <p className="max-w-[300px] text-xs text-pretty text-muted-foreground">
         到 reminders 網頁新增提醒或活動、下載設定檔後，在設定裡重新選擇檔案。也可能是提醒的開始日或結束日不在這 7 天內。
       </p>
-      <Button variant="outline" size="sm" className="mt-1" onClick={openManage}>
-        到設定選擇檔案
-      </Button>
+      <div className="mt-1 flex gap-2">
+        <OpenEditorButton editor={editor} />
+        <Button variant="outline" size="sm" onClick={openManage}>
+          到設定選擇檔案
+        </Button>
+      </div>
+      <OpenEditorError editor={editor} />
     </div>
   )
 }
@@ -216,6 +222,7 @@ function UpcomingContent() {
     void overview.refetch()
   }
 
+  if (state.data && isFileMissing(state.data)) return <StripWarning text={MISSING_FILE_TEXT} link="到設定重新選擇" />
   if (state.data?.hasFile === false) return <EmptyWeek />
   if (!overview.data) {
     if (overview.isError) return <LoadError subject="提醒設定" error={overview.error} onRetry={retry} isRetrying={overview.isFetching} />

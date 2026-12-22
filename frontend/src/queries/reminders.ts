@@ -29,7 +29,8 @@ export function useRemindersOverviewQuery() {
   })
 }
 
-export function refreshOldOverview(qc: QueryClient) {
+export function refreshOnOpen(qc: QueryClient) {
+  void qc.invalidateQueries({ queryKey: remindersStateQueryKey }, { cancelRefetch: false })
   const readAt = qc.getQueryState(remindersOverviewQueryKey)?.dataUpdatedAt ?? 0
   if (Date.now() - readAt < OVERVIEW_FRESH_MS) return
   void qc.invalidateQueries({ queryKey: remindersOverviewQueryKey }, { cancelRefetch: false })
@@ -39,6 +40,7 @@ export function useRemindersChangedBridge() {
   const qc = useQueryClient()
   useEffect(() => {
     return Events.On(REMINDERS_CHANGED_EVENT, () => {
+      void qc.invalidateQueries({ queryKey: remindersStateQueryKey })
       void qc.invalidateQueries({ queryKey: remindersOverviewQueryKey })
     })
   }, [qc])
