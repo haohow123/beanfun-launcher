@@ -49,9 +49,22 @@ send. When the question itself fails it sends anyway: a duplicate is better
 than a missed reminder.
 
 Turning reminders off cancels a send under way and kills its script. A
-message Discord already has is not taken back. When on and off are pressed
+message Discord already has is not taken back, and that includes the one
+being posted at that moment: it can still appear, without an `OK` line in the
+log, because the script is killed before it hears back. Nothing after it is
+sent (#239). When on and off are pressed
 quickly, the last press wins even if turning on is still waiting for a
 script.
+
+## Tasks changed outside the launcher
+
+Tasks can be installed or removed by the reminders repository's own scripts
+while the launcher is open. When its window becomes active again, the
+launcher asks the scripts for the current state, so the home card and the
+settings page do not keep an old one (#240). It does this only when a file is
+chosen or tasks are recorded. A state read less than 10 seconds ago is kept,
+so switching windows quickly does not start PowerShell every time; a change
+made within those seconds shows the next time the window becomes active.
 
 ## Installed to Windows
 

@@ -11,7 +11,7 @@ export const remindersOverviewQueryKey = ["reminders", "overview"] as const
 
 export const REMINDERS_CHANGED_EVENT = "reminders:changed"
 
-const OVERVIEW_FRESH_MS = 30_000
+const OVERVIEW_FRESH_MS = 10_000
 
 export function useRemindersStateQuery() {
   return useQuery({
@@ -25,6 +25,7 @@ export function useRemindersOverviewQuery() {
   return useQuery({
     queryKey: remindersOverviewQueryKey,
     queryFn: () => RemindersService.Overview(),
+    staleTime: OVERVIEW_FRESH_MS,
     enabled: state.data?.hasFile === true || state.data?.scheduled === true,
   })
 }
@@ -38,6 +39,7 @@ export function refreshOnOpen(qc: QueryClient) {
 
 export function useRemindersChangedBridge() {
   const qc = useQueryClient()
+  useEffect(() => Events.On(Events.Types.Common.WindowFocus, () => refreshOnOpen(qc)), [qc])
   useEffect(() => {
     return Events.On(REMINDERS_CHANGED_EVENT, () => {
       void qc.invalidateQueries({ queryKey: remindersStateQueryKey })
