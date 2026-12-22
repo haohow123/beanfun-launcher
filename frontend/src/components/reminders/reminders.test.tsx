@@ -21,7 +21,7 @@ import {
   TestResult,
 } from "@bindings/reminders"
 import App from "@/App"
-import { dayOf } from "@/lib/reminders"
+import { dayOf, remindersValue } from "@/lib/reminders"
 import { REMOVE_TASKS_COMMAND } from "@/lib/reminderTasks"
 import { renderWithProviders } from "@/test/render"
 import { emitWailsEvent } from "@/test/wailsEvents"
@@ -78,11 +78,18 @@ async function renderHome() {
   return view
 }
 
+function remindersSection() {
+  return within(document.getElementById("settings-reminders")!)
+}
+
 async function openManage(view: Awaited<ReturnType<typeof renderHome>>, opener: string | RegExp) {
   await view.user.click(await screen.findByRole("button", { name: opener }))
   const upcoming = screen.queryByRole("dialog", { name: "接下來 7 天" })
   if (upcoming) await view.user.click(within(upcoming).getByRole("button", { name: "設定" }))
-  return within(await screen.findByRole("dialog", { name: "提醒設定" }))
+  await screen.findByRole("heading", { name: "設定" })
+  const section = remindersSection()
+  if (opener === "設定") await view.user.click(section.getByRole("heading", { name: "遊戲重置提醒" }))
+  return section
 }
 
 function homeButton(name: string | RegExp) {
@@ -101,7 +108,7 @@ describe("首頁提醒卡片", () => {
     expect(await screen.findByText("每天整理待辦，活動到點提醒你")).toBeVisible()
     expect(reminders.Overview).not.toHaveBeenCalled()
     await view.user.click(within(screen.getByText("每天整理待辦，活動到點提醒你").closest<HTMLElement>(".panel")!).getByRole("button", { name: "設定" }))
-    expect(screen.getByRole("dialog", { name: "提醒設定" })).toBeVisible()
+    expect(remindersSection().getByRole("heading", { name: "設定檔" })).toBeVisible()
   })
 
   it("按不需要會記住並收起卡片，之後可以從設定頁打開", async () => {
@@ -116,8 +123,8 @@ describe("首頁提醒卡片", () => {
     await waitFor(() => expect(screen.queryByText("每天整理待辦，活動到點提醒你")).toBeNull())
     expect(reminders.SetCardHidden).toHaveBeenCalledWith(true)
     await user.click(screen.getByRole("button", { name: "設定" }))
-    await user.click(await screen.findByRole("button", { name: "設定遊戲重置提醒" }))
-    expect(screen.getByRole("dialog", { name: "提醒設定" })).toBeVisible()
+    await user.click(await screen.findByRole("heading", { name: "遊戲重置提醒" }))
+    expect(remindersSection().getByRole("heading", { name: "設定檔" })).toBeVisible()
   })
 
   it("開著時寫今天的待辦", async () => {
@@ -207,7 +214,6 @@ describe("接下來 7 天", () => {
     await view.user.click(manage.getByRole("button", { name: "接下來 7 天" }))
 
     expect(screen.getByRole("dialog", { name: "接下來 7 天" })).toBeVisible()
-    expect(screen.queryByRole("dialog", { name: "提醒設定" })).toBeNull()
   })
 })
 
@@ -239,7 +245,7 @@ describe("提醒設定", () => {
     await view.user.click(
       within((await screen.findByText("每天整理待辦，活動到點提醒你")).closest<HTMLElement>(".panel")!).getByRole("button", { name: "設定" }),
     )
-    const manage = within(screen.getByRole("dialog", { name: "提醒設定" }))
+    const manage = remindersSection()
     expect(manage.getByRole("switch")).toBeDisabled()
 
     await view.user.click(manage.getByRole("button", { name: "選擇設定檔…" }))
@@ -285,8 +291,7 @@ describe("提醒設定", () => {
   it("還沒選檔時說先選檔，不叫人去開不能按的開關", async () => {
     seed({ hasFile: false, cardHidden: true })
     const view = await renderHome()
-    await view.user.click(screen.getByRole("button", { name: "設定" }))
-    const manage = await openManage(view, "設定遊戲重置提醒")
+    const manage = await openManage(view, "設定")
 
     expect(manage.getByText("選擇設定檔後才能測試")).toBeVisible()
   })
@@ -330,14 +335,14 @@ describe("提醒設定", () => {
     const view = await renderHome()
     await view.user.click(await homeButton("重新選擇"))
 
-    expect(screen.getByRole("dialog", { name: "提醒設定" })).toBeVisible()
+    expect(remindersSection().getByRole("heading", { name: "設定檔" })).toBeVisible()
   })
 
   it("launcher 存的設定檔不見時，仍然可以關掉提醒，收起過的卡片就不再提示", async () => {
     seed({ hasFile: false, enabled: true, cardHidden: true, fileName: "reminders.json" })
     const view = await renderHome()
     await view.user.click(await homeButton("重新選擇"))
-    await view.user.click(within(screen.getByRole("dialog", { name: "提醒設定" })).getByRole("switch"))
+    await view.user.click(remindersSection().getByRole("switch"))
 
     expect(reminders.SetEnabled).toHaveBeenCalledWith(false)
     await waitFor(() => expect(document.getElementById("reminder-card")).toBeNull())
@@ -349,7 +354,7 @@ describe("提醒設定", () => {
     await view.user.click(await homeButton("遊戲重置提醒"))
     await view.user.click(within(screen.getByRole("dialog", { name: "接下來 7 天" })).getByRole("button", { name: "到設定重新選擇" }))
 
-    expect(screen.getByRole("dialog", { name: "提醒設定" })).toBeVisible()
+    expect(remindersSection().getByRole("heading", { name: "設定檔" })).toBeVisible()
   })
 
   it("檢查沒通過但沒有列出問題時，不寫 0 個問題", async () => {
@@ -596,8 +601,7 @@ describe("安裝到 Windows", () => {
   it("設定檔不見但排程還在時，仍然可以移除", async () => {
     seed({ hasFile: false, cardHidden: true, scheduled: true }, { tasks: own, check: new CheckResult() })
     const view = await renderHome()
-    await view.user.click(screen.getByRole("button", { name: "設定" }))
-    const manage = await openManage(view, "設定遊戲重置提醒")
+    const manage = await openManage(view, "設定")
     await view.user.click(await manage.findByRole("button", { name: "從 Windows 移除…" }))
 
     expect(within(screen.getByRole("dialog", { name: "從 Windows 移除？" })).getByText("之後不會再發提醒。")).toBeVisible()
@@ -610,5 +614,34 @@ describe("安裝到 Windows", () => {
 
     expect(screen.getByText("發到 Discord・Windows 排程")).toBeVisible()
     expect(screen.getByText(/登入 Windows 時就會發，不用開 launcher/)).toBeVisible()
+  })
+})
+
+describe("設定頁的提醒標題列", () => {
+  it("還沒讀到腳本結果時不先說正在發送", () => {
+    const state = new State({ hasFile: true, fileName: "reminders.json", enabled: true })
+
+    expect(remindersValue(state, undefined, false)).toEqual({ text: "讀取中…" })
+    expect(remindersValue(state, undefined, true)).toEqual({ text: "讀不到設定", isWarning: true })
+  })
+
+  const other = { owner: TaskOwner.TasksOther, count: 3 }
+  const installed = { owner: TaskOwner.TasksLauncher, count: 3 }
+
+  it.each<[string, Partial<State>, Partial<Tasks>, Partial<CheckResult>, boolean]>([
+    ["還沒選擇設定檔", { hasFile: false, fileName: "" }, {}, {}, false],
+    ["設定檔不見了", { hasFile: false }, {}, {}, true],
+    ["設定檔有問題", { enabled: true }, {}, { ok: false }, true],
+    ["跟著 launcher", { enabled: true }, {}, {}, false],
+    ["已關閉", {}, {}, {}, false],
+    ["已安裝到 Windows", { scheduled: true }, installed, {}, false],
+    ["排程要重新安裝", { scheduled: true }, { ...installed, stale: true }, {}, true],
+    ["有別的提醒排程", {}, other, {}, true],
+    ["有刪不掉的排程", {}, { ...other, locked: true }, {}, true],
+  ])("%s", (text, state, tasks, check, isWarning) => {
+    const overview = new Overview({ check: goodCheck(check), tasks: new Tasks({ owner: TaskOwner.TasksNone, ...tasks }) })
+    const value = remindersValue(new State({ hasFile: true, fileName: "reminders.json", ...state }), overview, false)
+
+    expect(value).toEqual(isWarning ? { text, isWarning } : { text })
   })
 })

@@ -1,23 +1,23 @@
+import { useQueryClient } from "@tanstack/react-query"
 import { Dialogs } from "@wailsio/runtime"
-import { useAtomValue } from "jotai"
 import { ChevronRight, TriangleAlert } from "lucide-react"
 import { useId, useState } from "react"
 
 import { Channel, type CheckResult, type Overview, type State, TaskOwner } from "@bindings/reminders"
-import { FullPageDialog } from "@/components/FullPageDialog"
 import { LoadError } from "@/components/LoadError"
 import { OpenEditorButton, OpenEditorError, OpenEditorLink } from "@/components/reminders/OpenEditor"
 import { ReminderNotice, ReminderProblems } from "@/components/reminders/ReminderNotice"
 import { TasksSection } from "@/components/reminders/TasksSection"
-import { keepFocusOnCard } from "@/components/reminders/UpcomingDialog"
-import { MANAGE_DIALOG_ID, useReminderDialogs } from "@/components/reminders/useReminderDialogs"
+import { useReminderDialogs } from "@/components/reminders/useReminderDialogs"
+import { SettingsSection } from "@/components/settings/SettingsSection"
 import { StaleHint } from "@/components/StaleHint"
 import { Button } from "@/components/ui/button"
 import { friendlyError, isDialogCancelled } from "@/lib/errors"
-import { fileSummary, isFileMissing, MISSING_FILE_TEXT, testFailureText } from "@/lib/reminders"
+import { fileSummary, isFileMissing, MISSING_FILE_TEXT, remindersValue, testFailureText } from "@/lib/reminders"
 import { cn } from "@/lib/utils"
 import {
   noteRemindersDialogCancelled,
+  refreshOnOpen,
   useChooseRemindersMutation,
   useOpenRemindersEditorMutation,
   useRemindersOverviewQuery,
@@ -25,9 +25,8 @@ import {
   useSendTestReminderMutation,
   useSetRemindersEnabledMutation,
 } from "@/queries/reminders"
-import { manageVisitAtom } from "@/state/reminders"
 
-const sectionClass = "flex flex-col border-b p-4"
+const headingClass = "text-xs font-semibold text-muted-foreground"
 
 function useChooseFile(onChosen: () => void) {
   const choose = useChooseRemindersMutation()
@@ -165,7 +164,7 @@ function sendingHint(enabled: boolean, state: State, overview: Overview | undefi
   return "已關閉：不會發任何提醒。"
 }
 
-function SendingSection({ state, overview }: { state: State; overview: Overview | undefined }) {
+function SendingSection({ state, overview, test }: { state: State; overview: Overview | undefined; test: TestMutation }) {
   const setEnabled = useSetRemindersEnabledMutation()
   const switchId = useId()
   const hintId = useId()
@@ -175,8 +174,8 @@ function SendingSection({ state, overview }: { state: State; overview: Overview 
   const enabled = wanted && !isScheduled
   const canSwitch = (state.hasFile || state.enabled) && !isScheduled
   return (
-    <section className={cn(sectionClass, "gap-3", !canSwitch && !isScheduled && "opacity-50")}>
-      <h2 className="text-sm font-semibold">發送方式</h2>
+    <section className="flex flex-col gap-3 border-t pt-3">
+      <h3 className={headingClass}>發送方式</h3>
       <div className="relative flex items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <label htmlFor={switchId} className={cn("text-sm font-medium after:absolute after:inset-0", canSwitch && "cursor-pointer")}>
@@ -195,7 +194,7 @@ function SendingSection({ state, overview }: { state: State; overview: Overview 
           aria-checked={enabled}
           disabled={!canSwitch}
           onChange={(event) => setEnabled.mutate(event.target.checked)}
-          className="switch"
+          className="switch disabled:opacity-50"
         />
       </div>
       {setEnabled.isError && (
@@ -204,6 +203,7 @@ function SendingSection({ state, overview }: { state: State; overview: Overview 
         </p>
       )}
       <TasksSection overview={overview} hasFile={state.hasFile} />
+      <TestRow state={state} overview={overview} test={test} />
     </section>
   )
 }
@@ -228,21 +228,21 @@ function testHint(state: State, check: CheckResult | undefined, isOn: boolean): 
   return "會發到 Discord 頻道，頻道裡的人都看得到"
 }
 
-function TestSection({ state, overview, test }: { state: State; overview: Overview | undefined; test: TestMutation }) {
+function TestRow({ state, overview, test }: { state: State; overview: Overview | undefined; test: TestMutation }) {
   const isWindows = overview?.check.channel === Channel.ChannelWindows
   const isOn = state.enabled || overview?.tasks.owner === TaskOwner.TasksLauncher
   const isReady = state.hasFile && overview?.check.ok === true && (isWindows || isOn)
   const outcome = testOutcome(test)
   const idleLabel = isWindows ? "跳一則測試通知" : "發送測試訊息"
   return (
-    <section className={cn(sectionClass, !state.hasFile && "opacity-50")}>
+    <div className="flex flex-col border-t border-dashed pt-3">
       <div className="flex items-center gap-2">
         <Button
           variant="outline"
           size="sm"
           focusableWhenDisabled={test.isPending}
           disabled={!isReady || test.isPending}
-          className={state.hasFile ? "data-disabled:opacity-50" : "disabled:opacity-100 data-disabled:opacity-100"}
+          className="data-disabled:opacity-50"
           onClick={() => test.mutate()}
         >
           {test.isPending ? "送出中…" : idleLabel}
@@ -252,11 +252,11 @@ function TestSection({ state, overview, test }: { state: State; overview: Overvi
       <p aria-live="polite" className={cn("text-xs text-pretty not-empty:mt-2", outcome.className)}>
         {outcome.text}
       </p>
-    </section>
+    </div>
   )
 }
 
-function ManageContent() {
+function RemindersContent() {
   const state = useRemindersStateQuery()
   const overview = useRemindersOverviewQuery()
   const test = useSendTestReminderMutation()
@@ -270,15 +270,15 @@ function ManageContent() {
 
   if (!state.data) {
     if (state.isError) {
-      return <LoadError className="p-4" subject="提醒設定" error={state.error} onRetry={() => void state.refetch()} isRetrying={state.isFetching} />
+      return <LoadError subject="提醒設定" error={state.error} onRetry={() => void state.refetch()} isRetrying={state.isFetching} />
     }
-    return <p className="p-4 text-sm text-muted-foreground">讀取提醒設定中…</p>
+    return <p className="text-sm text-muted-foreground">讀取提醒設定中…</p>
   }
 
   return (
     <>
-      <section className={cn(sectionClass, "gap-2")}>
-        <h2 className="text-sm font-semibold">設定檔</h2>
+      <section className="flex flex-col gap-2">
+        <h3 className={headingClass}>設定檔</h3>
         {overview.isRefetchError && <StaleHint subject="提醒設定" isFetching={overview.isFetching} onRetry={retry} />}
         {state.data.hasFile ? (
           <CurrentFile state={state.data} overview={overview.data} file={file} editor={editor} />
@@ -290,13 +290,12 @@ function ManageContent() {
           {file.isApplied ? "已套用新的設定檔" : ""}
         </span>
       </section>
-      <SendingSection state={state.data} overview={overview.data} />
-      <TestSection state={state.data} overview={overview.data} test={test} />
+      <SendingSection state={state.data} overview={overview.data} test={test} />
       {state.data.hasFile && (
         <button
           type="button"
           onClick={openUpcoming}
-          className="flex items-center gap-2 px-4 py-3.5 text-left text-sm font-medium outline-highlight -outline-offset-2 hover:bg-hover focus-visible:outline-2"
+          className="-mx-4 -mb-4 flex items-center gap-2 border-t px-4 py-3.5 text-left text-sm font-medium outline-highlight -outline-offset-2 hover:bg-hover focus-visible:outline-2"
         >
           <span className="flex-1">接下來 7 天</span>
           <ChevronRight className="size-4 text-dim" />
@@ -306,11 +305,19 @@ function ManageContent() {
   )
 }
 
-export function ManageDialog() {
-  const visit = useAtomValue(manageVisitAtom)
+export function RemindersSettings() {
+  const qc = useQueryClient()
+  const state = useRemindersStateQuery()
+  const overview = useRemindersOverviewQuery()
   return (
-    <FullPageDialog id={MANAGE_DIALOG_ID} title="提醒設定" onClose={keepFocusOnCard}>
-      {visit > 0 && <ManageContent key={visit} />}
-    </FullPageDialog>
+    <SettingsSection
+      id="reminders"
+      title="遊戲重置提醒"
+      value={remindersValue(state.data, overview.data, state.isError || overview.isError)}
+      onOpen={() => refreshOnOpen(qc)}
+    >
+      <p className="text-xs text-muted-foreground">每天整理待辦，活動到點提醒你</p>
+      <RemindersContent />
+    </SettingsSection>
   )
 }

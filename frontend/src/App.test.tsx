@@ -39,7 +39,7 @@ describe("進出設定頁", () => {
     expect(home).toContainElement(screen.getByText("sid-a"))
     expect(home).toHaveAttribute("hidden")
     expect(home).toHaveAttribute("inert")
-    expect(screen.getByRole("button", { name: "← 返回" })).toHaveFocus()
+    expect(screen.getByRole("button", { name: "返回" })).toHaveFocus()
   })
 
   it("返回後首頁恢復，設定頁藏起來並設為 inert，焦點回到設定鈕", async () => {
@@ -48,7 +48,7 @@ describe("進出設定頁", () => {
     await user.click(screen.getByRole("button", { name: "設定" }))
     const settings = pageOf(await screen.findByRole("heading", { name: "設定" }))
 
-    await user.click(screen.getByRole("button", { name: "← 返回" }))
+    await user.click(screen.getByRole("button", { name: "返回" }))
 
     expect(home).not.toHaveAttribute("hidden")
     expect(home).not.toHaveAttribute("inert")
@@ -62,14 +62,14 @@ describe("進出設定頁", () => {
     const { user } = await renderHome()
     await user.click(screen.getByRole("button", { name: "設定" }))
     const first = await screen.findByRole("heading", { name: "設定" })
-    await user.click(screen.getByRole("button", { name: "← 返回" }))
+    await user.click(screen.getByRole("button", { name: "返回" }))
 
     await user.click(screen.getByRole("button", { name: "設定" }))
 
     const second = await screen.findByRole("heading", { name: "設定" })
     expect(second).not.toBe(first)
     expect(document.querySelectorAll(".page-stack > .page")).toHaveLength(2)
-    expect(screen.getByRole("button", { name: "← 返回" })).toHaveFocus()
+    expect(screen.getByRole("button", { name: "返回" })).toHaveFocus()
   })
 })
 
