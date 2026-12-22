@@ -3,12 +3,11 @@ import { Dialogs } from "@wailsio/runtime"
 import { ChevronRight, TriangleAlert } from "lucide-react"
 import { useId, useState } from "react"
 
-import { Channel, type CheckResult, type Overview, type State, TaskOwner } from "@bindings/reminders"
+import { Channel, type CheckResult, type Overview, type State } from "@bindings/reminders"
 import { LoadError } from "@/components/LoadError"
 import { OpenEditorButton, OpenEditorError, OpenEditorLink } from "@/components/reminders/OpenEditor"
 import { type Preset, PresetOutcome, UpdatePresetButton, UsePresetButton } from "@/components/reminders/Preset"
 import { ReminderNotice, ReminderProblems } from "@/components/reminders/ReminderNotice"
-import { TasksSection } from "@/components/reminders/TasksSection"
 import { useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { SettingsSection } from "@/components/settings/SettingsSection"
 import { StaleHint } from "@/components/StaleHint"
@@ -105,8 +104,7 @@ function NoFile({ isMissing, file, editor, preset, onUsePreset }: FileProps & { 
         </ReminderNotice>
       )}
       <p className="text-xs text-pretty text-muted-foreground">
-        按「使用預設清單」就能看接下來 7 天。要收到通知，再打開下面的「跟著 launcher」。想發到 Discord 或自己改內容，到 reminders
-        網頁設定並下載，再選擇那個檔案。
+        按「使用預設清單」就能看接下來 7 天。要收到通知，再打開下面的「發送提醒」。想發到 Discord 或自己改內容，到 reminders 網頁設定並下載，再選擇那個檔案。
       </p>
       <div className="flex flex-wrap gap-2">
         <UsePresetButton preset={preset} disabled={isBusy} onUse={onUsePreset} />
@@ -181,41 +179,37 @@ function CurrentFile({ state, overview, file, editor, preset, onUsePreset }: Fil
   )
 }
 
-function sendingHint(enabled: boolean, state: State, overview: Overview | undefined): string {
-  if (overview?.tasks.owner === TaskOwner.TasksLauncher) return "已安裝到 Windows，由排程發送，launcher 不另外發。"
-  if (overview?.tasks.owner === TaskOwner.TasksOther) return "電腦上已經有別的地方裝的提醒排程，launcher 先不發，避免重複。"
-  if (state.scheduled && !overview) return "還沒讀到 Windows 排程的狀態。"
-  if (enabled && isFileMissing(state)) return "重新選擇設定檔後才會發送。"
-  if (enabled) return "launcher 開著時才發，不會建立 Windows 排程。"
-  return "已關閉：不會發任何提醒。"
+function sendingHint(enabled: boolean, state: State): string {
+  if (!enabled) return "不會發任何提醒，接下來 7 天照樣看得到。"
+  if (isFileMissing(state)) return "重新選擇設定檔後才會發送。"
+  return "launcher 開著時才發，關掉的期間不會發。"
 }
 
 function SendingSection({ state, overview, test }: { state: State; overview: Overview | undefined; test: TestMutation }) {
   const setEnabled = useSetRemindersEnabledMutation()
   const switchId = useId()
   const hintId = useId()
-  const owner = overview?.tasks.owner
-  const isScheduled = owner === TaskOwner.TasksLauncher || (!overview && state.scheduled)
-  const wanted = setEnabled.isPending ? setEnabled.variables : state.enabled
-  const enabled = wanted && !isScheduled
-  const canSwitch = (state.hasFile || state.enabled) && !isScheduled
+  const elsewhereId = useId()
+  const elsewhere = overview?.tasks.count ?? 0
+  const enabled = setEnabled.isPending ? setEnabled.variables : state.enabled
+  const canSwitch = state.hasFile || state.enabled
   return (
     <section className="flex flex-col gap-3 border-t pt-3">
-      <h3 className={headingClass}>發送方式</h3>
+      <h3 className={headingClass}>提醒</h3>
       <div className="relative flex items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <label htmlFor={switchId} className={cn("text-sm font-medium after:absolute after:inset-0", canSwitch && "cursor-pointer")}>
-            跟著 launcher
+            發送提醒
           </label>
-          <span id={hintId} className={cn("text-xs text-pretty", owner === TaskOwner.TasksOther ? "text-warning" : "text-muted-foreground")}>
-            {sendingHint(enabled, state, overview)}
+          <span id={hintId} className="text-xs text-pretty text-muted-foreground">
+            {sendingHint(enabled, state)}
           </span>
         </div>
         <input
           id={switchId}
           type="checkbox"
           role="switch"
-          aria-describedby={hintId}
+          aria-describedby={elsewhere > 0 ? `${hintId} ${elsewhereId}` : hintId}
           checked={enabled}
           aria-checked={enabled}
           disabled={!canSwitch}
@@ -223,12 +217,16 @@ function SendingSection({ state, overview, test }: { state: State; overview: Ove
           className="switch disabled:opacity-50"
         />
       </div>
+      {elsewhere > 0 && (
+        <p id={elsewhereId} className="text-xs text-pretty text-warning">
+          這台電腦另有 {elsewhere} 個提醒排程在發，launcher 不另外發，避免重複。
+        </p>
+      )}
       {setEnabled.isError && (
         <p role="alert" className="text-xs text-destructive">
           {friendlyError(setEnabled.error)}
         </p>
       )}
-      <TasksSection overview={overview} hasFile={state.hasFile} />
       <TestRow state={state} overview={overview} test={test} />
     </section>
   )
@@ -245,19 +243,18 @@ function testOutcome(test: TestMutation): { text: string; className: string } {
   return { text: "已送出。右下角應該會跳出通知；沒看到的話，檢查 Windows 的通知設定和專注模式。", className: "text-success" }
 }
 
-function testHint(state: State, check: CheckResult | undefined, isOn: boolean): string {
+function testHint(state: State, check: CheckResult | undefined): string {
   if (!state.hasFile) return "先使用預設清單或選擇設定檔"
   if (!check) return ""
   if (!check.ok) return "設定檔沒有問題後才能測試"
   if (check.channel === Channel.ChannelWindows) return "在這台電腦跳 Windows 通知"
-  if (!isOn) return "開啟「跟著 launcher」後才能測試"
+  if (!state.enabled) return "開啟「發送提醒」後才能測試"
   return "會發到 Discord 頻道，頻道裡的人都看得到"
 }
 
 function TestRow({ state, overview, test }: { state: State; overview: Overview | undefined; test: TestMutation }) {
   const isWindows = overview?.check.channel === Channel.ChannelWindows
-  const isOn = state.enabled || overview?.tasks.owner === TaskOwner.TasksLauncher
-  const isReady = state.hasFile && overview?.check.ok === true && (isWindows || isOn)
+  const isReady = state.hasFile && overview?.check.ok === true && (isWindows || state.enabled)
   const outcome = testOutcome(test)
   const idleLabel = isWindows ? "跳一則測試通知" : "發送測試訊息"
   return (
@@ -273,7 +270,7 @@ function TestRow({ state, overview, test }: { state: State; overview: Overview |
         >
           {test.isPending ? "送出中…" : idleLabel}
         </Button>
-        <span className="min-w-0 text-xs text-muted-foreground">{testHint(state, overview?.check, isOn)}</span>
+        <span className="min-w-0 text-xs text-muted-foreground">{testHint(state, overview?.check)}</span>
       </div>
       <p aria-live="polite" className={cn("text-xs text-pretty not-empty:mt-2", outcome.className)}>
         {outcome.text}

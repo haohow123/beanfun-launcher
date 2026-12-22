@@ -2,21 +2,12 @@ import { useAtomValue } from "jotai"
 import { Calendar, SlidersVertical, TriangleAlert } from "lucide-react"
 import { type ReactNode, useId, useState } from "react"
 
-import {
-  Channel,
-  PreviewKind,
-  type CheckResult,
-  type Event as ReminderEvent,
-  type EventDate,
-  type PreviewEntry,
-  TaskOwner,
-  type Tasks,
-} from "@bindings/reminders"
+import { Channel, PreviewKind, type CheckResult, type Event as ReminderEvent, type EventDate, type PreviewEntry, type Tasks } from "@bindings/reminders"
 import { FullPageDialog } from "@/components/FullPageDialog"
 import { LoadError } from "@/components/LoadError"
 import { REMINDER_CARD_ID } from "@/components/reminders/ReminderCard"
 import { OpenEditorButton, OpenEditorError } from "@/components/reminders/OpenEditor"
-import { LOCKED_TASKS_TEXT, ReminderNotice, STALE_TASKS_TEXT, TASKS_SEND_TEXT } from "@/components/reminders/ReminderNotice"
+import { ReminderNotice } from "@/components/reminders/ReminderNotice"
 import { UPCOMING_DIALOG_ID, useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { StaleHint } from "@/components/StaleHint"
 import { Button } from "@/components/ui/button"
@@ -179,39 +170,37 @@ function Week({ check, today }: { check: CheckResult; today: string }) {
   )
 }
 
-function StripWarning({ text, link }: { text: string; link: string }) {
+function StripWarning({ text, link }: { text: string; link?: string }) {
   return (
     <ReminderNotice>
       <TriangleAlert className="size-3.5 shrink-0" />
       <span className="min-w-0 flex-1">{text}</span>
-      <StripLink>{link}</StripLink>
+      {link && <StripLink>{link}</StripLink>}
     </ReminderNotice>
   )
 }
 
 function StatusStrip({ enabled, tasks, channel }: { enabled: boolean; tasks: Tasks; channel: Channel }) {
-  const isScheduled = tasks.owner === TaskOwner.TasksLauncher
-  if (tasks.owner === TaskOwner.TasksOther) return <StripWarning text={tasks.locked ? LOCKED_TASKS_TEXT : TASKS_SEND_TEXT} link="到設定處理" />
-  if (isScheduled && tasks.stale) return <StripWarning text={STALE_TASKS_TEXT} link="到設定重新安裝" />
-  if (!enabled && !isScheduled) return <StripWarning text="提醒已關閉，下面的時間都不會發送。" link="到設定開啟" />
+  if (tasks.count > 0) {
+    return <StripWarning text="這台電腦另有提醒排程在發，launcher 不另外發。下面是 launcher 的清單，那些排程發的可能不一樣。" />
+  }
+  if (!enabled) return <StripWarning text="提醒已關閉，下面的時間都不會發送。" link="到設定開啟" />
   return (
     <div className="flex items-center gap-2 rounded-md bg-slot px-3 py-2 text-xs text-muted-foreground">
       <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-success" />
-      <span className="min-w-0 flex-1">
-        {channelName(channel)}・{isScheduled ? "Windows 排程" : "跟著 launcher"}
-      </span>
+      <span className="min-w-0 flex-1">{channelName(channel)}・launcher 開著時才發</span>
       <StripLink>變更</StripLink>
     </div>
   )
 }
 
-function SendingNote({ tasks, channel }: { tasks: Tasks; channel: Channel }) {
-  if (tasks.owner === TaskOwner.TasksOther) return null
-  const text =
-    tasks.owner === TaskOwner.TasksLauncher
-      ? `Windows 排程：登入 Windows 時就會發，不用開 launcher。電腦關機、睡眠或沒登入時錯過的提醒不會補發，只有當天 00:00 的提醒和${pollName(channel)}之後會補發一次。時間依這台電腦的時鐘。`
-      : `跟著 launcher：launcher 開著時才會發，關掉的這段時間不會發。錯過的提醒之後不會補發，只有當天 00:00 的提醒和${pollName(channel)}會在 launcher 開啟後補發一次。時間依這台電腦的時鐘。`
-  return <p className="text-xs text-pretty text-muted-foreground">{text}</p>
+function SendingNote({ channel }: { channel: Channel }) {
+  return (
+    <p className="text-xs text-pretty text-muted-foreground">
+      launcher 開著時才會發，關掉的這段時間不會發。錯過的提醒之後不會補發，只有當天 00:00 的提醒和{pollName(channel)}會在 launcher
+      開啟後補發一次。時間依這台電腦的時鐘。
+    </p>
+  )
 }
 
 function UpcomingContent() {
@@ -237,7 +226,7 @@ function UpcomingContent() {
         <>
           <StatusStrip enabled={state.data?.enabled ?? false} tasks={tasks} channel={check.channel} />
           <Week check={check} today={dayOf(overview.dataUpdatedAt)} />
-          <SendingNote tasks={tasks} channel={check.channel} />
+          {tasks.count === 0 && <SendingNote channel={check.channel} />}
         </>
       ) : (
         <ReminderNotice>

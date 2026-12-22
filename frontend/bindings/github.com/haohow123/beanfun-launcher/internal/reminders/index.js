@@ -8,7 +8,6 @@ export {
 };
 
 export {
-    ApplyResult,
     Channel,
     CheckResult,
     Counts,
@@ -17,7 +16,6 @@ export {
     Overview,
     PreviewEntry,
     PreviewKind,
-    RemoveResult,
     State,
     TaskOwner,
     Tasks,

@@ -21,13 +21,10 @@ export function Choose(path) {
 }
 
 /**
- * @param {$models.TaskOwner} replacing
- * @returns {$CancellablePromise<$models.ApplyResult>}
+ * @returns {$CancellablePromise<void>}
  */
-export function InstallTasks(replacing) {
-    return $Call.ByID(2835640325, replacing).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType1($result);
-    }));
+export function DismissTasksRemoved() {
+    return $Call.ByID(1995402128);
 }
 
 /**
@@ -50,17 +47,7 @@ export function OpenEditor() {
  */
 export function Overview() {
     return $Call.ByID(2613397829).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType2($result);
-    }));
-}
-
-/**
- * @param {$models.TaskOwner} owner
- * @returns {$CancellablePromise<$models.RemoveResult>}
- */
-export function RemoveTasks(owner) {
-    return $Call.ByID(860376340, owner).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType3($result);
+        return $$createType1($result);
     }));
 }
 
@@ -69,7 +56,7 @@ export function RemoveTasks(owner) {
  */
 export function SendTest() {
     return $Call.ByID(1866099320).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType4($result);
+        return $$createType2($result);
     }));
 }
 
@@ -94,7 +81,7 @@ export function SetEnabled(on) {
  */
 export function State() {
     return $Call.ByID(2629896187).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType5($result);
+        return $$createType3($result);
     }));
 }
 
@@ -109,8 +96,6 @@ export function UsePreset() {
 
 // Private type creation functions
 const $$createType0 = $models.CheckResult.createFrom;
-const $$createType1 = $models.ApplyResult.createFrom;
-const $$createType2 = $models.Overview.createFrom;
-const $$createType3 = $models.RemoveResult.createFrom;
-const $$createType4 = $models.TestResult.createFrom;
-const $$createType5 = $models.State.createFrom;
+const $$createType1 = $models.Overview.createFrom;
+const $$createType2 = $models.TestResult.createFrom;
+const $$createType3 = $models.State.createFrom;

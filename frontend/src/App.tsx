@@ -3,7 +3,6 @@ import { useAtom, useAtomValue } from "jotai"
 
 import { LoginService, type LoginInfo } from "@bindings/beanfun"
 import { TitleBar } from "@/components/layout/TitleBar"
-import { TasksDialog } from "@/components/reminders/TasksDialog"
 import { UpcomingDialog } from "@/components/reminders/UpcomingDialog"
 import { cn } from "@/lib/utils"
 import { HomePage } from "@/pages/HomePage"
@@ -92,7 +91,6 @@ function App() {
         </div>
       </div>
       <UpcomingDialog />
-      <TasksDialog />
       <TitleBar className="order-first" />
     </div>
   )
