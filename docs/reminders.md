@@ -9,9 +9,10 @@ frontend calls and what sends while the launcher is open.
 
 Choosing a file does not turn reminders on. Until the user flips 跟著
 launcher, nothing goes to Discord, the test message included
-(`ErrOff`). A test through Windows notifications contacts nobody and is
-allowed while off. Turning reminders off works even when the scripts cannot
-run, and a user who has chosen no file never starts PowerShell.
+(`ErrOff`), unless the launcher's own scheduled tasks are sending. A test
+through Windows notifications contacts nobody and is allowed while off.
+Turning reminders off works even when the scripts cannot run, and a user who
+has chosen no file and installed no tasks never starts PowerShell.
 
 ## What the launcher keeps
 
@@ -19,9 +20,13 @@ run, and a user who has chosen no file never starts PowerShell.
   by the scripts after they accept it. Editing or deleting the original
   changes nothing until it is chosen again. A refused file leaves the
   previous copy in use.
+- `installed.json` in the same folder: the copy the scheduled tasks read.
+  It is a separate file because `uninstall.ps1` deletes the one it is given.
 - In `settings.json`, under `reminders`: on or off, the file's name (not its
-  path), the day it was chosen, the last day whose 00:00 was handled, and
-  whether the home card is hidden.
+  path), the day it was chosen, the last day whose 00:00 was handled,
+  whether the home card is hidden, and a hash of the scripts the scheduled
+  tasks were installed with (`tasksVersion`, empty when the launcher has
+  installed none), and an install or removal under way (`tasksChange`).
 
 ## Sending while the launcher is open
 
@@ -46,6 +51,57 @@ message Discord already has is not taken back. When on and off are pressed
 quickly, the last press wins even if turning on is still waiting for a
 script.
 
+## Installed to Windows
+
+安裝到 Windows creates scheduled tasks that send without the launcher.
+Installing turns 跟著 launcher off, and removing turns it back on when a file is
+chosen, so one of the two sends. Installing does not cancel a message already
+being sent: the new task for that time only runs tomorrow.
+
+**Whose tasks.** The scripts keep every task in
+`\windows-discord-reminders\`, whoever installed it. They are the launcher's
+only when every one runs the `send.ps1` in its folder with its
+`installed.json`; anything else is `other`. Removing the `other` tasks (改由
+launcher 發送) deletes the tasks only, not the files they ran.
+
+**What the user saw is what is changed.** `InstallTasks` and `RemoveTasks`
+take the owner the dialog showed, ask Windows again, and change nothing when
+it differs (`ErrTasksOwner`).
+
+**Tasks that cannot be deleted.** Tasks installed by an administrator can be
+read but not deleted. The launcher refuses before it starts (`ErrTasksLocked`),
+also when the script cannot tell. It never asks for administrator rights; it
+shows the steps. The command it shows uses Task Scheduler directly instead of
+`uninstall.ps1`: that script is in a folder any program of the user can write,
+so running it as administrator would hand over those rights.
+
+The script's own access-denied message says to run `uninstall.ps1` as
+administrator, so it is replaced by the same steps
+(`TestTasks_AccessDeniedDoesNotPassOnTheScriptsAdvice`). The steps start
+PowerShell with `-NoProfile`, because the profile is also a file any program
+of the user can write.
+
+**Out of date.** The tasks are out of date when `installed.json` differs from
+`snapshot.json`, when a time the file needs has no task, or when they were not
+installed with the embedded scripts. An extra time is not: the task finds
+nothing due. The user is told and reinstalls; choosing a file never changes
+the tasks by itself.
+
+**New scripts.** A launcher update can bring scripts that need other task
+settings. At startup, if `tasksVersion` is not the hash of the embedded
+scripts, the tasks are the launcher's and the new scripts accept
+`installed.json`, they are reinstalled from that same file without asking,
+with reminders off too. Tasks of others are never touched, and tasks the user
+deleted are not brought back. Tasks the user disabled in Task Scheduler come
+back enabled: the scripts do not report that state.
+
+**A change that stops halfway.** The scripts delete the old tasks before they
+register new ones. `tasksChange` is saved before a script starts and cleared
+when the result is known, so the next start finishes an install or removal
+that was cut short. When a change fails and no tasks are left, the launcher
+sends again. When some are left, they are shown as out of date and the next
+start tries again.
+
 ## Settings that could not be read at startup
 
 `Service` keeps the settings as unread and tries again on the next call from
@@ -61,14 +117,19 @@ browser does not run as administrator. The address is a constant.
 
 The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
 
-- The home card shows one state, the first that applies: scheduled tasks
-  exist, off with nothing read yet or the read failed, the read failed, the
-  file is refused, off, what is left today, what comes next. 「還有 N 個活動」 compares the time of each event with the clock,
+- The home card shows one state, the first that applies: off with nothing
+  read yet or the read failed, the read failed, scheduled tasks from
+  elsewhere, the file is refused, the launcher's tasks are out of date, off,
+  what is left today, what comes next. 「還有 N 個活動」 compares the time of each event with the clock,
   because `events[].dates` keeps today after the time has passed.
 - 不需要 hides the card for a user with no file. The row in the settings page
   is the way back.
 - 接下來 7 天 and 提醒設定 open each other. The one already open underneath is
   shown by closing the one on top, so two is the most that stack.
+- Everything that changes the scheduled tasks goes through a confirm dialog
+  that says how many. It keeps what it showed when it opened. Focus starts
+  on 取消. It has its own title bar, so the window can still be moved,
+  minimised and closed.
 - Without a webhook the to-dos arrive as one notification, so the text does
   not say 投票.
 - The reasons a test failed are the wording of the module's README.

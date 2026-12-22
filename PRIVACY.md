@@ -26,7 +26,8 @@ personal data beyond what is strictly required to operate.
   banner image), and the game-server IPs `202.80.104.24:8484` and
   `202.80.104.27:8484` for the status probe. The game itself, once
   launched, connects to `tw.login.maplestory.beanfun.com:8484`.
-- Discord reminders, only while you have them turned on and only if your
+- Discord reminders, only while you have them turned on or installed to
+  Windows (then also while the launcher is closed) and only if your
   `reminders.json` has a webhook: the messages built from that file (text,
   role mentions, the link to the latest poll) go to that webhook
   at `discord.com` or `discordapp.com` (or their `ptb.` and `canary.`
@@ -76,14 +77,21 @@ personal data beyond what is strictly required to operate.
   account ID; the files themselves are never copied or modified.
   If you use reminders it also stores whether they are on, the name of
   the file you chose, the day you chose it, the last day whose 00:00
-  reminders were handled, and whether you hid the home card. Local only,
+  reminders were handled, which version of the scripts the scheduled
+  tasks were installed with, and whether you hid the home card. Local only,
   no credentials.
 - **Reminders folder** at `%LOCALAPPDATA%\beanfun-launcher\reminders\`
   (Windows) holds the reminder scripts, their log, the link to the latest poll, and a copy of the
-  `reminders.json` you chose. **If that file has a Discord webhook URL,
-  the copy holds it unencrypted**, like the original. Anyone who has the
+  `reminders.json` you chose, plus a second copy for the scheduled tasks
+  if you install them. **If that file has a Discord webhook URL,
+  the copies hold it unencrypted**, like the original. Anyone who has the
   URL can post to that channel. The launcher never shows it or writes it
   to a log.
+- **Scheduled tasks** in `\windows-discord-reminders\` in Windows Task
+  Scheduler, one per sending time, exist only if you choose 安裝到
+  Windows and confirm it. They run as you, without administrator rights,
+  and keep sending when the launcher is closed or deleted. Remove them
+  with 從 Windows 移除, or with the command in the README.
 
 ## Open source
 

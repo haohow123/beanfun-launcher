@@ -3,10 +3,11 @@ import { useAtomValue } from "jotai"
 import { ChevronRight, TriangleAlert } from "lucide-react"
 import { useId, useState } from "react"
 
-import { Channel, type CheckResult, type Overview, type State } from "@bindings/reminders"
+import { Channel, type CheckResult, type Overview, type State, TaskOwner } from "@bindings/reminders"
 import { FullPageDialog } from "@/components/FullPageDialog"
 import { LoadError } from "@/components/LoadError"
 import { ReminderProblems } from "@/components/reminders/ReminderNotice"
+import { TasksSection } from "@/components/reminders/TasksSection"
 import { keepFocusOnCard } from "@/components/reminders/UpcomingDialog"
 import { MANAGE_DIALOG_ID, useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { StaleHint } from "@/components/StaleHint"
@@ -149,10 +150,10 @@ function CurrentFile({ state, overview, file }: { state: State; overview: Overvi
   )
 }
 
-function sendingHint(enabled: boolean, blockedByTasks: boolean): string {
-  if (blockedByTasks) {
-    return "電腦上已經有提醒排程在發，launcher 先不發。要改由 launcher 發，先在原本的資料夾執行 uninstall.ps1。"
-  }
+function sendingHint(enabled: boolean, scheduled: boolean, overview: Overview | undefined): string {
+  if (overview?.tasks.owner === TaskOwner.TasksLauncher) return "已安裝到 Windows，由排程發送，launcher 不另外發。"
+  if (overview?.tasks.owner === TaskOwner.TasksOther) return "電腦上已經有別的地方裝的提醒排程，launcher 先不發，避免重複。"
+  if (scheduled && !overview) return "還沒讀到 Windows 排程的狀態。"
   if (enabled) return "launcher 開著時才發，不會建立 Windows 排程。"
   return "已關閉：不會發任何提醒。"
 }
@@ -161,17 +162,21 @@ function SendingSection({ state, overview }: { state: State; overview: Overview 
   const setEnabled = useSetRemindersEnabledMutation()
   const switchId = useId()
   const hintId = useId()
-  const enabled = setEnabled.isPending ? setEnabled.variables : state.enabled
+  const owner = overview?.tasks.owner
+  const isScheduled = owner === TaskOwner.TasksLauncher || (!overview && state.scheduled)
+  const wanted = setEnabled.isPending ? setEnabled.variables : state.enabled
+  const enabled = wanted && !isScheduled
+  const canSwitch = state.hasFile && !isScheduled
   return (
-    <section className={cn(sectionClass, "gap-3", !state.hasFile && "opacity-50")}>
+    <section className={cn(sectionClass, "gap-3", !state.hasFile && !isScheduled && "opacity-50")}>
       <h2 className="text-sm font-semibold">發送方式</h2>
       <div className="relative flex items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <label htmlFor={switchId} className={cn("text-sm font-medium after:absolute after:inset-0", state.hasFile && "cursor-pointer")}>
+          <label htmlFor={switchId} className={cn("text-sm font-medium after:absolute after:inset-0", canSwitch && "cursor-pointer")}>
             跟著 launcher
           </label>
-          <span id={hintId} className={cn("text-xs text-pretty", overview?.blockedByTasks ? "text-warning" : "text-muted-foreground")}>
-            {sendingHint(enabled, overview?.blockedByTasks ?? false)}
+          <span id={hintId} className={cn("text-xs text-pretty", owner === TaskOwner.TasksOther ? "text-warning" : "text-muted-foreground")}>
+            {sendingHint(enabled, state.scheduled, overview)}
           </span>
         </div>
         <input
@@ -181,7 +186,7 @@ function SendingSection({ state, overview }: { state: State; overview: Overview 
           aria-describedby={hintId}
           checked={enabled}
           aria-checked={enabled}
-          disabled={!state.hasFile}
+          disabled={!canSwitch}
           onChange={(event) => setEnabled.mutate(event.target.checked)}
           className="switch"
         />
@@ -191,6 +196,7 @@ function SendingSection({ state, overview }: { state: State; overview: Overview 
           {friendlyError(setEnabled.error)}
         </p>
       )}
+      <TasksSection overview={overview} hasFile={state.hasFile} />
     </section>
   )
 }
@@ -206,18 +212,19 @@ function testOutcome(test: TestMutation): { text: string; className: string } {
   return { text: "已送出。右下角應該會跳出通知；沒看到的話，檢查 Windows 的通知設定和專注模式。", className: "text-success" }
 }
 
-function testHint(state: State, check: CheckResult | undefined): string {
+function testHint(state: State, check: CheckResult | undefined, isOn: boolean): string {
   if (!state.hasFile) return "選擇設定檔後才能測試"
   if (!check) return ""
   if (!check.ok) return "設定檔沒有問題後才能測試"
   if (check.channel === Channel.ChannelWindows) return "在這台電腦跳 Windows 通知"
-  if (!state.enabled) return "開啟「跟著 launcher」後才能測試"
+  if (!isOn) return "開啟「跟著 launcher」後才能測試"
   return "會發到 Discord 頻道，頻道裡的人都看得到"
 }
 
 function TestSection({ state, overview, test }: { state: State; overview: Overview | undefined; test: TestMutation }) {
   const isWindows = overview?.check.channel === Channel.ChannelWindows
-  const isReady = state.hasFile && overview?.check.ok === true && (isWindows || state.enabled)
+  const isOn = state.enabled || overview?.tasks.owner === TaskOwner.TasksLauncher
+  const isReady = state.hasFile && overview?.check.ok === true && (isWindows || isOn)
   const outcome = testOutcome(test)
   const idleLabel = isWindows ? "跳一則測試通知" : "發送測試訊息"
   return (
@@ -233,7 +240,7 @@ function TestSection({ state, overview, test }: { state: State; overview: Overvi
         >
           {test.isPending ? "送出中…" : idleLabel}
         </Button>
-        <span className="min-w-0 text-xs text-muted-foreground">{testHint(state, overview?.check)}</span>
+        <span className="min-w-0 text-xs text-muted-foreground">{testHint(state, overview?.check, isOn)}</span>
       </div>
       <p aria-live="polite" className={cn("text-xs text-pretty not-empty:mt-2", outcome.className)}>
         {outcome.text}

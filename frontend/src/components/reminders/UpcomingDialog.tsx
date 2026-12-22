@@ -2,11 +2,20 @@ import { useAtomValue } from "jotai"
 import { Calendar, SlidersVertical, TriangleAlert } from "lucide-react"
 import { type ReactNode, useId, useState } from "react"
 
-import { Channel, PreviewKind, type CheckResult, type Event as ReminderEvent, type EventDate, type PreviewEntry } from "@bindings/reminders"
+import {
+  Channel,
+  PreviewKind,
+  type CheckResult,
+  type Event as ReminderEvent,
+  type EventDate,
+  type PreviewEntry,
+  TaskOwner,
+  type Tasks,
+} from "@bindings/reminders"
 import { FullPageDialog } from "@/components/FullPageDialog"
 import { LoadError } from "@/components/LoadError"
 import { REMINDER_CARD_ID } from "@/components/reminders/ReminderCard"
-import { ReminderNotice, TASKS_SEND_TEXT } from "@/components/reminders/ReminderNotice"
+import { LOCKED_TASKS_TEXT, ReminderNotice, STALE_TASKS_TEXT, TASKS_SEND_TEXT } from "@/components/reminders/ReminderNotice"
 import { UPCOMING_DIALOG_ID, useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { StaleHint } from "@/components/StaleHint"
 import { Button } from "@/components/ui/button"
@@ -164,32 +173,39 @@ function Week({ check, today }: { check: CheckResult; today: string }) {
   )
 }
 
-function StatusStrip({ enabled, blockedByTasks, channel }: { enabled: boolean; blockedByTasks: boolean; channel: Channel }) {
-  if (blockedByTasks) {
-    return (
-      <ReminderNotice>
-        <TriangleAlert className="size-3.5 shrink-0" />
-        <span className="min-w-0 flex-1">{TASKS_SEND_TEXT}</span>
-        <StripLink>到設定處理</StripLink>
-      </ReminderNotice>
-    )
-  }
-  if (!enabled) {
-    return (
-      <ReminderNotice>
-        <TriangleAlert className="size-3.5 shrink-0" />
-        <span className="min-w-0 flex-1">提醒已關閉，下面的時間都不會發送。</span>
-        <StripLink>到設定開啟</StripLink>
-      </ReminderNotice>
-    )
-  }
+function StripWarning({ text, link }: { text: string; link: string }) {
+  return (
+    <ReminderNotice>
+      <TriangleAlert className="size-3.5 shrink-0" />
+      <span className="min-w-0 flex-1">{text}</span>
+      <StripLink>{link}</StripLink>
+    </ReminderNotice>
+  )
+}
+
+function StatusStrip({ enabled, tasks, channel }: { enabled: boolean; tasks: Tasks; channel: Channel }) {
+  const isScheduled = tasks.owner === TaskOwner.TasksLauncher
+  if (tasks.owner === TaskOwner.TasksOther) return <StripWarning text={tasks.locked ? LOCKED_TASKS_TEXT : TASKS_SEND_TEXT} link="到設定處理" />
+  if (isScheduled && tasks.stale) return <StripWarning text={STALE_TASKS_TEXT} link="到設定重新安裝" />
+  if (!enabled && !isScheduled) return <StripWarning text="提醒已關閉，下面的時間都不會發送。" link="到設定開啟" />
   return (
     <div className="flex items-center gap-2 rounded-md bg-slot px-3 py-2 text-xs text-muted-foreground">
       <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-success" />
-      <span className="min-w-0 flex-1">{channelName(channel)}・跟著 launcher</span>
+      <span className="min-w-0 flex-1">
+        {channelName(channel)}・{isScheduled ? "Windows 排程" : "跟著 launcher"}
+      </span>
       <StripLink>變更</StripLink>
     </div>
   )
+}
+
+function SendingNote({ tasks, channel }: { tasks: Tasks; channel: Channel }) {
+  if (tasks.owner === TaskOwner.TasksOther) return null
+  const text =
+    tasks.owner === TaskOwner.TasksLauncher
+      ? `Windows 排程：登入 Windows 時就會發，不用開 launcher。電腦關機、睡眠或沒登入時錯過的提醒不會補發，只有當天 00:00 的提醒和${pollName(channel)}之後會補發一次。時間依這台電腦的時鐘。`
+      : `跟著 launcher：launcher 開著時才會發，關掉的這段時間不會發。錯過的提醒之後不會補發，只有當天 00:00 的提醒和${pollName(channel)}會在 launcher 開啟後補發一次。時間依這台電腦的時鐘。`
+  return <p className="text-xs text-pretty text-muted-foreground">{text}</p>
 }
 
 function UpcomingContent() {
@@ -206,20 +222,15 @@ function UpcomingContent() {
     return <p className="text-sm text-muted-foreground">讀取提醒設定中…</p>
   }
 
-  const { check, blockedByTasks } = overview.data
+  const { check, tasks } = overview.data
   return (
     <>
       {overview.isRefetchError && <StaleHint subject="提醒設定" isFetching={overview.isFetching} onRetry={retry} />}
       {check.ok ? (
         <>
-          <StatusStrip enabled={state.data?.enabled ?? false} blockedByTasks={blockedByTasks} channel={check.channel} />
+          <StatusStrip enabled={state.data?.enabled ?? false} tasks={tasks} channel={check.channel} />
           <Week check={check} today={dayOf(overview.dataUpdatedAt)} />
-          {!blockedByTasks && (
-            <p className="text-xs text-pretty text-muted-foreground">
-              跟著 launcher：launcher 開著時才會發，關掉的這段時間不會發。錯過的提醒之後不會補發，只有當天 00:00 的提醒和{pollName(check.channel)}會在 launcher
-              開啟後補發一次。時間依這台電腦的時鐘。
-            </p>
-          )}
+          <SendingNote tasks={tasks} channel={check.channel} />
         </>
       ) : (
         <ReminderNotice>

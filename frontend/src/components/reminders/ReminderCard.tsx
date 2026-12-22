@@ -1,13 +1,14 @@
 import { Bell, BellOff, ChevronRight } from "lucide-react"
 import { type ReactNode } from "react"
 
-import { Channel, type State } from "@bindings/reminders"
-import { ReminderNotice, TASKS_SEND_TEXT } from "@/components/reminders/ReminderNotice"
+import { Channel, type State, TaskOwner } from "@bindings/reminders"
+import { LOCKED_TASKS_TEXT, ReminderNotice, STALE_TASKS_TEXT, TASKS_SEND_TEXT } from "@/components/reminders/ReminderNotice"
 import { useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { Button } from "@/components/ui/button"
 import { friendlyError, isNoDesktopUser } from "@/lib/errors"
 import { cardSummary, pollName } from "@/lib/reminders"
 import { cn } from "@/lib/utils"
+import { type TasksDialogKind } from "@/state/reminders"
 import { useHideReminderCardMutation, useRemindersOverviewQuery, useRemindersStateQuery, useSetRemindersEnabledMutation } from "@/queries/reminders"
 
 const NAME = "遊戲重置提醒"
@@ -49,6 +50,18 @@ function ProblemCard({ children }: { children: ReactNode }) {
       <CardRow title={NAME} />
       <ReminderNotice className="mx-3 mb-3 px-2.5">{children}</ReminderNotice>
     </div>
+  )
+}
+
+function TasksProblemCard({ text, action, kind }: { text: string; action: string; kind: TasksDialogKind }) {
+  const { openTasks } = useReminderDialogs()
+  return (
+    <ProblemCard>
+      <span className="min-w-0 flex-1 text-pretty">{text}</span>
+      <Button variant="outline" size="sm" className="text-foreground" onClick={() => openTasks(kind)}>
+        {action}
+      </Button>
+    </ProblemCard>
   )
 }
 
@@ -106,14 +119,19 @@ function loadFailureText(error: unknown): string {
 function ConfiguredCard({ state }: { state: State }) {
   const overview = useRemindersOverviewQuery()
   if (!overview.data) {
-    if (!state.enabled) return <OffCard channel={Channel.$zero} />
+    if (!state.enabled && !state.scheduled) return <OffCard channel={Channel.$zero} />
     if (overview.isError) return <ProblemCard>{loadFailureText(overview.error)}</ProblemCard>
     return <CardRow className="panel" title={NAME} detail="讀取中…" />
   }
-  const { blockedByTasks, check } = overview.data
-  if (blockedByTasks) return <ProblemCard>{TASKS_SEND_TEXT}點開後到設定看怎麼處理。</ProblemCard>
+  const { tasks, check } = overview.data
+  if (tasks.owner === TaskOwner.TasksOther) {
+    if (tasks.locked) return <TasksProblemCard text={LOCKED_TASKS_TEXT} action="怎麼處理" kind="admin" />
+    return <TasksProblemCard text={TASKS_SEND_TEXT} action="改由 launcher 發送…" kind="remove" />
+  }
   if (!check.ok) return <ProblemCard>設定檔有問題，提醒不會發送。點開後到設定重新選擇。</ProblemCard>
-  if (!state.enabled) return <OffCard channel={check.channel} />
+  const isScheduled = tasks.owner === TaskOwner.TasksLauncher
+  if (isScheduled && tasks.stale) return <TasksProblemCard text={STALE_TASKS_TEXT} action="重新安裝…" kind="install" />
+  if (!state.enabled && !isScheduled) return <OffCard channel={check.channel} />
   return <CardRow className="panel" {...cardSummary(check, overview.dataUpdatedAt)} />
 }
 

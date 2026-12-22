@@ -75,7 +75,7 @@
     }
   }
 
-  .full-page-dialog {
+  :is(.full-page-dialog, .confirm-dialog) {
     inset: 0;
     margin: 0;
     inline-size: auto;
@@ -85,30 +85,30 @@
     overscroll-behavior: contain;
     opacity: 0;
   }
-  .full-page-dialog::backdrop {
+  :is(.full-page-dialog, .confirm-dialog)::backdrop {
     overflow: hidden;
     overscroll-behavior: contain;
     opacity: 0;
   }
-  .full-page-dialog,
-  .full-page-dialog::backdrop {
+  :is(.full-page-dialog, .confirm-dialog),
+  :is(.full-page-dialog, .confirm-dialog)::backdrop {
     transition-property: opacity, translate, display, overlay;
     transition-duration: var(--motion-exit-duration);
     transition-timing-function: var(--motion-exit-easing);
     transition-behavior: allow-discrete;
   }
-  .full-page-dialog[open] {
+  :is(.full-page-dialog, .confirm-dialog)[open] {
     display: flex;
   }
-  .full-page-dialog[open],
-  .full-page-dialog[open]::backdrop {
+  :is(.full-page-dialog, .confirm-dialog)[open],
+  :is(.full-page-dialog, .confirm-dialog)[open]::backdrop {
     opacity: 1;
     transition-duration: var(--motion-enter-duration);
     transition-timing-function: var(--motion-enter-easing);
   }
   @starting-style {
-    .full-page-dialog[open],
-    .full-page-dialog[open]::backdrop {
+    :is(.full-page-dialog, .confirm-dialog)[open],
+    :is(.full-page-dialog, .confirm-dialog)[open]::backdrop {
       opacity: 0;
     }
   }
