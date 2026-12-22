@@ -15,10 +15,13 @@ import (
 const (
 	snapshotName  = "snapshot.json"
 	heartbeatName = "discord-reminders"
+
+	ChangedEvent = "reminders:changed"
 )
 
 var (
 	ErrNoFile = errors.New("reminders: no file chosen")
+	ErrOff    = errors.New("reminders: turned off")
 	errNoDir  = errors.New("reminders: no folder available")
 )
 
@@ -37,14 +40,19 @@ type Scheduler interface {
 	Stop(name string)
 }
 
+type State struct {
+	HasFile bool `json:"hasFile"`
+	Enabled bool `json:"enabled"`
+}
+
 type Overview struct {
-	HasFile        bool        `json:"hasFile"`
-	Enabled        bool        `json:"enabled"`
 	BlockedByTasks bool        `json:"blockedByTasks"`
 	Check          CheckResult `json:"check"`
 }
 
 type Service struct {
+	onChanged func()
+
 	client *Client
 	store  PrefsStore
 	sched  Scheduler
@@ -61,8 +69,9 @@ type Service struct {
 	sent     map[string]bool
 }
 
-func NewService(dir string, store PrefsStore, sched Scheduler) *Service {
+func NewService(dir string, store PrefsStore, sched Scheduler, onChanged func()) *Service {
 	s := newService(NewClient(dir), store, sched)
+	s.onChanged = onChanged
 	s.resume()
 	return s
 }
@@ -75,6 +84,8 @@ func newService(client *Client, store PrefsStore, sched Scheduler) *Service {
 		now:    time.Now,
 		spawn:  func(f func()) { go f() },
 		prefs:  store.LoadReminders(),
+
+		onChanged: func() {},
 	}
 }
 
@@ -82,21 +93,26 @@ func (s *Service) resume() {
 	if _, err := s.client.powershell(); err != nil {
 		return
 	}
-	s.mu.Lock()
-	enabled := s.prefs.Enabled
-	s.mu.Unlock()
-	if enabled {
+	if s.enabled() {
 		s.start()
 	}
+}
+
+func (s *Service) enabled() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.prefs.Enabled
+}
+
+func (s *Service) State() State {
+	return State{HasFile: s.hasFile(), Enabled: s.enabled()}
 }
 
 func (s *Service) Overview() (Overview, error) {
 	if err := s.prepare(); err != nil {
 		return Overview{}, err
 	}
-	s.mu.Lock()
-	o := Overview{Enabled: s.prefs.Enabled, Check: CheckResult{}.withLists()}
-	s.mu.Unlock()
+	o := Overview{Check: CheckResult{}.withLists()}
 	ctx := context.Background()
 
 	var status StatusResult
@@ -104,7 +120,6 @@ func (s *Service) Overview() (Overview, error) {
 	var wg sync.WaitGroup
 	wg.Go(func() { status, statusErr = s.client.Status(ctx) })
 	if s.hasFile() {
-		o.HasFile = true
 		wg.Go(func() { o.Check, checkErr = s.client.Check(ctx, s.snapshot()) })
 	}
 	wg.Wait()
@@ -177,6 +192,9 @@ func (s *Service) SetEnabled(on bool) error {
 }
 
 func (s *Service) SendTest() (TestResult, error) {
+	if !s.enabled() {
+		return TestResult{}, ErrOff
+	}
 	if err := s.prepare(); err != nil {
 		return TestResult{}, err
 	}
@@ -261,6 +279,7 @@ func (s *Service) refreshTimes(ctx context.Context) {
 		slog.Warn("reminders: the scripts refuse the current file", "errors", len(check.Errors))
 	}
 	s.setTimes(today, check.Times)
+	s.onChanged()
 }
 
 func (s *Service) setTimes(day string, times []string) {
@@ -309,6 +328,7 @@ func (s *Service) send(at time.Time) {
 		slog.Info("reminders: scheduled tasks send this one", "time", clock)
 		return
 	}
+	defer s.onChanged()
 	if err := s.client.Send(ctx, s.snapshot(), at); err != nil {
 		slog.Warn("reminders: send failed", "time", clock, "err", err)
 		return

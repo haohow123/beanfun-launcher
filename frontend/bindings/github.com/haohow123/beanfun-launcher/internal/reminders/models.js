@@ -186,20 +186,6 @@ export class Overview {
      * @param {Partial<Overview>} [$$source = {}] - The source object to create the Overview.
      */
     constructor($$source = {}) {
-        if (!("hasFile" in $$source)) {
-            /**
-             * @member
-             * @type {boolean}
-             */
-            this["hasFile"] = false;
-        }
-        if (!("enabled" in $$source)) {
-            /**
-             * @member
-             * @type {boolean}
-             */
-            this["enabled"] = false;
-        }
         if (!("blockedByTasks" in $$source)) {
             /**
              * @member
@@ -224,10 +210,10 @@ export class Overview {
      * @returns {Overview}
      */
     static createFrom($$source = {}) {
-        const $$createField3_0 = $$createType7;
+        const $$createField1_0 = $$createType7;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("check" in $$parsedSource) {
-            $$parsedSource["check"] = $$createField3_0($$parsedSource["check"]);
+            $$parsedSource["check"] = $$createField1_0($$parsedSource["check"]);
         }
         return new Overview(/** @type {Partial<Overview>} */($$parsedSource));
     }
@@ -299,6 +285,41 @@ export const PreviewKind = {
     PreviewTasks: "tasks",
     PreviewNotices: "notices",
 };
+
+export class State {
+    /**
+     * Creates a new State instance.
+     * @param {Partial<State>} [$$source = {}] - The source object to create the State.
+     */
+    constructor($$source = {}) {
+        if (!("hasFile" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["hasFile"] = false;
+        }
+        if (!("enabled" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["enabled"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new State instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {State}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new State(/** @type {Partial<State>} */($$parsedSource));
+    }
+}
 
 export class TestResult {
     /**

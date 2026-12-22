@@ -54,7 +54,17 @@ export function SetEnabled(on) {
     return $Call.ByID(291935035, on);
 }
 
+/**
+ * @returns {$CancellablePromise<$models.State>}
+ */
+export function State() {
+    return $Call.ByID(2629896187).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType3($result);
+    }));
+}
+
 // Private type creation functions
 const $$createType0 = $models.CheckResult.createFrom;
 const $$createType1 = $models.Overview.createFrom;
 const $$createType2 = $models.TestResult.createFrom;
+const $$createType3 = $models.State.createFrom;

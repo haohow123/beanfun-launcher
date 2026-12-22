@@ -242,7 +242,7 @@ func TestService_ScheduledTasksSendInstead(t *testing.T) {
 	w.beatAt(t, "2026-12-22 20:00:00")
 	w.wantSends(t)
 	o, err := w.svc.Overview()
-	if err != nil || !o.BlockedByTasks || !o.HasFile || !o.Enabled {
+	if err != nil || !o.BlockedByTasks || w.svc.State() != (State{HasFile: true, Enabled: true}) {
 		t.Fatalf("Overview = %+v, %v", o, err)
 	}
 }
@@ -298,11 +298,12 @@ func TestService_NeedsAFile(t *testing.T) {
 	if err := w.svc.SetEnabled(true); !errors.Is(err, ErrNoFile) {
 		t.Errorf("SetEnabled = %v, want ErrNoFile", err)
 	}
+	w.svc.prefs.Enabled = true
 	if _, err := w.svc.SendTest(); !errors.Is(err, ErrNoFile) {
 		t.Errorf("SendTest = %v, want ErrNoFile", err)
 	}
 	o, err := w.svc.Overview()
-	if err != nil || o.HasFile || o.Check.Preview == nil || o.Check.Errors == nil {
+	if err != nil || w.svc.State().HasFile || o.Check.Preview == nil || o.Check.Errors == nil {
 		t.Errorf("Overview = %+v, %v; want no file and empty lists", o, err)
 	}
 }
@@ -332,11 +333,69 @@ func TestMainWiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"reminders.NewService(remindersDir, settingsFile, mgr)",
+		"reminders.NewService(remindersDir, settingsFile, mgr, emitRemindersChanged)",
+		"emit(reminders.ChangedEvent, nil)",
 		"application.NewServiceWithOptions(remindersSvc, diag.ServiceOptions)",
 	} {
 		if !strings.Contains(string(src), want) {
 			t.Errorf("main.go no longer contains %q", want)
+		}
+	}
+}
+
+func TestService_TestMessageOnlyWhileOn(t *testing.T) {
+	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+	ran := false
+	w.svc.client.run = func(context.Context, string, ...string) (deelevate.Result, error) {
+		ran = true
+		return deelevate.Result{Stdout: []byte(`{"ok":true}`)}, nil
+	}
+	if _, err := w.svc.SendTest(); !errors.Is(err, ErrOff) || ran {
+		t.Fatalf("SendTest = %v, script ran = %v; want ErrOff and no script", err, ran)
+	}
+	w.svc.prefs.Enabled = true
+	if got, err := w.svc.SendTest(); err != nil || !got.OK {
+		t.Fatalf("SendTest = %+v, %v", got, err)
+	}
+}
+
+func TestService_CanTurnOffWithoutScripts(t *testing.T) {
+	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+	if err := w.svc.SetEnabled(true); err != nil {
+		t.Fatal(err)
+	}
+	w.svc.client.powershell = func() (string, error) { return "", errors.New("gone") }
+	if _, err := w.svc.Overview(); err == nil {
+		t.Fatal("Overview succeeded without PowerShell")
+	}
+	if got := w.svc.State(); got != (State{HasFile: true, Enabled: true}) {
+		t.Fatalf("State = %+v", got)
+	}
+	if err := w.svc.SetEnabled(false); err != nil || w.svc.State().Enabled {
+		t.Fatalf("SetEnabled(false) = %v, state %+v", err, w.svc.State())
+	}
+}
+
+func TestService_ReportsChanges(t *testing.T) {
+	w := newWorld(t, "2026-12-22 23:59:00", `["00:05"]`)
+	changed := 0
+	w.svc.onChanged = func() { changed++ }
+	if err := w.svc.SetEnabled(true); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		at   string
+		want int
+	}{
+		{"2026-12-22 23:59:01", 1},
+		{"2026-12-22 23:59:59", 1},
+		{"2026-12-23 00:00:00", 2},
+		{"2026-12-23 00:04:00", 2},
+		{"2026-12-23 00:05:00", 3},
+	} {
+		w.beatAt(t, step.at)
+		if changed != step.want {
+			t.Fatalf("%s: %d changes reported, want %d", step.at, changed, step.want)
 		}
 	}
 }

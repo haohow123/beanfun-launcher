@@ -15,5 +15,6 @@ export {
     Overview,
     PreviewEntry,
     PreviewKind,
+    State,
     TestResult
 } from "./models.js";

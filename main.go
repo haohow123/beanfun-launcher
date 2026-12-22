@@ -92,7 +92,10 @@ func main() {
 	if err != nil {
 		slog.Warn("reminders: no cache dir", "err", err)
 	}
-	remindersSvc := reminders.NewService(remindersDir, settingsFile, mgr)
+	emitRemindersChanged := func() {
+		emit(reminders.ChangedEvent, nil)
+	}
+	remindersSvc := reminders.NewService(remindersDir, settingsFile, mgr, emitRemindersChanged)
 
 	notifyServerOnline := func() {
 		alertSvc.PlaySelected()
