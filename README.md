@@ -97,10 +97,9 @@ community launcher, look at [pungin/Beanfun](https://github.com/pungin/Beanfun).
    downloads the default reminder list from
    `https://haohow123.github.io/windows-discord-reminders/preset.json`; nothing about you is
    sent. Discord reminders send the
-   messages built from your `reminders.json` to the webhook in that file, at `discord.com` or
+   messages built from your list to the webhook you saved in the settings, at `discord.com` or
    `discordapp.com` (or their `ptb.` and `canary.` hosts), under `/api/webhooks/` or
-   `/api/v<N>/webhooks/` only. With no webhook in the file, reminders are Windows
-   notifications and contact nobody. They are sent only while the launcher is open; scheduled
+   `/api/v<N>/webhooks/` only. Windows notifications contact nobody. Reminders are sent only while the launcher is open; scheduled
    tasks installed by version 0.5.0 are removed at the first start.
    開啟 reminders 網頁 opens `haohow123.github.io` in your browser, not in the launcher.
 3. **Tokens cleared from memory immediately after use.**

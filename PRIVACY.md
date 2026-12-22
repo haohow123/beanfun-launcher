@@ -26,8 +26,8 @@ personal data beyond what is strictly required to operate.
   banner image), and the game-server IPs `202.80.104.24:8484` and
   `202.80.104.27:8484` for the status probe. The game itself, once
   launched, connects to `tw.login.maplestory.beanfun.com:8484`.
-- Discord reminders, only while you have them turned on and the launcher
-  is open, and only if your `reminders.json` has a webhook: the messages built from that file (text,
+- Discord reminders, only while you have 提醒 set to Discord with a webhook
+  saved and the launcher is open: the messages built from your list (text,
   role mentions, the link to the latest poll) go to that webhook
   at `discord.com` or `discordapp.com` (or their `ptb.` and `canary.`
   hosts), under `/api/webhooks/` or `/api/v<N>/webhooks/`. After a poll is
@@ -83,20 +83,24 @@ personal data beyond what is strictly required to operate.
   the game executable path you set on the settings page, and the
   names you gave login groups, each keyed by that account's Beanfun
   account ID; the files themselves are never copied or modified.
-  If you use reminders it also stores whether they are on, the name of
+  If you use reminders it also stores whether they are off, Windows
+  notifications or Discord, the name of
   the file you chose, the day you chose it, whether it is the default list,
   the last day whose 00:00 reminders were handled, whether you hid the
   home card, and how many scheduled tasks of an earlier version were
   removed, until you dismiss that note. Local only, no credentials.
 - **Reminders folder** at `%LOCALAPPDATA%\beanfun-launcher\reminders\`
-  (Windows) holds the reminder scripts, their log, the link to the latest poll, and a copy of the
-  `reminders.json` you chose or of the default list, with your webhook and
-  role if you had set them. While the default list is being
-  applied there is one more copy, deleted right after. The copy that
+  (Windows) holds the reminder scripts, their log, the link to the latest poll, a copy of the
+  list in use (the `reminders.json` you chose, or the default list), and
+  the Discord webhook and role you saved. A `reminders.json` with a webhook fills
+  them in when none is saved. While a list or a webhook is being
+  checked there is one more copy, deleted right after. The copy that
   scheduled tasks of version 0.5.0 read is deleted with them, and stays
-  only if tasks installed another way are mixed in with them. **If you set a Discord
-  webhook URL, the copies hold it unencrypted**, like the original. Anyone who has the
-  URL can post to that channel. The launcher never shows it or writes it
+  only if tasks installed another way are mixed in with them. **The
+  webhook is stored unencrypted** in its own file, and also in the copy of the
+  list while Discord is chosen. Anyone who has the
+  URL can post to that channel. To delete it, clear the field and press 儲存.
+  The settings page hides it until you press 顯示, and it is never written
   to a log.
 
 ## Open source
