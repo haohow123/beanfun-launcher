@@ -6,14 +6,15 @@ import { useId, useState } from "react"
 import { Channel, type CheckResult, type Overview, type State, TaskOwner } from "@bindings/reminders"
 import { FullPageDialog } from "@/components/FullPageDialog"
 import { LoadError } from "@/components/LoadError"
-import { ReminderProblems } from "@/components/reminders/ReminderNotice"
+import { OpenEditorButton, OpenEditorError, OpenEditorLink } from "@/components/reminders/OpenEditor"
+import { ReminderNotice, ReminderProblems } from "@/components/reminders/ReminderNotice"
 import { TasksSection } from "@/components/reminders/TasksSection"
 import { keepFocusOnCard } from "@/components/reminders/UpcomingDialog"
 import { MANAGE_DIALOG_ID, useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { StaleHint } from "@/components/StaleHint"
 import { Button } from "@/components/ui/button"
 import { friendlyError, isDialogCancelled } from "@/lib/errors"
-import { fileSummary, testFailureText } from "@/lib/reminders"
+import { fileSummary, isFileMissing, MISSING_FILE_TEXT, testFailureText } from "@/lib/reminders"
 import { cn } from "@/lib/utils"
 import {
   noteRemindersDialogCancelled,
@@ -70,6 +71,7 @@ function useChooseFile(onChosen: () => void) {
 }
 
 type ChooseFile = ReturnType<typeof useChooseFile>
+type Editor = ReturnType<typeof useOpenRemindersEditorMutation>
 
 function ChooseError({ error }: { error: unknown }) {
   if (!error) return null
@@ -80,66 +82,70 @@ function ChooseError({ error }: { error: unknown }) {
   )
 }
 
-function NoFile({ file }: { file: ChooseFile }) {
-  const openEditor = useOpenRemindersEditorMutation()
+function NoFile({ isMissing, file, editor }: { isMissing: boolean; file: ChooseFile; editor: Editor }) {
   return (
     <>
+      {isMissing && (
+        <ReminderNotice>
+          <TriangleAlert className="size-3.5 shrink-0" />
+          <span className="min-w-0 flex-1 text-pretty">{MISSING_FILE_TEXT}</span>
+        </ReminderNotice>
+      )}
       <p className="text-xs text-pretty text-muted-foreground">到 reminders 網頁編輯提醒和活動，下載 reminders.json 後在這裡選擇。</p>
       <div className="flex gap-2">
         <Button size="sm" focusableWhenDisabled disabled={file.isBusy} className="data-disabled:opacity-50" onClick={file.pick}>
           {file.isChecking ? "檢查中…" : "選擇設定檔…"}
         </Button>
-        <Button variant="outline" size="sm" onClick={() => openEditor.mutate()}>
-          開啟 reminders 網頁
-        </Button>
+        <OpenEditorButton editor={editor} />
       </div>
-      {openEditor.isError && (
-        <p role="alert" className="text-xs text-destructive">
-          網頁沒有打開：{friendlyError(openEditor.error)}
-        </p>
-      )}
+      <OpenEditorError editor={editor} />
       <ChooseError error={file.error} />
       {file.refused && (
         <ReminderProblems title={`這個檔案有 ${file.refused.length} 個問題，沒有套用`} errors={file.refused}>
           到網頁修正後重新下載，再選一次。
+          <OpenEditorLink editor={editor} />
         </ReminderProblems>
       )}
     </>
   )
 }
 
-function CurrentFile({ state, overview, file }: { state: State; overview: Overview | undefined; file: ChooseFile }) {
+function CurrentFile({ state, overview, file, editor }: { state: State; overview: Overview | undefined; file: ChooseFile; editor: Editor }) {
   const check = overview?.check
   return (
     <>
-      <div className="flex items-center gap-2">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="text-sm break-words">{state.fileName || "reminders.json"}</span>
-          <span className="text-xs text-pretty text-muted-foreground">
-            {fileSummary(state, check).map((part, index, parts) => (
-              <span key={part} className="inline-block">
-                {part}
-                {index < parts.length - 1 && "・"}
-              </span>
-            ))}
-          </span>
-        </div>
+      <div className="flex flex-col">
+        <span className="text-sm break-words">{state.fileName || "reminders.json"}</span>
+        <span className="text-xs text-pretty text-muted-foreground">
+          {fileSummary(state, check).map((part, index, parts) => (
+            <span key={part} className="inline-block">
+              {part}
+              {index < parts.length - 1 && "・"}
+            </span>
+          ))}
+        </span>
+      </div>
+      <div className="flex gap-2">
         <Button variant="outline" size="sm" focusableWhenDisabled disabled={file.isBusy} className="data-disabled:opacity-50" onClick={file.pick}>
           {file.isChecking ? "檢查中…" : "重新選擇…"}
         </Button>
+        <OpenEditorButton editor={editor} />
       </div>
+      <OpenEditorError editor={editor} />
       <ChooseError error={file.error} />
-      {check?.ok === false && (
+      {check?.ok === false && check.errors.length > 0 && (
         <ReminderProblems title={`目前的設定檔有 ${check.errors.length} 個問題，launcher 不會發送`} errors={check.errors}>
           到網頁修正後重新下載，再選一次。
+          <OpenEditorLink editor={editor} />
         </ReminderProblems>
       )}
       {file.refused && (
         <ReminderProblems title={`新選的檔案有 ${file.refused.length} 個問題，沒有套用`} errors={file.refused}>
           目前仍使用上面這份設定。到網頁修正後重新下載，再選一次。
+          <OpenEditorLink editor={editor} />
         </ReminderProblems>
       )}
-      <p className="text-xs text-muted-foreground">改了原本的檔案，要回來重新選一次才會生效。</p>
+      <p className="text-xs text-muted-foreground">要改提醒或活動，到 reminders 網頁修改並下載，再回來重新選擇才會生效。</p>
       {check?.channel === Channel.ChannelDiscord && (
         <p className="flex items-start gap-1 text-xs text-warning">
           <TriangleAlert className="mt-px size-3.5 shrink-0" />
@@ -150,10 +156,11 @@ function CurrentFile({ state, overview, file }: { state: State; overview: Overvi
   )
 }
 
-function sendingHint(enabled: boolean, scheduled: boolean, overview: Overview | undefined): string {
+function sendingHint(enabled: boolean, state: State, overview: Overview | undefined): string {
   if (overview?.tasks.owner === TaskOwner.TasksLauncher) return "已安裝到 Windows，由排程發送，launcher 不另外發。"
   if (overview?.tasks.owner === TaskOwner.TasksOther) return "電腦上已經有別的地方裝的提醒排程，launcher 先不發，避免重複。"
-  if (scheduled && !overview) return "還沒讀到 Windows 排程的狀態。"
+  if (state.scheduled && !overview) return "還沒讀到 Windows 排程的狀態。"
+  if (enabled && isFileMissing(state)) return "重新選擇設定檔後才會發送。"
   if (enabled) return "launcher 開著時才發，不會建立 Windows 排程。"
   return "已關閉：不會發任何提醒。"
 }
@@ -166,9 +173,9 @@ function SendingSection({ state, overview }: { state: State; overview: Overview 
   const isScheduled = owner === TaskOwner.TasksLauncher || (!overview && state.scheduled)
   const wanted = setEnabled.isPending ? setEnabled.variables : state.enabled
   const enabled = wanted && !isScheduled
-  const canSwitch = state.hasFile && !isScheduled
+  const canSwitch = (state.hasFile || state.enabled) && !isScheduled
   return (
-    <section className={cn(sectionClass, "gap-3", !state.hasFile && !isScheduled && "opacity-50")}>
+    <section className={cn(sectionClass, "gap-3", !canSwitch && !isScheduled && "opacity-50")}>
       <h2 className="text-sm font-semibold">發送方式</h2>
       <div className="relative flex items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -176,7 +183,7 @@ function SendingSection({ state, overview }: { state: State; overview: Overview 
             跟著 launcher
           </label>
           <span id={hintId} className={cn("text-xs text-pretty", owner === TaskOwner.TasksOther ? "text-warning" : "text-muted-foreground")}>
-            {sendingHint(enabled, state.scheduled, overview)}
+            {sendingHint(enabled, state, overview)}
           </span>
         </div>
         <input
@@ -254,6 +261,7 @@ function ManageContent() {
   const overview = useRemindersOverviewQuery()
   const test = useSendTestReminderMutation()
   const file = useChooseFile(() => test.reset())
+  const editor = useOpenRemindersEditorMutation()
   const { openUpcoming } = useReminderDialogs()
 
   function retry() {
@@ -272,7 +280,11 @@ function ManageContent() {
       <section className={cn(sectionClass, "gap-2")}>
         <h2 className="text-sm font-semibold">設定檔</h2>
         {overview.isRefetchError && <StaleHint subject="提醒設定" isFetching={overview.isFetching} onRetry={retry} />}
-        {state.data.hasFile ? <CurrentFile state={state.data} overview={overview.data} file={file} /> : <NoFile file={file} />}
+        {state.data.hasFile ? (
+          <CurrentFile state={state.data} overview={overview.data} file={file} editor={editor} />
+        ) : (
+          <NoFile isMissing={isFileMissing(state.data)} file={file} editor={editor} />
+        )}
         {overview.isLoadingError && <LoadError size="sm" subject="提醒設定" error={overview.error} onRetry={retry} isRetrying={overview.isFetching} />}
         <span className="sr-only" aria-live="polite">
           {file.isApplied ? "已套用新的設定檔" : ""}

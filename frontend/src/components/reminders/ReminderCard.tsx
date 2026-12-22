@@ -6,7 +6,7 @@ import { LOCKED_TASKS_TEXT, ReminderNotice, STALE_TASKS_TEXT, TASKS_SEND_TEXT } 
 import { useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { Button } from "@/components/ui/button"
 import { friendlyError, isNoDesktopUser } from "@/lib/errors"
-import { cardSummary, pollName } from "@/lib/reminders"
+import { cardSummary, isFileMissing, MISSING_FILE_TEXT, pollName } from "@/lib/reminders"
 import { cn } from "@/lib/utils"
 import { type TasksDialogKind } from "@/state/reminders"
 import { useHideReminderCardMutation, useRemindersOverviewQuery, useRemindersStateQuery, useSetRemindersEnabledMutation } from "@/queries/reminders"
@@ -60,6 +60,18 @@ function TasksProblemCard({ text, action, kind }: { text: string; action: string
       <span className="min-w-0 flex-1 text-pretty">{text}</span>
       <Button variant="outline" size="sm" className="text-foreground" onClick={() => openTasks(kind)}>
         {action}
+      </Button>
+    </ProblemCard>
+  )
+}
+
+function MissingFileCard() {
+  const { openManage } = useReminderDialogs()
+  return (
+    <ProblemCard>
+      <span className="min-w-0 flex-1 text-pretty">{MISSING_FILE_TEXT}</span>
+      <Button variant="outline" size="sm" className="text-foreground" onClick={openManage}>
+        重新選擇
       </Button>
     </ProblemCard>
   )
@@ -139,6 +151,7 @@ export function ReminderCard() {
   const { data: state } = useRemindersStateQuery()
   if (!state) return null
   if (state.hasFile) return <ConfiguredCard state={state} />
+  if (isFileMissing(state) && (state.enabled || !state.cardHidden)) return <MissingFileCard />
   if (state.cardHidden) return null
   return <SetupCard />
 }
