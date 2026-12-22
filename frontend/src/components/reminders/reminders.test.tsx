@@ -197,7 +197,7 @@ describe("排程在 launcher 外面變動", () => {
     expect(await manage.findByText(/已安裝 1 個排程/)).toBeVisible()
 
     reminders.Overview.mockResolvedValue(new Overview({ check: goodCheck(), tasks: new Tasks({ owner: TaskOwner.TasksNone }) }))
-    later(60_000)
+    later(11_000)
     await emitWailsEvent("common:WindowFocus")
 
     expect(await manage.findByRole("button", { name: "安裝到 Windows…" })).toBeVisible()

@@ -61,9 +61,10 @@ script.
 Tasks can be installed or removed by the reminders repository's own scripts
 while the launcher is open. When its window becomes active again, the
 launcher asks the scripts for the current state, so the home card and the
-settings page do not keep an old one (#240). A state read less than 30
-seconds ago is kept, so switching windows does not start PowerShell every
-time.
+settings page do not keep an old one (#240). It does this only when a file is
+chosen or tasks are recorded. A state read less than 10 seconds ago is kept,
+so switching windows quickly does not start PowerShell every time; a change
+made within those seconds shows the next time the window becomes active.
 
 ## Installed to Windows
 

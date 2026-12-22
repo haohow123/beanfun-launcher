@@ -11,7 +11,7 @@ export const remindersOverviewQueryKey = ["reminders", "overview"] as const
 
 export const REMINDERS_CHANGED_EVENT = "reminders:changed"
 
-const OVERVIEW_FRESH_MS = 30_000
+const OVERVIEW_FRESH_MS = 10_000
 
 export function useRemindersStateQuery() {
   return useQuery({
