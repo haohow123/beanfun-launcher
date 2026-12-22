@@ -39,10 +39,14 @@ func (f *fakeStore) SaveReminders(p Prefs) error {
 type fakeScheduler struct {
 	beat    func(context.Context) time.Duration
 	stopped int
+	onStart func()
 }
 
 func (f *fakeScheduler) Heartbeat(_ string, _ time.Duration, fn func(context.Context) time.Duration) {
 	f.beat = fn
+	if f.onStart != nil {
+		f.onStart()
+	}
 }
 
 func (f *fakeScheduler) Stop(string) {

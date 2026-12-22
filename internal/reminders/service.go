@@ -131,7 +131,10 @@ func (s *Service) resume() {
 func (s *Service) startIfEnabled() {
 	s.switchMu.Lock()
 	defer s.switchMu.Unlock()
-	if s.enabled() {
+	s.mu.Lock()
+	wanted := s.prefs.Enabled && s.sending == nil
+	s.mu.Unlock()
+	if wanted {
 		s.start()
 	}
 }

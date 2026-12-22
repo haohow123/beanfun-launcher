@@ -277,7 +277,17 @@ func TestRetireOwnTasks_NothingIsSentBeforeItEnds(t *testing.T) {
 		}
 		return ""
 	}
+	starts := 0
+	w.sched.onStart = func() {
+		starts++
+		if got := w.store.prefs.MidnightDone; got != "2026-12-22" {
+			t.Errorf("sending starts with 00:00 handled on %q, want today", got)
+		}
+	}
 	w.svc.resume()
+	if starts != 1 {
+		t.Errorf("sending started %d times, want once: a second start cancels the first read", starts)
+	}
 	w.beatAt(t, "2026-12-22 12:01:00")
 	w.wantSends(t)
 }

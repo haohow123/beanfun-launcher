@@ -101,7 +101,11 @@ func (s *Service) retireOwnTasks() {
 	}
 	takeOver := removed > 0 || (t.Owner == TasksNone && before.TasksChange != "")
 	if takeOver && s.hasFile() {
-		if err := s.switchTo(true, request); err != nil {
+		err := s.update(func(p *Prefs) { p.MidnightDone = s.now().Format(dayFmt) })
+		if err == nil {
+			err = s.switchTo(true, request)
+		}
+		if err != nil {
 			slog.Warn("reminders: could not turn on after removing the scheduled tasks", "err", err)
 			return
 		}
@@ -148,12 +152,8 @@ func (s *Service) removeInstalledCopy() {
 func (s *Service) settleRetired(removed int) error {
 	return s.update(func(p *Prefs) {
 		p.TasksVersion, p.TasksChange = "", ""
-		if removed == 0 {
-			return
-		}
-		p.TasksRemoved = removed
-		if p.Enabled {
-			p.MidnightDone = s.now().Format(dayFmt)
+		if removed > 0 {
+			p.TasksRemoved = removed
 		}
 	})
 }
