@@ -1,6 +1,7 @@
 import { X } from "lucide-react"
 import { type ComponentProps, type ReactNode, useId } from "react"
 
+import { TitleBar } from "@/components/layout/TitleBar"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -23,6 +24,7 @@ export function FullPageDialog({ title, className, children, ...props }: FullPag
         </form>
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
+      <TitleBar className="order-first" />
     </dialog>
   )
 }
