@@ -6,6 +6,8 @@
 *.icns binary
 *.car binary
 
+frontend/bindings/** linguist-generated
+
 # Mark NSIS installer scaffolding as third-party so GitHub Linguist
 # doesn't count it as our project's primary language. These files come
 # from the Wails v3 template and are only touched when packaging the
