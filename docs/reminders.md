@@ -124,10 +124,16 @@ The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
   elsewhere, the file is refused, the launcher's tasks are out of date, off,
   what is left today, what comes next. 「還有 N 個活動」 compares the time of each event with the clock,
   because `events[].dates` keeps today after the time has passed.
-- 不需要 hides the card for a user with no file. The row in the settings page
-  is the way back.
-- 接下來 7 天 and 提醒設定 open each other. The one already open underneath is
-  shown by closing the one on top, so two is the most that stack.
+- 不需要 hides the card for a user with no file. The section in the settings
+  page is the way back.
+- The reminder settings are the section 遊戲重置提醒 of the settings page, next
+  to 伺服器開機提示音. Both are collapsed when the launcher starts and keep
+  their state until it closes; 外觀 and 遊戲位置 are always open. A collapsed
+  header says the current setting, or the problem as a warning.
+- 設定 on the home card or in 接下來 7 天 closes that screen and opens the
+  settings page with the section expanded and focused. 返回 goes to the home
+  page.
+- Expanding the section reads the overview again when it is old.
 - Everything that changes the scheduled tasks goes through a confirm dialog
   that says how many. It keeps what it showed when it opened. Focus starts
   on 取消. It has its own title bar, so the window can still be moved,
