@@ -4,55 +4,38 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
-	"strings"
 	"testing"
-
-	module "github.com/haohow123/windows-discord-reminders"
 
 	"github.com/haohow123/beanfun-launcher/internal/deelevate"
 )
 
 func (w *world) changeTasks(args []string) (deelevate.Result, error) {
-	reply := func(s string) (deelevate.Result, error) { return deelevate.Result{Stdout: []byte(s)}, nil }
-	snapshot := argAfter(args, "-SnapshotPath")
+	w.tasks = append(w.tasks, "uninstall "+filepath.Base(argAfter(args, "-SnapshotPath")))
 	if w.onTasks != nil {
 		if out := w.onTasks(); out != "" {
 			return deelevate.Result{Stdout: []byte(out), ExitCode: 1}, nil
 		}
 	}
-	if slices.Contains(args, "-LogPath") {
-		w.tasks = append(w.tasks, "install "+filepath.Base(argAfter(args, "-ConfigPath")))
-		content, err := os.ReadFile(argAfter(args, "-ConfigPath"))
-		if err != nil {
-			return deelevate.Result{}, err
-		}
-		if err := os.WriteFile(snapshot, content, 0o600); err != nil {
-			return deelevate.Result{}, err
-		}
-		w.details = w.ownDetails(true, "00-00", "20-00")
-		return reply(`{"ok":true,"channel":"windows","tasks":2}`)
-	}
-	w.tasks = append(w.tasks, "uninstall "+filepath.Base(snapshot))
 	w.details = ""
-	return reply(`{"ok":true,"errors":[],"removed":2}`)
+	return deelevate.Result{Stdout: []byte(`{"ok":true,"errors":[],"removed":2}`)}, nil
 }
 
-func taskDetails(script, config string, removable any, names ...string) string {
+func taskDetails(script, config string, names ...string) string {
 	var list []map[string]any
 	for _, name := range names {
-		list = append(list, map[string]any{"name": name, "script": script, "config": config, "log": nil, "removable": removable})
+		list = append(list, map[string]any{"name": name, "script": script, "config": config, "log": nil, "removable": true})
 	}
 	out, _ := json.Marshal(list)
 	return string(out)
 }
 
-func (w *world) ownDetails(removable any, names ...string) string {
+func (w *world) ownDetails(names ...string) string {
 	dir := w.svc.client.dir
-	return taskDetails(filepath.Join(dir, sendScript), filepath.Join(dir, installedName), removable, names...)
+	return taskDetails(filepath.Join(dir, sendScript), filepath.Join(dir, installedName), names...)
 }
 
 func (w *world) wantTasks(t *testing.T, want ...string) {
@@ -62,467 +45,201 @@ func (w *world) wantTasks(t *testing.T, want ...string) {
 	}
 }
 
-func (w *world) writeInstalled(t *testing.T, content string) {
-	t.Helper()
-	if err := os.WriteFile(w.svc.installed(), []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
+const elsewhere = `D:\tools\windows-discord-reminders\send.ps1`
 
 func TestOverview_WhoseTasks(t *testing.T) {
-	const elsewhere = `D:\tools\windows-discord-reminders\send.ps1`
 	tests := []struct {
-		name      string
-		details   func(w *world) string
-		installed string
-		want      Tasks
+		name    string
+		details func(w *world) string
+		want    Tasks
 	}{
-		{name: "none", details: func(*world) string { return "" }, want: Tasks{Owner: TasksNone, Times: []string{}}},
+		{"none", func(*world) string { return "" }, Tasks{Owner: TasksNone, Times: []string{}}},
 		{
-			name:    "the launcher's, up to date",
-			details: func(w *world) string { return w.ownDetails(true, "20-00", "00-00") }, installed: "{}",
-			want: Tasks{Owner: TasksLauncher, Count: 2, Times: []string{"00:00", "20:00"}},
+			"the launcher's",
+			func(w *world) string { return w.ownDetails("20-00", "00-00") },
+			Tasks{Owner: TasksLauncher, Count: 2, Times: []string{"00:00", "20:00"}},
 		},
 		{
-			name:    "the launcher's, another file chosen since",
-			details: func(w *world) string { return w.ownDetails(true, "20-00", "00-00") }, installed: `{"old":1}`,
-			want: Tasks{Owner: TasksLauncher, Count: 2, Times: []string{"00:00", "20:00"}, Stale: true},
-		},
-		{
-			name:    "the launcher's, its copy of the file is gone",
-			details: func(w *world) string { return w.ownDetails(true, "20-00", "00-00") },
-			want:    Tasks{Owner: TasksLauncher, Count: 2, Times: []string{"00:00", "20:00"}, Stale: true},
-		},
-		{
-			name:    "the launcher's, a time is missing",
-			details: func(w *world) string { return w.ownDetails(true, "00-00") }, installed: "{}",
-			want: Tasks{Owner: TasksLauncher, Count: 2, Times: []string{"00:00"}, Stale: true},
-		},
-		{
-			name: "the launcher's scripts with another file",
-			details: func(w *world) string {
-				return taskDetails(filepath.Join(w.svc.client.dir, sendScript), `D:\mine.json`, true, "20-00")
+			"the launcher's scripts with another file",
+			func(w *world) string {
+				return taskDetails(filepath.Join(w.svc.client.dir, sendScript), `D:\mine.json`, "20-00")
 			},
-			want: Tasks{Owner: TasksOther, Count: 2, Times: []string{"20:00"}, Script: "own"},
+			Tasks{Owner: TasksOther, Count: 2, Times: []string{"20:00"}},
 		},
 		{
-			name:    "from the reminders repository",
-			details: func(*world) string { return taskDetails(elsewhere, `D:\x.json`, true, "20-00") },
-			want:    Tasks{Owner: TasksOther, Count: 2, Times: []string{"20:00"}, Script: elsewhere},
-		},
-		{
-			name:    "installed by an administrator",
-			details: func(*world) string { return taskDetails(elsewhere, `D:\x.json`, false, "20-00") },
-			want:    Tasks{Owner: TasksOther, Count: 2, Times: []string{"20:00"}, Script: elsewhere, Locked: true},
-		},
-		{
-			name:    "rights unknown",
-			details: func(*world) string { return taskDetails(elsewhere, `D:\x.json`, nil, "20-00") },
-			want:    Tasks{Owner: TasksOther, Count: 2, Times: []string{"20:00"}, Script: elsewhere, Locked: true},
+			"from the reminders repository",
+			func(*world) string { return taskDetails(elsewhere, `D:\x.json`, "20-00") },
+			Tasks{Owner: TasksOther, Count: 2, Times: []string{"20:00"}},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newWorld(t, "2026-12-22 12:00:00", `["00:00","20:00"]`)
 			w.details = tt.details(w)
-			w.svc.prefs.TasksVersion = scriptsVersion()
-			if tt.installed != "" {
-				w.writeInstalled(t, tt.installed)
-			}
-			if tt.want.Script == "own" {
-				tt.want.Script = filepath.Join(w.svc.client.dir, sendScript)
-			}
 			o, err := w.svc.Overview()
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, want := o.Tasks, tt.want
-			if !slices.Equal(got.Times, want.Times) || got.Times == nil {
-				t.Errorf("times = %q, want %q", got.Times, want.Times)
-			}
-			got.Times, want.Times = nil, nil
-			if got.Owner != want.Owner || got.Count != want.Count || got.Script != want.Script || got.Locked != want.Locked || got.Stale != want.Stale {
-				t.Errorf("tasks = %+v, want %+v", got, want)
+			if !reflect.DeepEqual(o.Tasks, tt.want) {
+				t.Errorf("tasks = %+v, want %+v", o.Tasks, tt.want)
 			}
 		})
 	}
 }
 
-func TestInstallTasks_TurnsLauncherSendingOff(t *testing.T) {
-	w := newWorld(t, "2026-12-22 12:00:00", `["00:00","20:00"]`)
-	if err := w.svc.SetEnabled(true); err != nil {
-		t.Fatal(err)
-	}
-	r, err := w.svc.InstallTasks(TasksNone)
-	if err != nil || !r.OK || r.Tasks != 2 {
-		t.Fatalf("InstallTasks = %+v, %v", r, err)
-	}
-	w.wantTasks(t, "install snapshot.json")
-	if w.store.prefs.Enabled || w.sched.beat != nil {
-		t.Error("the launcher still sends next to the tasks")
-	}
-	if !w.svc.State().Scheduled {
-		t.Error("State does not say the reminders are scheduled")
-	}
-	if w.store.prefs.TasksVersion != scriptsVersion() {
-		t.Errorf("tasks version = %q, want %q", w.store.prefs.TasksVersion, scriptsVersion())
-	}
-	o, err := w.svc.Overview()
-	if err != nil || o.Tasks.Owner != TasksLauncher || o.Tasks.Stale {
-		t.Errorf("after installing, tasks = %+v, %v", o.Tasks, err)
-	}
+func mixedDetails(w *world) string {
+	own, other := w.ownDetails("00-00"), taskDetails(elsewhere, `D:\x.json`, "20-00")
+	return own[:len(own)-1] + "," + other[1:]
 }
 
-func TestTasks_RefuseWhatTheUserDidNotSee(t *testing.T) {
-	elsewhere := func(removable any) func(*world) string {
-		return func(*world) string { return taskDetails(`D:\r\send.ps1`, `D:\r\x.json`, removable, "20-00") }
-	}
+func TestRetireOwnTasks(t *testing.T) {
+	const today = "2026-12-22"
+	own := func(w *world) string { return w.ownDetails("00-00", "20-00") }
 	none := func(*world) string { return "" }
+	failed := func(*world) string { return `{"ok":false,"errors":["x"]}` }
+	removal := []string{"uninstall installed.json"}
 	tests := []struct {
-		name    string
-		details func(*world) string
-		seen    TaskOwner
-		want    error
+		name      string
+		before    Prefs
+		details   func(*world) string
+		noFile    bool
+		onTasks   func(*world) string
+		statusErr bool
+		wantTasks []string
+		want      Prefs
 	}{
-		{"tasks from elsewhere appeared", elsewhere(true), TasksNone, ErrTasksOwner},
-		{"tasks disappeared", none, TasksOther, ErrTasksOwner},
-		{"administrator's tasks", elsewhere(false), TasksOther, ErrTasksLocked},
-		{"rights unknown", elsewhere(nil), TasksOther, ErrTasksLocked},
+		{
+			name: "the launcher's", before: Prefs{TasksVersion: "x"}, details: own,
+			wantTasks: removal, want: Prefs{Enabled: true, MidnightDone: today, TasksRemoved: 2},
+		},
+		{
+			name: "the launcher's, already sending", before: Prefs{Enabled: true, MidnightDone: "2026-12-21", TasksVersion: "x"}, details: own,
+			wantTasks: removal, want: Prefs{Enabled: true, MidnightDone: today, TasksRemoved: 2},
+		},
+		{
+			name: "the launcher's, no file", before: Prefs{TasksVersion: "x"}, details: own, noFile: true,
+			wantTasks: removal, want: Prefs{TasksRemoved: 2},
+		},
+		{
+			name: "removal fails", before: Prefs{TasksVersion: "x"}, details: own, onTasks: failed,
+			wantTasks: removal, want: Prefs{TasksVersion: "x"},
+		},
+		{
+			name: "removal reports a failure but nothing is left", before: Prefs{TasksVersion: "x"}, details: own,
+			onTasks:   func(w *world) string { w.details = ""; return failed(w) },
+			wantTasks: removal, want: Prefs{Enabled: true, MidnightDone: today, TasksRemoved: 2},
+		},
+		{
+			name: "mixed with tasks from elsewhere", before: Prefs{TasksVersion: "x"}, details: mixedDetails,
+		},
+		{
+			name: "deleted by the user", before: Prefs{TasksVersion: "x"}, details: none,
+		},
+		{
+			name: "a removal cut short", before: Prefs{TasksVersion: "x", TasksChange: "remove"}, details: none,
+			want: Prefs{Enabled: true, MidnightDone: today},
+		},
+		{
+			name: "an install cut short", before: Prefs{TasksChange: "install"}, details: none,
+			want: Prefs{Enabled: true, MidnightDone: today},
+		},
+		{
+			name: "Windows does not answer", before: Prefs{TasksVersion: "x"}, details: own, statusErr: true,
+			want: Prefs{TasksVersion: "x"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			w := newWorld(t, "2026-12-22 12:00:00", `["20:00"]`)
-			w.details = tt.details(w)
-			if _, err := w.svc.InstallTasks(tt.seen); !errors.Is(err, tt.want) {
-				t.Errorf("InstallTasks = %v, want %v", err, tt.want)
+			w := newWorld(t, today+" 12:00:00", `["00:00","20:00"]`)
+			w.details, w.statusErr = tt.details(w), tt.statusErr
+			if tt.onTasks != nil {
+				w.onTasks = func() string { return tt.onTasks(w) }
 			}
-			if _, err := w.svc.RemoveTasks(tt.seen); !errors.Is(err, tt.want) {
-				t.Errorf("RemoveTasks = %v, want %v", err, tt.want)
+			if tt.noFile {
+				if err := os.Remove(w.svc.snapshot()); err != nil {
+					t.Fatal(err)
+				}
 			}
-			w.wantTasks(t)
-			if w.store.prefs.Enabled {
-				t.Error("a refused change turned the launcher's sending on")
+			w.store.prefs, w.svc.prefs = tt.before, tt.before
+			changes := 0
+			w.svc.onChanged = func() { changes++ }
+			w.svc.resume()
+			w.wantTasks(t, tt.wantTasks...)
+			if w.store.prefs != tt.want {
+				t.Errorf("saved prefs = %+v, want %+v", w.store.prefs, tt.want)
+			}
+			if got := w.svc.State().TasksRemoved; got != tt.want.TasksRemoved {
+				t.Errorf("State says %d tasks removed, want %d", got, tt.want.TasksRemoved)
+			}
+			if (w.sched.beat != nil) != tt.want.Enabled {
+				t.Errorf("sending = %v, want %v", w.sched.beat != nil, tt.want.Enabled)
+			}
+			if changes != 1 {
+				t.Errorf("told the UI %d times, want 1", changes)
+			}
+			if tt.want.Enabled {
+				w.beatAt(t, today+" 12:01:00")
+				w.wantSends(t)
 			}
 		})
 	}
 }
 
-func TestInstallTasks_ChangesNothingWhenItCannotBeRecorded(t *testing.T) {
-	w := newWorld(t, "2026-12-22 12:00:00", `["20:00"]`)
-	w.store.err = errors.New("disk full")
-	if _, err := w.svc.InstallTasks(TasksNone); !errors.Is(err, w.store.err) {
-		t.Fatalf("InstallTasks = %v, want the save error", err)
+func TestRetireOwnTasks_NeverInstalledStartsNothing(t *testing.T) {
+	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+	w.details = w.ownDetails("20-00")
+	w.svc.client.run = func(context.Context, string, ...string) (deelevate.Result, error) {
+		t.Error("a script ran although the launcher installed no tasks")
+		return deelevate.Result{}, nil
 	}
+	w.svc.resume()
+}
+
+func TestRetireOwnTasks_RecordsTheRemovalBeforeIt(t *testing.T) {
+	t.Run("so an interruption is finished later", func(t *testing.T) {
+		w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+		w.details, w.svc.prefs.TasksVersion = w.ownDetails("20-00"), "x"
+		var during Prefs
+		w.onTasks = func() string { during = w.store.prefs; return "" }
+		w.svc.resume()
+		if during.TasksChange != "remove" {
+			t.Errorf("prefs while removing = %+v, want the removal recorded", during)
+		}
+	})
+	t.Run("and removes nothing when it cannot", func(t *testing.T) {
+		w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+		w.details, w.svc.prefs.TasksVersion = w.ownDetails("20-00"), "x"
+		w.store.err = errors.New("disk full")
+		w.svc.resume()
+		w.wantTasks(t)
+	})
+}
+
+func TestRetireOwnTasks_WaitsForReadableSettings(t *testing.T) {
+	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+	w.details = w.ownDetails("20-00")
+	w.store.prefs, w.store.loadErr = Prefs{TasksVersion: "x"}, errors.New("locked")
+	w.svc.prefs, w.svc.stale = Prefs{}, true
+	w.svc.resume()
+	w.svc.State()
 	w.wantTasks(t)
-}
-
-func TestInstallTasks_RefusedFileKeepsLauncherSending(t *testing.T) {
-	w := newWorld(t, "2026-12-22 12:00:00", `["20:00"]`)
-	if err := w.svc.SetEnabled(true); err != nil {
-		t.Fatal(err)
-	}
-	w.refuse = true
-	r, err := w.svc.InstallTasks(TasksNone)
-	if err != nil || r.OK || !slices.Equal(r.Errors, []string{"設定檔有錯"}) {
-		t.Fatalf("InstallTasks = %+v, %v; want the script's errors", r, err)
-	}
-	if !w.store.prefs.Enabled {
-		t.Error("a failed install turned reminders off")
-	}
-}
-
-func TestInstallTasks_FailedReinstallIsRetriedLater(t *testing.T) {
-	w := newWorld(t, "2026-12-22 12:00:00", `["20:00"]`)
-	w.details = w.ownDetails(true, "20-00")
-	w.svc.prefs.TasksVersion = "old"
-	w.refuse = true
-	if r, err := w.svc.InstallTasks(TasksLauncher); err != nil || r.OK {
-		t.Fatalf("InstallTasks = %+v, %v; want a refusal", r, err)
-	}
-	if got := w.store.prefs.TasksVersion; got != "old" {
-		t.Errorf("tasks version = %q, want the one the tasks still have", got)
-	}
-}
-
-func TestRemoveTasks_SaysWhenTheLauncherDoesNotResume(t *testing.T) {
-	w := newWorld(t, "2026-12-22 12:00:00", `["20:00"]`)
-	w.details = w.ownDetails(true, "20-00")
-	w.onTasks = func() string { w.store.err = errors.New("disk full"); return "" }
-	_, err := w.svc.RemoveTasks(TasksLauncher)
-	if !errors.Is(err, ErrNotResumed) || !errors.Is(err, w.store.err) {
-		t.Fatalf("RemoveTasks = %v, want ErrNotResumed and the save error", err)
-	}
+	w.store.loadErr = nil
+	w.svc.State()
 	w.wantTasks(t, "uninstall installed.json")
+	if got := w.svc.State().TasksRemoved; got != 2 {
+		t.Errorf("State says %d tasks removed, want 2", got)
+	}
 }
 
-func TestInstallTasks_NeedsAFile(t *testing.T) {
+func TestDismissTasksRemoved(t *testing.T) {
 	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
-	if err := os.Remove(w.svc.snapshot()); err != nil {
-		t.Fatal(err)
+	w.svc.prefs.TasksRemoved = 3
+	w.store.err = errors.New("disk full")
+	if err := w.svc.DismissTasksRemoved(); !errors.Is(err, w.store.err) || w.svc.State().TasksRemoved != 3 {
+		t.Fatalf("DismissTasksRemoved = %v, state %+v; want the save error and no change", err, w.svc.State())
 	}
-	if _, err := w.svc.InstallTasks(TasksNone); !errors.Is(err, ErrNoFile) {
-		t.Fatalf("InstallTasks = %v, want ErrNoFile", err)
-	}
-}
-
-func TestRemoveTasks_LauncherTakesOver(t *testing.T) {
-	for _, owner := range []TaskOwner{TasksLauncher, TasksOther} {
-		t.Run(string(owner), func(t *testing.T) {
-			w := newWorld(t, "2026-12-22 12:00:00", `["00:00","20:00"]`)
-			w.details = w.ownDetails(true, "20-00")
-			if owner == TasksOther {
-				w.details = taskDetails(`D:\r\send.ps1`, `D:\r\x.json`, true, "20-00")
-			}
-			w.svc.prefs.TasksVersion = "old"
-			r, err := w.svc.RemoveTasks(owner)
-			if err != nil || !r.OK || r.Removed != 2 {
-				t.Fatalf("RemoveTasks = %+v, %v", r, err)
-			}
-			w.wantTasks(t, "uninstall installed.json")
-			if !w.store.prefs.Enabled || w.sched.beat == nil {
-				t.Error("nothing sends after the tasks are gone")
-			}
-			if w.store.prefs.TasksVersion != "" {
-				t.Error("the removed tasks are still recorded")
-			}
-			w.beatAt(t, "2026-12-22 12:01:00")
-			w.wantSends(t)
-		})
-	}
-}
-
-func TestRemoveTasks_WithoutAFileStaysOff(t *testing.T) {
-	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
-	w.details = w.ownDetails(true, "20-00")
-	if err := os.Remove(w.svc.snapshot()); err != nil {
-		t.Fatal(err)
-	}
-	if r, err := w.svc.RemoveTasks(TasksLauncher); err != nil || !r.OK {
-		t.Fatalf("RemoveTasks = %+v, %v", r, err)
-	}
-	if w.store.prefs.Enabled {
-		t.Error("reminders turned on without a file")
-	}
-}
-
-func TestKeepTasksCurrent(t *testing.T) {
-	tests := []struct {
-		name        string
-		version     string
-		details     func(*world) string
-		installed   string
-		refuse      bool
-		wantTasks   []string
-		wantVersion string
-	}{
-		{name: "never installed", details: func(*world) string { return "" }},
-		{
-			name: "same scripts", version: scriptsVersion(), installed: "{}",
-			details: func(w *world) string { return w.ownDetails(true, "20-00") }, wantVersion: scriptsVersion(),
-		},
-		{
-			name: "new scripts", version: "old", installed: `{"kept":1}`,
-			details:   func(w *world) string { return w.ownDetails(true, "20-00") },
-			wantTasks: []string{"install installed.json"}, wantVersion: scriptsVersion(),
-		},
-		{
-			name: "new scripts refuse the file", version: "old", installed: "{}", refuse: true,
-			details: func(w *world) string { return w.ownDetails(true, "20-00") }, wantVersion: "old",
-		},
-		{
-			name: "replaced by tasks from the repository", version: "old", installed: "{}",
-			details: func(*world) string { return taskDetails(`D:\r\send.ps1`, `D:\r\x.json`, true, "20-00") },
-		},
-		{
-			name: "cannot be deleted", version: "old", installed: "{}",
-			details: func(w *world) string { return w.ownDetails(false, "20-00") }, wantVersion: "old",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			w := newWorld(t, "2026-12-22 12:00:00", `["20:00"]`)
-			w.details, w.refuse = tt.details(w), tt.refuse
-			if tt.installed != "" {
-				w.writeInstalled(t, tt.installed)
-			}
-			w.store.prefs.TasksVersion = tt.version
-			w.svc.prefs.TasksVersion = tt.version
-			w.svc.resume()
-			w.wantTasks(t, tt.wantTasks...)
-			if got := w.store.prefs.TasksVersion; got != tt.wantVersion {
-				t.Errorf("tasks version = %q, want %q", got, tt.wantVersion)
-			}
-			if tt.version != "" {
-				if _, err := os.Stat(filepath.Join(w.svc.client.dir, sendScript)); err != nil {
-					t.Errorf("scripts not written back at startup: %v", err)
-				}
-			}
-			if tt.installed != "" {
-				got, err := os.ReadFile(w.svc.installed())
-				if err != nil || string(got) != tt.installed {
-					t.Errorf("installed file = %q, %v; want it unchanged", got, err)
-				}
-			}
-		})
-	}
-}
-
-func TestService_TestMessageWhileOwnTasksSend(t *testing.T) {
-	w := newWorld(t, "2026-12-22 12:00:00", `["20:00"]`)
-	origRun := w.svc.client.run
-	tested := 0
-	w.svc.client.run = func(ctx context.Context, exe string, args ...string) (deelevate.Result, error) {
-		if slices.Contains(args, "-Test") {
-			tested++
-			return deelevate.Result{Stdout: []byte(`{"ok":true,"channel":"discord"}`)}, nil
-		}
-		if slices.Contains(args, "-DryRun") {
-			return deelevate.Result{Stdout: []byte(`{"ok":true,"channel":"discord","times":["20:00"]}`)}, nil
-		}
-		return origRun(ctx, exe, args...)
-	}
-	w.details = taskDetails(`D:\r\send.ps1`, `D:\r\x.json`, true, "20-00")
-	if _, err := w.svc.SendTest(); !errors.Is(err, ErrOff) || tested != 0 {
-		t.Fatalf("SendTest with someone else's tasks = %v (%d sent), want ErrOff", err, tested)
-	}
-	w.details = w.ownDetails(true, "20-00")
-	if r, err := w.svc.SendTest(); err != nil || !r.OK || tested != 1 {
-		t.Fatalf("SendTest with the launcher's tasks = %+v, %v (%d sent)", r, err, tested)
-	}
-}
-
-const (
-	registerFailed = `{"ok":false,"errors":["安裝失敗：x"]}`
-	accessDenied   = `{"ok":false,"errors":["安裝失敗：沒有權限更動排程，可能是用系統管理員身分安裝的。請用系統管理員身分開啟 PowerShell，執行一次 uninstall.ps1。"]}`
-)
-
-func TestTasks_FailureAfterDeletingLeavesTheLauncherSending(t *testing.T) {
-	tests := []struct {
-		name   string
-		before TaskOwner
-		change func(*Service) error
-		want   bool
-	}{
-		{"reinstalling", TasksLauncher, func(s *Service) error { _, err := s.InstallTasks(TasksLauncher); return err }, true},
-		{"replacing", TasksOther, func(s *Service) error { _, err := s.InstallTasks(TasksOther); return err }, true},
-		{"removing", TasksLauncher, func(s *Service) error { _, err := s.RemoveTasks(TasksLauncher); return err }, true},
-		{"installing with reminders off", TasksNone, func(s *Service) error { _, err := s.InstallTasks(TasksNone); return err }, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			w := newWorld(t, "2026-12-22 12:00:00", `["20:00"]`)
-			switch tt.before {
-			case TasksLauncher:
-				w.details = w.ownDetails(true, "20-00")
-			case TasksOther:
-				w.details = taskDetails(`D:\r\send.ps1`, `D:\r\x.json`, true, "20-00")
-			}
-			w.onTasks = func() string { w.details = ""; return registerFailed }
-			if err := tt.change(w.svc); err != nil {
-				t.Fatal(err)
-			}
-			got := w.store.prefs
-			if got.Enabled != tt.want || got.TasksVersion != "" || got.TasksChange != "" {
-				t.Errorf("prefs = %+v, want enabled %v and nothing left to repair", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestInstallTasks_PartialInstallIsFinishedAtTheNextStart(t *testing.T) {
-	w := newWorld(t, "2026-12-22 12:00:00", `["00:00","20:00"]`)
-	w.writeInstalled(t, "{}")
-	w.onTasks = func() string { w.details = w.ownDetails(true, "00-00"); return registerFailed }
-	if r, err := w.svc.InstallTasks(TasksNone); err != nil || r.OK {
-		t.Fatalf("InstallTasks = %+v, %v", r, err)
-	}
-	if o, err := w.svc.Overview(); err != nil || !o.Tasks.Stale || !w.svc.State().Scheduled {
-		t.Fatalf("a partial install is not shown: %+v, %v", o.Tasks, err)
-	}
-	w.onTasks = nil
-	w.svc.resume()
-	w.wantTasks(t, "install installed.json")
-	if got := w.store.prefs.TasksVersion; got != scriptsVersion() {
-		t.Errorf("tasks version = %q after the repair", got)
-	}
-}
-
-func TestTasks_InterruptedChangeIsFinishedAtTheNextStart(t *testing.T) {
-	tests := []struct {
-		name        string
-		change      string
-		tasksLeft   bool
-		installed   bool
-		wantTasks   []string
-		wantEnabled bool
-	}{
-		{"install, nothing registered yet", changeInstall, false, true, []string{"install installed.json"}, false},
-		{"install, some registered", changeInstall, true, true, []string{"install installed.json"}, false},
-		{"install, no usable file", changeInstall, false, false, nil, true},
-		{"removal, everything deleted", changeRemove, false, false, nil, true},
-		{"removal, some left", changeRemove, true, true, []string{"uninstall installed.json"}, true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			w := newWorld(t, "2026-12-22 12:00:00", `["20:00"]`)
-			if tt.tasksLeft {
-				w.details = w.ownDetails(true, "20-00")
-			}
-			if tt.installed {
-				w.writeInstalled(t, "{}")
-			} else {
-				w.checkErr = errors.New("no file")
-			}
-			w.svc.prefs.TasksChange, w.svc.prefs.TasksVersion = tt.change, "old"
-			w.svc.resume()
-			w.wantTasks(t, tt.wantTasks...)
-			if got := w.store.prefs; got.Enabled != tt.wantEnabled || got.TasksChange != "" {
-				t.Errorf("prefs = %+v, want enabled %v and no change under way", got, tt.wantEnabled)
-			}
-		})
-	}
-}
-
-func TestTasks_DeletedByTheUserStayDeleted(t *testing.T) {
-	w := newWorld(t, "2026-12-22 12:00:00", `["20:00"]`)
-	w.writeInstalled(t, "{}")
-	w.svc.prefs.TasksVersion = "old"
-	w.svc.resume()
-	w.wantTasks(t)
-	if got := w.store.prefs; got.Enabled || got.TasksVersion != "" {
-		t.Errorf("prefs = %+v, want reminders off", got)
-	}
-}
-
-func TestInstallTasks_LetsASendInProgressFinish(t *testing.T) {
-	w := newWorld(t, "2026-12-22 19:59:00", `["20:00"]`)
-	if err := w.svc.SetEnabled(true); err != nil {
-		t.Fatal(err)
-	}
-	sending := w.svc.sending
-	if _, err := w.svc.InstallTasks(TasksNone); err != nil {
-		t.Fatal(err)
-	}
-	if sending.Err() != nil {
-		t.Error("installing cancelled a send in progress")
-	}
-	if w.sched.beat != nil {
-		t.Error("the launcher keeps looking for reminders to send")
-	}
-}
-
-func TestTasks_AccessDeniedDoesNotPassOnTheScriptsAdvice(t *testing.T) {
-	w := newWorld(t, "2026-12-22 12:00:00", `["20:00"]`)
-	w.onTasks = func() string { return accessDenied }
-	if _, err := w.svc.InstallTasks(TasksNone); !errors.Is(err, ErrTasksLocked) {
-		t.Errorf("InstallTasks = %v, want ErrTasksLocked", err)
-	}
-	w.details = w.ownDetails(true, "20-00")
-	if _, err := w.svc.RemoveTasks(TasksLauncher); !errors.Is(err, ErrTasksLocked) {
-		t.Errorf("RemoveTasks = %v, want ErrTasksLocked", err)
-	}
-	lib, err := fs.ReadFile(module.Scripts, "lib.ps1")
-	if err != nil || !strings.Contains(string(lib), deniedText) {
-		t.Errorf("the module no longer says %q (%v)", deniedText, err)
+	w.store.err, w.store.prefs.TasksRemoved = nil, 3
+	if err := w.svc.DismissTasksRemoved(); err != nil || w.svc.State().TasksRemoved != 0 || w.store.prefs.TasksRemoved != 0 {
+		t.Fatalf("DismissTasksRemoved = %v, saved %+v", err, w.store.prefs)
 	}
 }

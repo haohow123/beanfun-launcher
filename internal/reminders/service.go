@@ -34,6 +34,7 @@ type Prefs struct {
 	CardHidden   bool   `json:"cardHidden,omitempty"`
 	TasksVersion string `json:"tasksVersion,omitempty"`
 	TasksChange  string `json:"tasksChange,omitempty"`
+	TasksRemoved int    `json:"tasksRemoved,omitempty"`
 }
 
 type PrefsStore interface {
@@ -47,9 +48,9 @@ type Scheduler interface {
 }
 
 type State struct {
-	HasFile   bool `json:"hasFile"`
-	Enabled   bool `json:"enabled"`
-	Scheduled bool `json:"scheduled"`
+	HasFile      bool `json:"hasFile"`
+	Enabled      bool `json:"enabled"`
+	TasksRemoved int  `json:"tasksRemoved"`
 
 	FileName   string `json:"fileName"`
 	ChosenOn   string `json:"chosenOn"`
@@ -72,7 +73,7 @@ type Service struct {
 	spawn  func(func())
 	preset func(context.Context) ([]byte, error)
 
-	tasksMu  sync.Mutex
+	retireMu sync.Mutex
 	fileMu   sync.Mutex
 	switchMu sync.Mutex
 
@@ -120,7 +121,7 @@ func (s *Service) resume() {
 	if s.enabled() {
 		s.start()
 	}
-	s.spawn(s.keepTasksCurrent)
+	s.spawn(s.retireOwnTasks)
 }
 
 func (s *Service) enabled() bool {
@@ -151,27 +152,19 @@ func (s *Service) State() State {
 	p := s.prefs
 	s.mu.Unlock()
 	return State{
-		HasFile:    s.hasFile(),
-		Enabled:    p.Enabled,
-		Scheduled:  p.TasksVersion != "" || p.TasksChange != "",
-		FileName:   p.FileName,
-		ChosenOn:   p.ChosenOn,
-		Preset:     p.Preset,
-		CardHidden: p.CardHidden,
+		HasFile:      s.hasFile(),
+		Enabled:      p.Enabled,
+		TasksRemoved: p.TasksRemoved,
+		FileName:     p.FileName,
+		ChosenOn:     p.ChosenOn,
+		Preset:       p.Preset,
+		CardHidden:   p.CardHidden,
 	}
 }
 
 func (s *Service) SetCardHidden(hidden bool) error {
 	s.reload()
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	next := s.prefs
-	next.CardHidden = hidden
-	if err := s.store.SaveReminders(next); err != nil {
-		return err
-	}
-	s.prefs = next
-	return nil
+	return s.update(func(p *Prefs) { p.CardHidden = hidden })
 }
 
 func (s *Service) Overview() (Overview, error) {
@@ -193,7 +186,6 @@ func (s *Service) Overview() (Overview, error) {
 		return Overview{}, err
 	}
 	o.Tasks = s.describe(status)
-	o.Tasks.Stale = o.Tasks.Owner == TasksLauncher && s.outdated(o.Tasks, o.Check)
 	return o, nil
 }
 
@@ -310,7 +302,7 @@ func (s *Service) SendTest() (TestResult, error) {
 		if err != nil {
 			return TestResult{}, err
 		}
-		if (!check.OK || check.Channel != ChannelWindows) && !s.sentByOwnTasks(ctx) {
+		if !check.OK || check.Channel != ChannelWindows {
 			return TestResult{}, ErrOff
 		}
 	}

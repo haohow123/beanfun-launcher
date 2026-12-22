@@ -62,6 +62,7 @@ type world struct {
 	tasks     []string
 	onTasks   func() string
 	checkErr  error
+	statusErr bool
 	refuse    bool
 	sends     []string
 	checks    int
@@ -81,6 +82,9 @@ func (w *world) run(ctx context.Context, _ string, args ...string) (deelevate.Re
 	case slices.Contains(args, "-Status"):
 		if w.onStatus != nil {
 			w.onStatus()
+		}
+		if w.statusErr {
+			return deelevate.Result{}, errors.New("busy")
 		}
 		if w.details != "" {
 			return reply(`{"ok":true,"installed":true,"tasks":2,"details":` + w.details + `}`)
