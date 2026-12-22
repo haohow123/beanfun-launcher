@@ -24,12 +24,47 @@ there, the write is limited to what the user could do anyway.
 
 - The log file: `main.go`, see [logging.md](logging.md).
 - `settings.json` and its corrupt-file backup: `internal/settings`.
+- The reminder scripts: `internal/reminders`, see
+  [reminders.md](reminders.md).
 - The toast icon and the `IconUri` registry value that points at it:
   `internal/notify`, which rewrites the value Wails set at startup.
 
 `deelevate.Do` fails closed with `ErrNoDesktopUser` when there is no shell
 window, when the shell runs as a different user, or when its token cannot
 be read.
+
+## Processes started as the desktop user
+
+`deelevate.Run` starts a program with the desktop user's rights instead of
+the launcher's, for work that needs no administrator. The game is not
+started this way. The Discord reminder scripts are
+([reminders.md](reminders.md)): they sit in a folder the user can write, so
+running them elevated would let anything that replaces a script become
+administrator.
+
+- The new process gets the shell (Explorer) as its parent, and with it the
+  shell's token. `SysProcAttr.Token` cannot do this: from the elevated
+  launcher it fails with error 1314.
+- `CREATE_NO_WINDOW` is required. Without it a console program started
+  under Explorer exits at once with `0xC0000142`.
+- The environment comes from the shell's token. Inheriting the launcher's
+  would give the program the administrator's `PATH` and `PSMODULEPATH`.
+- The program path must be absolute, so it is never looked up in `PATH` or
+  the current folder.
+- It fails closed with `ErrNoDesktopUser` in the same cases as
+  `deelevate.Do`. The shell is looked up again for every start, because
+  Explorer may have restarted.
+- Standard error is discarded; the caller gets standard output and the exit
+  code.
+
+When Explorer itself runs as administrator (UAC turned off, or the built-in
+Administrator account), so does the program. In that setup every program the
+user starts is an administrator already.
+
+Measured on Windows 11 on 2026-12-14 with a spike (#144): the parent, the
+flag, the environment and error 1314. The integrity level of the child was
+only shown indirectly, by its group list having no enabled Administrators
+group.
 
 ## Writes still done as administrator (accepted risk, #168)
 

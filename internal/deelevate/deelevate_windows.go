@@ -58,38 +58,61 @@ func impersonateWith(tok windows.Token, f func() error) (err error) {
 	return f()
 }
 
-func findDesktopToken() (windows.Token, bool, error) {
+type shell struct {
+	process windows.Handle
+	token   windows.Token
+}
+
+func openShell(extraAccess uint32) (*shell, error) {
 	hwnd := windows.GetShellWindow()
 	if hwnd == 0 {
-		return 0, false, errors.New("no shell window")
+		return nil, errors.New("no shell window")
 	}
 	var pid uint32
 	if _, err := windows.GetWindowThreadProcessId(hwnd, &pid); err != nil {
-		return 0, false, fmt.Errorf("GetWindowThreadProcessId: %w", err)
+		return nil, fmt.Errorf("GetWindowThreadProcessId: %w", err)
 	}
-	proc, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	proc, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|extraAccess, false, pid)
 	if err != nil {
-		return 0, false, fmt.Errorf("OpenProcess: %w", err)
+		return nil, fmt.Errorf("OpenProcess: %w", err)
 	}
-	defer func() { _ = windows.CloseHandle(proc) }()
-	var shellTok windows.Token
-	if err := windows.OpenProcessToken(proc, windows.TOKEN_QUERY|windows.TOKEN_DUPLICATE, &shellTok); err != nil {
-		return 0, false, fmt.Errorf("OpenProcessToken: %w", err)
+	var tok windows.Token
+	if err := windows.OpenProcessToken(proc, windows.TOKEN_QUERY|windows.TOKEN_DUPLICATE, &tok); err != nil {
+		_ = windows.CloseHandle(proc)
+		return nil, fmt.Errorf("OpenProcessToken: %w", err)
 	}
-	defer func() { _ = shellTok.Close() }()
-	shellUser, err := shellTok.GetTokenUser()
+	return &shell{process: proc, token: tok}, nil
+}
+
+func (s *shell) close() {
+	_ = s.token.Close()
+	_ = windows.CloseHandle(s.process)
+}
+
+func (s *shell) sameUser() (bool, error) {
+	shellUser, err := s.token.GetTokenUser()
 	if err != nil {
-		return 0, false, fmt.Errorf("shell GetTokenUser: %w", err)
+		return false, fmt.Errorf("shell GetTokenUser: %w", err)
 	}
 	selfUser, err := windows.GetCurrentProcessToken().GetTokenUser()
 	if err != nil {
-		return 0, false, fmt.Errorf("self GetTokenUser: %w", err)
+		return false, fmt.Errorf("self GetTokenUser: %w", err)
 	}
-	if !shellUser.User.Sid.Equals(selfUser.User.Sid) {
-		return 0, false, nil
+	return shellUser.User.Sid.Equals(selfUser.User.Sid), nil
+}
+
+func findDesktopToken() (windows.Token, bool, error) {
+	sh, err := openShell(0)
+	if err != nil {
+		return 0, false, err
+	}
+	defer sh.close()
+	same, err := sh.sameUser()
+	if err != nil || !same {
+		return 0, false, err
 	}
 	var imp windows.Token
-	if err := windows.DuplicateTokenEx(shellTok, windows.TOKEN_IMPERSONATE|windows.TOKEN_QUERY, nil, windows.SecurityImpersonation, windows.TokenImpersonation, &imp); err != nil {
+	if err := windows.DuplicateTokenEx(sh.token, windows.TOKEN_IMPERSONATE|windows.TOKEN_QUERY, nil, windows.SecurityImpersonation, windows.TokenImpersonation, &imp); err != nil {
 		return 0, false, fmt.Errorf("DuplicateTokenEx: %w", err)
 	}
 	return imp, true, nil
