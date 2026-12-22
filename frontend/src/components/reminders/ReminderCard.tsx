@@ -137,7 +137,7 @@ function ConfiguredCard({ state }: { state: State }) {
 function TasksRemovedNote({ count }: { count: number }) {
   const dismiss = useDismissTasksRemovedMutation()
   return (
-    <div className="flex flex-col gap-1 rounded-md bg-slot px-3 py-2 text-xs">
+    <div className="flex flex-col gap-1 rounded-md border bg-slot px-3 py-2 text-xs">
       <div className="flex items-center gap-2">
         <span className="min-w-0 flex-1 text-pretty">launcher 不再用 Windows 排程發提醒，已移除之前裝的 {count} 個排程。之後 launcher 開著時才會發。</span>
         <Button variant="outline" size="sm" disabled={dismiss.isPending} onClick={() => dismiss.mutate()}>
