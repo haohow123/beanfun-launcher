@@ -71,8 +71,8 @@ is logged as its length.
   logged under another key is not caught, and a package that logs one
   has to be added to `sidGuardDirs`.
 - **Local file paths and signer details**: the game executable, the
-  WAV files you added, the settings file, and the game executable's
-  signature check result.
+  WAV files you added, the settings file, the reminder scripts folder, and
+  the game executable's signature check result.
 
 ## Errors from dependencies
 

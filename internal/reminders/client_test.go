@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -162,5 +163,15 @@ func TestClient_RunError(t *testing.T) {
 	}
 	if _, err := c.Status(t.Context()); !errors.Is(err, deelevate.ErrNoDesktopUser) {
 		t.Fatalf("Status = %v, want ErrNoDesktopUser", err)
+	}
+}
+
+func TestDefaults_RunAsDesktopUser(t *testing.T) {
+	same := func(a, b any) bool { return reflect.ValueOf(a).Pointer() == reflect.ValueOf(b).Pointer() }
+	if !same(NewClient("scripts").run, deelevate.Run) {
+		t.Error("NewClient does not start scripts through deelevate.Run")
+	}
+	if !same(asUserFn, deelevate.Do) {
+		t.Error("SyncScripts does not write through deelevate.Do")
 	}
 }

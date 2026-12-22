@@ -57,9 +57,13 @@ administrator.
 - Standard error is discarded; the caller gets standard output and the exit
   code.
 
-When Explorer itself runs as administrator (UAC turned off, or the built-in
-Administrator account), so does the program. In that setup every program the
-user starts is an administrator already.
+- It also refuses when UAC is on and Explorer itself was started as
+  administrator, for example restarted from an elevated prompt: the program
+  would be an administrator too. `deelevate.Do` does not make this check, so
+  in that state its writes have administrator rights.
+
+With UAC turned off, or in the built-in Administrator account, the program
+runs as administrator. Every program that user starts already does.
 
 Measured on Windows 11 on 2026-12-14 with a spike (#144): the parent, the
 flag, the environment and error 1314. The integrity level of the child was
