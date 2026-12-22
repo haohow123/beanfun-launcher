@@ -174,7 +174,7 @@ function SendingSection({ state, overview, test }: { state: State; overview: Ove
   const enabled = wanted && !isScheduled
   const canSwitch = (state.hasFile || state.enabled) && !isScheduled
   return (
-    <section className={cn("flex flex-col gap-3 border-t pt-3", !canSwitch && !isScheduled && "opacity-50")}>
+    <section className="flex flex-col gap-3 border-t pt-3">
       <h3 className={headingClass}>發送方式</h3>
       <div className="relative flex items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -194,7 +194,7 @@ function SendingSection({ state, overview, test }: { state: State; overview: Ove
           aria-checked={enabled}
           disabled={!canSwitch}
           onChange={(event) => setEnabled.mutate(event.target.checked)}
-          className="switch"
+          className="switch disabled:opacity-50"
         />
       </div>
       {setEnabled.isError && (
@@ -242,7 +242,7 @@ function TestRow({ state, overview, test }: { state: State; overview: Overview |
           size="sm"
           focusableWhenDisabled={test.isPending}
           disabled={!isReady || test.isPending}
-          className={state.hasFile ? "data-disabled:opacity-50" : "disabled:opacity-100 data-disabled:opacity-100"}
+          className="data-disabled:opacity-50"
           onClick={() => test.mutate()}
         >
           {test.isPending ? "送出中…" : idleLabel}

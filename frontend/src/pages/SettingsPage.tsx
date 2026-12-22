@@ -46,7 +46,7 @@ const GROUP_LABELS: Record<string, string> = {
 
 function focusOnMount(el: HTMLElement | null) {
   el?.focus({ preventScroll: true })
-  el?.closest(".page")?.scrollIntoView({ block: "start" })
+  el?.closest(".page-stack")?.scrollIntoView({ block: "start" })
 }
 
 export function SettingsPage() {

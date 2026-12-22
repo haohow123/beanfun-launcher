@@ -84,9 +84,8 @@ export function isFileMissing(state: State): boolean {
 }
 
 function sendingValue(state: State, overview: Overview | undefined, hasFailed: boolean): SectionValue {
-  if (overview?.tasks.owner === TaskOwner.TasksLauncher) return overview.tasks.stale ? warning("排程要重新安裝") : { text: "已安裝到 Windows" }
-  if (!overview && hasFailed) return warning("讀不到設定")
-  if (!overview && state.scheduled) return { text: "讀取中…" }
+  if (!overview) return hasFailed ? warning("讀不到設定") : { text: "讀取中…" }
+  if (overview.tasks.owner === TaskOwner.TasksLauncher) return overview.tasks.stale ? warning("排程要重新安裝") : { text: "已安裝到 Windows" }
   return { text: state.enabled ? "跟著 launcher" : "已關閉" }
 }
 

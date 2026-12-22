@@ -618,6 +618,13 @@ describe("安裝到 Windows", () => {
 })
 
 describe("設定頁的提醒標題列", () => {
+  it("還沒讀到腳本結果時不先說正在發送", () => {
+    const state = new State({ hasFile: true, fileName: "reminders.json", enabled: true })
+
+    expect(remindersValue(state, undefined, false)).toEqual({ text: "讀取中…" })
+    expect(remindersValue(state, undefined, true)).toEqual({ text: "讀不到設定", isWarning: true })
+  })
+
   const other = { owner: TaskOwner.TasksOther, count: 3 }
   const installed = { owner: TaskOwner.TasksLauncher, count: 3 }
 

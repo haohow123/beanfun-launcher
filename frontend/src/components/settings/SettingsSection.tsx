@@ -37,7 +37,7 @@ export function SettingsSection({ id, title, value, onOpen, children }: Settings
     >
       <summary
         ref={target === id ? showOnMount : undefined}
-        className="flex cursor-pointer scroll-mt-16 list-none items-center gap-2 px-4 py-3.5 outline-highlight -outline-offset-2 group-open/section:bg-hover hover:bg-hover focus-visible:outline-2"
+        className="flex cursor-pointer motion-safe:scroll-mt-(--motion-shift) list-none items-center gap-2 px-4 py-3.5 outline-highlight -outline-offset-2 group-open/section:bg-hover hover:bg-hover focus-visible:outline-2"
       >
         <ChevronRight className="size-4 shrink-0 text-dim group-open/section:rotate-90 motion-safe:transition-transform" />
         <h2 className="shrink-0 text-sm font-semibold">{title}</h2>

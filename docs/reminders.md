@@ -131,7 +131,8 @@ The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
   their state until it closes; 外觀 and 遊戲位置 are always open. A collapsed
   header says the current setting, or the problem as a warning.
 - 設定 on the home card or in 接下來 7 天 closes that screen and opens the
-  settings page with the section expanded and focused. 返回 goes to the home
+  settings page with the section expanded and focused. When settings was
+  already open underneath, it shows again where it was left. 返回 goes to the home
   page.
 - Expanding the section reads the overview again when it is old.
 - Everything that changes the scheduled tasks goes through a confirm dialog
