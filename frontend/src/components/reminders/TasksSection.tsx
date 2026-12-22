@@ -3,7 +3,6 @@ import { ReminderNotice } from "@/components/reminders/ReminderNotice"
 import { TASKS_SECTION_ID, useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { Button } from "@/components/ui/button"
 import { timesText } from "@/lib/reminderTasks"
-import { cn } from "@/lib/utils"
 
 function cannotInstall(check: CheckResult): string {
   if (!check.ok) return "設定檔沒有問題後才能安裝。"
@@ -66,13 +65,7 @@ function NotInstalled({ overview, hasFile }: { overview: Overview | undefined; h
     <>
       <p className="text-xs text-pretty text-muted-foreground">在工作排程器建立排程，關掉 launcher 也會發。安裝後「跟著 launcher」會自動關閉。</p>
       {overview?.tasks.owner === TaskOwner.TasksOther && <FromElsewhere tasks={overview.tasks} />}
-      <Button
-        variant="outline"
-        size="sm"
-        className={cn("self-start", !hasFile && "disabled:opacity-100 data-disabled:opacity-100")}
-        disabled={!hasFile || !overview || blocker !== ""}
-        onClick={() => openTasks("install")}
-      >
+      <Button variant="outline" size="sm" className="self-start" disabled={!hasFile || !overview || blocker !== ""} onClick={() => openTasks("install")}>
         安裝到 Windows…
       </Button>
       {blocker && <p className="text-xs text-muted-foreground">{blocker}</p>}
@@ -88,9 +81,9 @@ export function TasksSection({ overview, hasFile }: { overview: Overview | undef
       aria-labelledby="reminders-tasks-heading"
       className="flex flex-col gap-2 border-t border-dashed pt-3 outline-hidden"
     >
-      <h3 id="reminders-tasks-heading" className="text-sm font-medium">
+      <h4 id="reminders-tasks-heading" className="text-sm font-medium">
         安裝到 Windows
-      </h3>
+      </h4>
       {overview?.tasks.owner === TaskOwner.TasksLauncher ? (
         <Installed tasks={overview.tasks} check={overview.check} hasFile={hasFile} />
       ) : (

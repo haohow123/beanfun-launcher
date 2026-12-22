@@ -1,4 +1,16 @@
-import { Channel, PreviewKind, type CheckResult, type Event as ReminderEvent, type PreviewEntry, type State, type TestResult } from "@bindings/reminders"
+import {
+  Channel,
+  PreviewKind,
+  type CheckResult,
+  type Event as ReminderEvent,
+  type PreviewEntry,
+  type Overview,
+  type State,
+  TaskOwner,
+  type TestResult,
+} from "@bindings/reminders"
+
+import { type SectionValue, warning } from "@/lib/sectionValue"
 
 const TEST_FAILURES: Readonly<Record<string, string>> = {
   webhook_gone: "Discord 找不到這個 webhook，可能已經被刪除。到 reminders 網頁換一個 webhook，重新下載設定檔，再套用到 launcher 或重新執行 install.ps1。",
@@ -69,6 +81,21 @@ export const MISSING_FILE_TEXT = "launcher 存的設定檔複本不見了，請�
 
 export function isFileMissing(state: State): boolean {
   return !state.hasFile && state.fileName !== ""
+}
+
+function sendingValue(state: State, overview: Overview | undefined, hasFailed: boolean): SectionValue {
+  if (!overview) return hasFailed ? warning("讀不到設定") : { text: "讀取中…" }
+  if (overview.tasks.owner === TaskOwner.TasksLauncher) return overview.tasks.stale ? warning("排程要重新安裝") : { text: "已安裝到 Windows" }
+  return { text: state.enabled ? "跟著 launcher" : "已關閉" }
+}
+
+export function remindersValue(state: State | undefined, overview: Overview | undefined, hasFailed: boolean): SectionValue {
+  if (!state) return hasFailed ? warning("讀不到設定") : { text: "讀取中…" }
+  if (overview?.tasks.owner === TaskOwner.TasksOther) return warning(overview.tasks.locked ? "有刪不掉的排程" : "有別的提醒排程")
+  if (isFileMissing(state)) return warning("設定檔不見了")
+  if (!state.hasFile && !state.scheduled) return { text: "還沒選擇設定檔" }
+  if (state.hasFile && overview?.check.ok === false) return warning("設定檔有問題")
+  return sendingValue(state, overview, hasFailed)
 }
 
 export function fileSummary(state: State, check: CheckResult | undefined): string[] {

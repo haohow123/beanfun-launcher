@@ -25,6 +25,7 @@ A new animation uses these properties, not its own numbers.
 | Case | Opening | Closing |
 |---|---|---|
 | Account group body (`LoginGroup`) | Height grows from 0, 200ms | Height shrinks to 0, 150ms |
+| Settings section (`SettingsSection`) | Height grows from 0, 200ms | Height shrinks to 0, 150ms |
 | Settings page and the page under it (`App`) | The entering page fades in and rises 16px, 200ms | The leaving page disappears at once |
 | Confirm dialog (`ConfirmDialog`) | Fades in, 200ms | Fades out, 150ms |
 | Full-page dialog (`FullPageDialog`) | Slides up from the bottom edge of the window, 250ms, fully opaque; the backdrop fades in | Slides back down out of the window, 180ms; the backdrop fades out |
@@ -65,6 +66,16 @@ markup. In the app it measures 200ms to open (12 frames, largest step 14%
 of the height) and 151ms to close (9 frames, largest step 18%), with the
 gap to the next group constant on every frame.
 
+## Settings section: `<details>`
+
+A collapsible settings section is a native `<details>`. The height of
+`::details-content` goes from 0 to `auto` with
+`interpolate-size: allow-keywords`, and `content-visibility` follows with
+`allow-discrete` so the content stays visible while it closes. The section
+only has a heading in its `<summary>` and no buttons, so it does not need
+the markup the account group uses. Opened by a click it measured 49px to
+559px in about 200ms, growing on every sample.
+
 ## Settings page: `hidden` and a start style
 
 `App` renders `.page-stack`, a one-cell grid, with each page as a `.page`
@@ -87,7 +98,8 @@ reads its queries again exactly as when it used to be mounted on open.
 While closed its queries stay subscribed, so the alert sound list, which
 refetches on window focus, is still read each time the window gets focus.
 
-Opening moves focus to ← 返回. Going back returns
+Opening moves focus to 返回, or to the section header when settings was
+opened for one section. Going back returns
 focus to the control that opened the settings page, if it is still on the
 page. It is not when settings was opened from 前往設定 on a failed launch,
 because closing settings clears that error and its button; focus then
@@ -135,7 +147,7 @@ goes on the children.
 Handled per rule with `@media (prefers-reduced-motion: no-preference)`,
 never with a global duration override:
 
-- Account group: no transition. The body opens and closes in one frame.
+- Account group and settings section: no transition. The body opens and closes in one frame.
 - Page switch: the fade stays, the 16px shift is left out.
 - Dialog: no slide; it fades in and out in place with the enter and exit
   durations.
@@ -155,7 +167,7 @@ both on Windows.
 
 - `frontend/src/App.test.tsx`: the home page stays mounted, hidden and
   inert while settings is open; settings is hidden and inert after going
-  back; `focus()` is called on ← 返回 and on the gear; nothing but the home
+  back; `focus()` is called on 返回 and on the gear; nothing but the home
   page is rendered before the first visit. jsdom lets `focus()` land on an
   inert or hidden element, so these do not prove the element could take
   focus at that moment.

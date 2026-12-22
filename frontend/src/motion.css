@@ -23,6 +23,17 @@
     visibility: hidden;
   }
 
+  .settings-section {
+    interpolate-size: allow-keywords;
+  }
+  .settings-section::details-content {
+    block-size: 0;
+    overflow: clip;
+  }
+  .settings-section[open]::details-content {
+    block-size: auto;
+  }
+
   .switch {
     appearance: none;
     flex: none;
@@ -130,6 +141,17 @@
       transition:
         grid-template-rows var(--motion-exit-duration) var(--motion-exit-easing),
         visibility var(--motion-exit-duration);
+    }
+
+    .settings-section::details-content {
+      transition:
+        block-size var(--motion-exit-duration) var(--motion-exit-easing),
+        content-visibility var(--motion-exit-duration) allow-discrete;
+    }
+    .settings-section[open]::details-content {
+      transition:
+        block-size var(--motion-enter-duration) var(--motion-enter-easing),
+        content-visibility var(--motion-enter-duration) allow-discrete;
     }
 
     @starting-style {
