@@ -98,6 +98,15 @@ export function State() {
     }));
 }
 
+/**
+ * @returns {$CancellablePromise<$models.CheckResult>}
+ */
+export function UsePreset() {
+    return $Call.ByID(1486101138).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType0($result);
+    }));
+}
+
 // Private type creation functions
 const $$createType0 = $models.CheckResult.createFrom;
 const $$createType1 = $models.ApplyResult.createFrom;

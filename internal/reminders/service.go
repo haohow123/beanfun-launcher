@@ -30,6 +30,7 @@ type Prefs struct {
 	MidnightDone string `json:"midnightDone,omitempty"`
 	FileName     string `json:"fileName,omitempty"`
 	ChosenOn     string `json:"chosenOn,omitempty"`
+	Preset       bool   `json:"preset,omitempty"`
 	CardHidden   bool   `json:"cardHidden,omitempty"`
 	TasksVersion string `json:"tasksVersion,omitempty"`
 	TasksChange  string `json:"tasksChange,omitempty"`
@@ -52,6 +53,7 @@ type State struct {
 
 	FileName   string `json:"fileName"`
 	ChosenOn   string `json:"chosenOn"`
+	Preset     bool   `json:"preset"`
 	CardHidden bool   `json:"cardHidden"`
 }
 
@@ -68,6 +70,7 @@ type Service struct {
 	sched  Scheduler
 	now    func() time.Time
 	spawn  func(func())
+	preset func(context.Context) ([]byte, error)
 
 	tasksMu  sync.Mutex
 	fileMu   sync.Mutex
@@ -76,6 +79,7 @@ type Service struct {
 	mu       sync.Mutex
 	prefs    Prefs
 	stale    bool
+	applied  int
 	times    []string
 	timesDay string
 	last     time.Time
@@ -101,6 +105,7 @@ func newService(client *Client, store PrefsStore, sched Scheduler) *Service {
 		sched:  sched,
 		now:    time.Now,
 		spawn:  func(f func()) { go f() },
+		preset: func(ctx context.Context) ([]byte, error) { return downloadPreset(ctx, PresetURL) },
 		prefs:  prefs,
 		stale:  err != nil,
 
@@ -151,6 +156,7 @@ func (s *Service) State() State {
 		Scheduled:  p.TasksVersion != "" || p.TasksChange != "",
 		FileName:   p.FileName,
 		ChosenOn:   p.ChosenOn,
+		Preset:     p.Preset,
 		CardHidden: p.CardHidden,
 	}
 }
@@ -205,7 +211,10 @@ func (s *Service) Choose(path string) (CheckResult, error) {
 	s.reload()
 	s.fileMu.Lock()
 	defer s.fileMu.Unlock()
-	ctx := context.Background()
+	return s.apply(context.Background(), path, false)
+}
+
+func (s *Service) apply(ctx context.Context, path string, preset bool) (CheckResult, error) {
 	applied, err := s.client.WriteSnapshot(ctx, path, s.snapshot())
 	if err != nil {
 		return CheckResult{}, err
@@ -215,7 +224,9 @@ func (s *Service) Choose(path string) (CheckResult, error) {
 	}
 	s.mu.Lock()
 	s.timesDay = ""
+	s.applied++
 	s.prefs.FileName = filepath.Base(path)
+	s.prefs.Preset = preset
 	s.prefs.ChosenOn = s.now().Format(dayFmt)
 	if s.prefs.Enabled {
 		s.prefs.MidnightDone = s.now().Format(dayFmt)
@@ -224,7 +235,12 @@ func (s *Service) Choose(path string) (CheckResult, error) {
 		slog.Warn("reminders: could not record the chosen file", "err", err)
 	}
 	s.mu.Unlock()
-	return s.client.Check(ctx, s.snapshot())
+	check, err := s.client.Check(ctx, s.snapshot())
+	if err != nil {
+		slog.Warn("reminders: could not check the applied file", "err", err)
+		return CheckResult{OK: true, Channel: applied.Channel}.withLists(), nil
+	}
+	return check, nil
 }
 
 func (s *Service) SetEnabled(on bool) error {
@@ -327,8 +343,11 @@ func (s *Service) prepare() error {
 	}
 	s.fileMu.Lock()
 	defer s.fileMu.Unlock()
-	_, err := SyncScripts(s.client.dir)
-	return err
+	if _, err := SyncScripts(s.client.dir); err != nil {
+		return err
+	}
+	s.removeDownloads()
+	return nil
 }
 
 func (s *Service) start() {
