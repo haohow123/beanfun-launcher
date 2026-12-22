@@ -1,0 +1,342 @@
+package reminders
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/haohow123/beanfun-launcher/internal/deelevate"
+	"github.com/haohow123/beanfun-launcher/internal/localpath"
+)
+
+type fakeStore struct {
+	prefs Prefs
+	err   error
+}
+
+func (f *fakeStore) LoadReminders() Prefs { return f.prefs }
+
+func (f *fakeStore) SaveReminders(p Prefs) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.prefs = p
+	return nil
+}
+
+type fakeScheduler struct {
+	beat    func(context.Context) time.Duration
+	stopped int
+}
+
+func (f *fakeScheduler) Heartbeat(_ string, _ time.Duration, fn func(context.Context) time.Duration) {
+	f.beat = fn
+}
+
+func (f *fakeScheduler) Stop(string) {
+	f.beat = nil
+	f.stopped++
+}
+
+type world struct {
+	svc       *Service
+	store     *fakeStore
+	sched     *fakeScheduler
+	now       time.Time
+	mu        sync.Mutex
+	times     string
+	installed bool
+	checkErr  error
+	refuse    bool
+	sends     []string
+	checks    int
+}
+
+func argAfter(args []string, name string) string {
+	return args[slices.Index(args, name)+1]
+}
+
+func (w *world) run(_ context.Context, _ string, args ...string) (deelevate.Result, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	reply := func(s string) (deelevate.Result, error) { return deelevate.Result{Stdout: []byte(s)}, nil }
+	switch {
+	case slices.Contains(args, "-Status"):
+		if w.installed {
+			return reply(`{"ok":true,"installed":true,"tasks":2}`)
+		}
+		return reply(`{"ok":true,"installed":false,"tasks":0}`)
+	case slices.Contains(args, "-Time"):
+		w.sends = append(w.sends, argAfter(args, "-Date")+" "+argAfter(args, "-Time"))
+		return reply("")
+	case w.refuse:
+		return deelevate.Result{Stdout: []byte(`{"ok":false,"errors":["設定檔有錯"]}`), ExitCode: 1}, nil
+	case slices.Contains(args, "-DryRun"):
+		w.checks++
+		if w.checkErr != nil {
+			return deelevate.Result{}, w.checkErr
+		}
+		return reply(`{"ok":true,"channel":"windows","times":` + w.times + `}`)
+	case slices.Contains(args, "-NoTasks"):
+		if err := os.WriteFile(argAfter(args, "-SnapshotPath"), []byte("{}"), 0o600); err != nil {
+			return deelevate.Result{}, err
+		}
+		return reply(`{"ok":true,"channel":"windows"}`)
+	}
+	return reply(`{"ok":true,"channel":"windows"}`)
+}
+
+func newWorld(t *testing.T, start string, times string) *world {
+	t.Helper()
+	runAsSelf(t)
+	origCheck := localpath.CheckFn
+	localpath.CheckFn = func(string) error { return nil }
+	t.Cleanup(func() { localpath.CheckFn = origCheck })
+	w := &world{store: &fakeStore{}, sched: &fakeScheduler{}, now: clock(t, start), times: times}
+	client := &Client{dir: t.TempDir(), run: w.run, powershell: func() (string, error) { return "powershell", nil }}
+	w.svc = newService(client, w.store, w.sched)
+	w.svc.now = func() time.Time { return w.now }
+	w.svc.spawn = func(f func()) { f() }
+	if err := os.WriteFile(w.svc.snapshot(), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return w
+}
+
+func clock(t *testing.T, s string) time.Time {
+	t.Helper()
+	at, err := time.ParseInLocation("2006-01-02 15:04:05", s, time.Local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return at
+}
+
+func (w *world) beatAt(t *testing.T, s string) {
+	t.Helper()
+	w.now = clock(t, s)
+	if w.sched.beat == nil {
+		t.Fatal("no heartbeat is running")
+	}
+	w.sched.beat(t.Context())
+}
+
+func (w *world) wantSends(t *testing.T, want ...string) {
+	t.Helper()
+	if !slices.Equal(w.sends, want) {
+		t.Fatalf("sends = %q, want %q", w.sends, want)
+	}
+}
+
+func TestDueTimes(t *testing.T) {
+	times := []string{"00:00", "20:00", "20:01", "21:00"}
+	tests := []struct {
+		name, last, now, done string
+		want                  []string
+	}{
+		{"nothing at this minute", "2026-12-22 19:58:00", "2026-12-22 19:59:00", "2026-12-22", nil},
+		{"on time", "2026-12-22 19:59:00", "2026-12-22 20:00:00", "2026-12-22", []string{"2026-12-22 20:00"}},
+		{"same minute again", "2026-12-22 20:00:00", "2026-12-22 20:00:40", "2026-12-22", nil},
+		{"a slow tick catches up", "2026-12-22 19:59:30", "2026-12-22 20:01:10", "2026-12-22", []string{"2026-12-22 20:00", "2026-12-22 20:01"}},
+		{"sleep drops what it missed", "2026-12-22 19:30:00", "2026-12-22 20:30:00", "2026-12-22", nil},
+		{"waking on the minute still sends", "2026-12-22 19:30:00", "2026-12-22 21:00:05", "2026-12-22", []string{"2026-12-22 21:00"}},
+		{"midnight on time", "2026-12-22 23:59:00", "2026-12-23 00:00:00", "2026-12-22", []string{"2026-12-23 00:00"}},
+		{"midnight caught up later", "2026-12-23 09:00:00", "2026-12-23 09:01:00", "2026-12-21", []string{"2026-12-23 00:00"}},
+		{"clock set back", "2026-12-22 20:30:00", "2026-12-22 19:59:00", "2026-12-22", nil},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var got []string
+			for _, at := range dueTimes(clock(t, tc.last), clock(t, tc.now), times, tc.done) {
+				got = append(got, at.Format("2006-01-02 15:04"))
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Fatalf("dueTimes = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestUntilNextMinute(t *testing.T) {
+	got := untilNextMinute(clock(t, "2026-12-22 20:00:45"))
+	if got < 15*time.Second || got > 16*time.Second {
+		t.Fatalf("untilNextMinute = %v, want just over 15s", got)
+	}
+}
+
+func TestService_SendsWhileEnabled(t *testing.T) {
+	w := newWorld(t, "2026-12-22 19:58:30", `["00:00","20:00"]`)
+	if err := w.svc.SetEnabled(true); err != nil {
+		t.Fatalf("SetEnabled: %v", err)
+	}
+	w.beatAt(t, "2026-12-22 19:58:31")
+	w.beatAt(t, "2026-12-22 19:59:00")
+	w.wantSends(t)
+	w.beatAt(t, "2026-12-22 20:00:00")
+	w.beatAt(t, "2026-12-22 20:00:30")
+	w.wantSends(t, "2026-12-22 20:00")
+	w.beatAt(t, "2026-12-23 00:00:00")
+	w.beatAt(t, "2026-12-23 00:01:00")
+	w.wantSends(t, "2026-12-22 20:00", "2026-12-23 00:00")
+	if w.store.prefs != (Prefs{Enabled: true, MidnightDone: "2026-12-23"}) {
+		t.Fatalf("saved prefs = %+v", w.store.prefs)
+	}
+	if err := w.svc.SetEnabled(false); err != nil {
+		t.Fatalf("SetEnabled(false): %v", err)
+	}
+	if w.sched.beat != nil || w.store.prefs.Enabled {
+		t.Fatal("reminders still running after being turned off")
+	}
+}
+
+func TestService_ResumeCatchesUpMidnightOnce(t *testing.T) {
+	w := newWorld(t, "2026-12-22 09:00:00", `["00:00"]`)
+	w.svc.prefs = Prefs{Enabled: true, MidnightDone: "2026-12-21"}
+	w.svc.resume()
+	w.beatAt(t, "2026-12-22 09:00:01")
+	w.wantSends(t, "2026-12-22 00:00")
+
+	again := newService(w.svc.client, w.store, w.sched)
+	again.now, again.spawn = w.svc.now, w.svc.spawn
+	again.resume()
+	w.beatAt(t, "2026-12-22 10:00:00")
+	w.wantSends(t, "2026-12-22 00:00")
+}
+
+func TestService_ResumeStaysOff(t *testing.T) {
+	w := newWorld(t, "2026-12-22 09:00:00", `["00:00"]`)
+	w.svc.resume()
+	if w.sched.beat != nil {
+		t.Fatal("heartbeat started although reminders are off")
+	}
+}
+
+func TestService_ChoosingAFileDoesNotSendItsMidnight(t *testing.T) {
+	w := newWorld(t, "2026-12-22 12:00:00", `["20:00"]`)
+	w.svc.prefs = Prefs{Enabled: true, MidnightDone: "2026-12-20"}
+	w.svc.resume()
+	w.beatAt(t, "2026-12-22 12:00:01")
+	w.times = `["00:00","12:05"]`
+	got, err := w.svc.Choose(chosenFile(t))
+	if err != nil || !got.OK {
+		t.Fatalf("Choose = %+v, %v", got, err)
+	}
+	w.beatAt(t, "2026-12-22 12:04:00")
+	w.wantSends(t)
+	w.beatAt(t, "2026-12-22 12:05:00")
+	w.wantSends(t, "2026-12-22 12:05")
+}
+
+func TestService_ScheduledTasksSendInstead(t *testing.T) {
+	w := newWorld(t, "2026-12-22 19:59:00", `["20:00"]`)
+	w.installed = true
+	if err := w.svc.SetEnabled(true); err != nil {
+		t.Fatal(err)
+	}
+	w.beatAt(t, "2026-12-22 20:00:00")
+	w.wantSends(t)
+	o, err := w.svc.Overview()
+	if err != nil || !o.BlockedByTasks || !o.HasFile || !o.Enabled {
+		t.Fatalf("Overview = %+v, %v", o, err)
+	}
+}
+
+func TestService_RetriesReadingTimes(t *testing.T) {
+	w := newWorld(t, "2026-12-22 19:59:00", `["20:00"]`)
+	w.checkErr = errors.New("busy")
+	if err := w.svc.SetEnabled(true); err != nil {
+		t.Fatal(err)
+	}
+	w.beatAt(t, "2026-12-22 20:00:00")
+	w.wantSends(t)
+	w.checkErr = nil
+	w.beatAt(t, "2026-12-22 20:01:00")
+	w.wantSends(t, "2026-12-22 20:00")
+	w.beatAt(t, "2026-12-22 20:02:00")
+	if w.checks != 2 {
+		t.Fatalf("read the times %d times, want 2: once failed, once for the day", w.checks)
+	}
+}
+
+func chosenFile(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "reminders.json")
+	if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestService_ChooseRefusedFile(t *testing.T) {
+	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+	w.refuse = true
+	got, err := w.svc.Choose(chosenFile(t))
+	if err != nil || got.OK || !slices.Equal(got.Errors, []string{"設定檔有錯"}) {
+		t.Fatalf("Choose = %+v, %v; want the script's errors", got, err)
+	}
+}
+
+func TestService_ChooseRejectsNonLocalPath(t *testing.T) {
+	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+	localpath.CheckFn = localpath.CheckWindowsPath
+	if _, err := w.svc.Choose(`\\host\share\reminders.json`); !errors.Is(err, localpath.ErrNotLocal) {
+		t.Fatalf("Choose = %v, want ErrNotLocal", err)
+	}
+}
+
+func TestService_NeedsAFile(t *testing.T) {
+	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+	if err := os.Remove(w.svc.snapshot()); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.svc.SetEnabled(true); !errors.Is(err, ErrNoFile) {
+		t.Errorf("SetEnabled = %v, want ErrNoFile", err)
+	}
+	if _, err := w.svc.SendTest(); !errors.Is(err, ErrNoFile) {
+		t.Errorf("SendTest = %v, want ErrNoFile", err)
+	}
+	o, err := w.svc.Overview()
+	if err != nil || o.HasFile || o.Check.Preview == nil || o.Check.Errors == nil {
+		t.Errorf("Overview = %+v, %v; want no file and empty lists", o, err)
+	}
+}
+
+func TestService_SaveFailureKeepsState(t *testing.T) {
+	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+	w.store.err = errors.New("disk full")
+	if err := w.svc.SetEnabled(true); !errors.Is(err, w.store.err) {
+		t.Fatalf("SetEnabled = %v, want the save error", err)
+	}
+	if w.sched.beat != nil || w.svc.prefs.Enabled {
+		t.Fatal("reminders turned on although the setting was not saved")
+	}
+}
+
+func TestService_NoFolder(t *testing.T) {
+	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+	w.svc.client.dir = ""
+	if _, err := w.svc.Overview(); !errors.Is(err, errNoDir) {
+		t.Fatalf("Overview = %v, want errNoDir", err)
+	}
+}
+
+func TestMainWiring(t *testing.T) {
+	src, err := os.ReadFile("../../main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"reminders.NewService(remindersDir, settingsFile, mgr)",
+		"application.NewServiceWithOptions(remindersSvc, diag.ServiceOptions)",
+	} {
+		if !strings.Contains(string(src), want) {
+			t.Errorf("main.go no longer contains %q", want)
+		}
+	}
+}

@@ -15,6 +15,7 @@ import (
 
 	"github.com/haohow123/beanfun-launcher/internal/alertsound"
 	"github.com/haohow123/beanfun-launcher/internal/deelevate"
+	"github.com/haohow123/beanfun-launcher/internal/reminders"
 )
 
 var asUserFn = deelevate.Do
@@ -55,6 +56,7 @@ type Settings struct {
 	GameExePath string            `json:"gameExePath,omitempty"`
 	LoginNames  map[string]string `json:"loginNames,omitempty"`
 	Appearance  string            `json:"appearance,omitempty"`
+	Reminders   reminders.Prefs   `json:"reminders,omitzero"`
 }
 
 const (
@@ -345,5 +347,20 @@ func (f *File) SaveAppearance(a string) error {
 		return err
 	}
 	s.Appearance = a
+	return f.saveLocked(s)
+}
+
+func (f *File) LoadReminders() reminders.Prefs {
+	return f.Load().Reminders
+}
+
+func (f *File) SaveReminders(p reminders.Prefs) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	s, err := f.loadForWriteLocked()
+	if err != nil {
+		return err
+	}
+	s.Reminders = p
 	return f.saveLocked(s)
 }

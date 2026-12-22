@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/haohow123/beanfun-launcher/internal/alertsound"
+	"github.com/haohow123/beanfun-launcher/internal/reminders"
 )
 
 const goodSettingsJSON = `{"alertSound":{"selected":{"kind":"builtin","name":"Alarm01.wav"},"custom":["/u/a.wav"]},"gameExePath":"/g/MapleStory.exe","loginNames":{"acc1":"Main"}}`
@@ -31,6 +32,17 @@ func saveCases() []saveCase {
 			want: func() Settings {
 				s := Defaults()
 				s.AlertSound = alertsound.Prefs{Selected: alertsound.Sound{Kind: alertsound.KindNone}}
+				return s
+			},
+		},
+		{
+			name: "SaveReminders",
+			save: func(f *File) error {
+				return f.SaveReminders(reminders.Prefs{Enabled: true, MidnightDone: "2026-12-22"})
+			},
+			want: func() Settings {
+				s := Defaults()
+				s.Reminders = reminders.Prefs{Enabled: true, MidnightDone: "2026-12-22"}
 				return s
 			},
 		},

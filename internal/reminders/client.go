@@ -123,7 +123,22 @@ func (c *Client) Check(ctx context.Context, config string) (CheckResult, error) 
 	if err != nil {
 		return CheckResult{}, err
 	}
-	return r, nil
+	return r.withLists(), nil
+}
+
+func (r CheckResult) withLists() CheckResult {
+	r.Errors = orEmpty(r.Errors)
+	r.Times = orEmpty(r.Times)
+	r.Events = orEmpty(r.Events)
+	r.Preview = orEmpty(r.Preview)
+	return r
+}
+
+func orEmpty[T any](s []T) []T {
+	if s == nil {
+		return []T{}
+	}
+	return s
 }
 
 func (c *Client) WriteSnapshot(ctx context.Context, config, snapshot string) (ApplyResult, error) {
@@ -168,7 +183,7 @@ func (c *Client) SendTest(ctx context.Context, snapshot string) (TestResult, err
 
 func (c *Client) Send(ctx context.Context, snapshot string, at time.Time) error {
 	res, err := c.script(ctx, sendTimeout, sendScript,
-		"-ConfigPath", snapshot, "-LogPath", c.logPath(), "-Time", at.Format("15:04"), "-Date", at.Format("2006-01-02"))
+		"-ConfigPath", snapshot, "-LogPath", c.logPath(), "-Time", at.Format(clockFmt), "-Date", at.Format(dayFmt))
 	if err != nil {
 		return err
 	}
