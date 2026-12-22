@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/haohow123/beanfun-launcher/internal/deelevate"
@@ -110,11 +111,11 @@ func TestRetireOwnTasks(t *testing.T) {
 	}{
 		{
 			name: "the launcher's", before: Prefs{TasksVersion: "x"}, details: own,
-			wantTasks: removal, want: Prefs{Enabled: true, MidnightDone: today, TasksRemoved: 2},
+			wantTasks: removal, want: Prefs{Channel: ChannelWindows, MidnightDone: today, TasksRemoved: 2},
 		},
 		{
-			name: "the launcher's, already sending", before: Prefs{Enabled: true, MidnightDone: "2026-12-21", TasksVersion: "x"}, details: own,
-			wantTasks: removal, want: Prefs{Enabled: true, MidnightDone: today, TasksRemoved: 2},
+			name: "the launcher's, already sending", before: Prefs{Channel: ChannelWindows, MidnightDone: "2026-12-21", TasksVersion: "x"}, details: own,
+			wantTasks: removal, want: Prefs{Channel: ChannelWindows, MidnightDone: today, TasksRemoved: 2},
 		},
 		{
 			name: "the launcher's, no file", before: Prefs{TasksVersion: "x"}, details: own, noFile: true,
@@ -127,7 +128,7 @@ func TestRetireOwnTasks(t *testing.T) {
 		{
 			name: "removal reports a failure but nothing is left", before: Prefs{TasksVersion: "x"}, details: own,
 			onTasks:   func(w *world) string { w.details = ""; return failed(w) },
-			wantTasks: removal, want: Prefs{Enabled: true, MidnightDone: today, TasksRemoved: 2},
+			wantTasks: removal, want: Prefs{Channel: ChannelWindows, MidnightDone: today, TasksRemoved: 2},
 		},
 		{
 			name: "mixed with tasks from elsewhere", before: Prefs{TasksVersion: "x"}, details: mixedDetails,
@@ -137,11 +138,11 @@ func TestRetireOwnTasks(t *testing.T) {
 		},
 		{
 			name: "a removal cut short", before: Prefs{TasksVersion: "x", TasksChange: "remove"}, details: none,
-			want: Prefs{Enabled: true, MidnightDone: today},
+			want: Prefs{Channel: ChannelWindows, MidnightDone: today},
 		},
 		{
 			name: "an install cut short", before: Prefs{TasksChange: "install"}, details: none,
-			want: Prefs{Enabled: true, MidnightDone: today},
+			want: Prefs{Channel: ChannelWindows, MidnightDone: today},
 		},
 		{
 			name: "Windows does not answer", before: Prefs{TasksVersion: "x"}, details: own, statusErr: true,
@@ -171,13 +172,13 @@ func TestRetireOwnTasks(t *testing.T) {
 			if got := w.svc.State().TasksRemoved; got != tt.want.TasksRemoved {
 				t.Errorf("State says %d tasks removed, want %d", got, tt.want.TasksRemoved)
 			}
-			if (w.sched.beat != nil) != tt.want.Enabled {
-				t.Errorf("sending = %v, want %v", w.sched.beat != nil, tt.want.Enabled)
+			if (w.sched.beat != nil) != (tt.want.Channel != ChannelOff) {
+				t.Errorf("sending = %v, want %v", w.sched.beat != nil, (tt.want.Channel != ChannelOff))
 			}
 			if changes != 1 {
 				t.Errorf("told the UI %d times, want 1", changes)
 			}
-			if tt.want.Enabled {
+			if tt.want.Channel != ChannelOff {
 				w.beatAt(t, today+" 12:01:00")
 				w.wantSends(t)
 			}
@@ -254,15 +255,18 @@ func TestRetireOwnTasks_DeletesTheCopyOfTasksTheUserDeleted(t *testing.T) {
 func TestRetireOwnTasks_KeepsTheUsersOffPressedMeanwhile(t *testing.T) {
 	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
 	w.details = w.ownDetails("20-00")
-	w.svc.prefs = Prefs{Enabled: true, TasksVersion: "x"}
+	w.svc.prefs = Prefs{Channel: ChannelWindows, TasksVersion: "x"}
+	var background sync.WaitGroup
 	w.onTasks = func() string {
-		if err := w.svc.SetEnabled(false); err != nil {
+		w.svc.spawn = func(f func()) { background.Go(f) }
+		if err := w.svc.SetChannel(ChannelOff); err != nil {
 			t.Error(err)
 		}
 		return ""
 	}
 	w.svc.resume()
-	if got := w.store.prefs; got.Enabled || got.TasksRemoved != 2 || w.sched.beat != nil {
+	background.Wait()
+	if got := w.store.prefs; got.Channel != ChannelOff || got.TasksRemoved != 2 || w.sched.beat != nil {
 		t.Errorf("prefs = %+v, sending = %v; want the tasks removed and reminders off", got, w.sched.beat != nil)
 	}
 }
@@ -270,7 +274,7 @@ func TestRetireOwnTasks_KeepsTheUsersOffPressedMeanwhile(t *testing.T) {
 func TestRetireOwnTasks_NothingIsSentBeforeItEnds(t *testing.T) {
 	w := newWorld(t, "2026-12-22 12:00:00", `["00:00"]`)
 	w.details = w.ownDetails("00-00")
-	w.svc.prefs = Prefs{Enabled: true, MidnightDone: "2026-12-21", TasksVersion: "x"}
+	w.svc.prefs = Prefs{Channel: ChannelWindows, MidnightDone: "2026-12-21", TasksVersion: "x"}
 	w.onTasks = func() string {
 		if w.sched.beat != nil {
 			t.Error("the launcher looks for reminders to send while the old tasks are being removed")

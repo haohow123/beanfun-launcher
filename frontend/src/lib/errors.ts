@@ -32,9 +32,13 @@ export const FRIENDLY: ReadonlyArray<readonly [string, string]> = [
   ["reminders: script gave no usable result", "提醒腳本沒有正常執行，請再試一次"],
   ["reminders: could not download the preset", "下載不到最新的預設清單，請確認網路後再試一次"],
   ["reminders: another file was applied during the download", "下載時設定檔已經換過，這次沒有套用預設清單"],
-  ["reminders: could not read the webhook in use", "讀不到目前設定檔裡的 Discord 設定，請重新選擇設定檔後再試一次"],
+  ["reminders: could not parse the list", "launcher 讀不懂這份設定檔，請到 reminders 網頁重新下載後再選一次"],
+  ["reminders: could not read the chosen file", "讀不到這個檔案，請確認檔案還在，再選一次"],
+  ["reminders: read the Discord settings", "讀不到存好的 Discord 設定，請再試一次"],
+  ["reminders: read the list", "讀不到目前的設定檔，請再試一次"],
   ["reminders: no file chosen", "還沒選擇設定檔"],
-  ["reminders: turned off", "提醒已關閉，開啟後才能發到 Discord"],
+  ["reminders: turned off", "提醒已關閉，選好發送方式後才能測試"],
+  ["reminders: no webhook set", "還沒填 Discord 的 webhook"],
   ["only supported on Windows", "此平台不支援啟動遊戲"],
 ]
 

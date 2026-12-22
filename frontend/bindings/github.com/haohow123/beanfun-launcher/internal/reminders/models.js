@@ -16,6 +16,7 @@ export const Channel = {
      */
     $zero: "",
 
+    ChannelOff: "",
     ChannelDiscord: "discord",
     ChannelWindows: "windows",
 };
@@ -110,6 +111,45 @@ export class CheckResult {
     }
 }
 
+export class Chosen {
+    /**
+     * Creates a new Chosen instance.
+     * @param {Partial<Chosen>} [$$source = {}] - The source object to create the Chosen.
+     */
+    constructor($$source = {}) {
+        if (!("check" in $$source)) {
+            /**
+             * @member
+             * @type {CheckResult}
+             */
+            this["check"] = (new CheckResult());
+        }
+        if (!("webhookTaken" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["webhookTaken"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Chosen instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {Chosen}
+     */
+    static createFrom($$source = {}) {
+        const $$createField0_0 = $$createType7;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("check" in $$parsedSource) {
+            $$parsedSource["check"] = $$createField0_0($$parsedSource["check"]);
+        }
+        return new Chosen(/** @type {Partial<Chosen>} */($$parsedSource));
+    }
+}
+
 export class Counts {
     /**
      * Creates a new Counts instance.
@@ -142,6 +182,41 @@ export class Counts {
     static createFrom($$source = {}) {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new Counts(/** @type {Partial<Counts>} */($$parsedSource));
+    }
+}
+
+export class Discord {
+    /**
+     * Creates a new Discord instance.
+     * @param {Partial<Discord>} [$$source = {}] - The source object to create the Discord.
+     */
+    constructor($$source = {}) {
+        if (!("webhook" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["webhook"] = "";
+        }
+        if (!("role" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["role"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Discord instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {Discord}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Discord(/** @type {Partial<Discord>} */($$parsedSource));
     }
 }
 
@@ -182,7 +257,7 @@ export class Event {
      * @returns {Event}
      */
     static createFrom($$source = {}) {
-        const $$createField2_0 = $$createType8;
+        const $$createField2_0 = $$createType9;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("dates" in $$parsedSource) {
             $$parsedSource["dates"] = $$createField2_0($$parsedSource["dates"]);
@@ -256,8 +331,8 @@ export class Overview {
      * @returns {Overview}
      */
     static createFrom($$source = {}) {
-        const $$createField0_0 = $$createType9;
-        const $$createField1_0 = $$createType10;
+        const $$createField0_0 = $$createType10;
+        const $$createField1_0 = $$createType7;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tasks" in $$parsedSource) {
             $$parsedSource["tasks"] = $$createField0_0($$parsedSource["tasks"]);
@@ -349,12 +424,19 @@ export class State {
              */
             this["hasFile"] = false;
         }
-        if (!("enabled" in $$source)) {
+        if (!("channel" in $$source)) {
+            /**
+             * @member
+             * @type {Channel}
+             */
+            this["channel"] = Channel.$zero;
+        }
+        if (!("hasWebhook" in $$source)) {
             /**
              * @member
              * @type {boolean}
              */
-            this["enabled"] = false;
+            this["hasWebhook"] = false;
         }
         if (!("tasksRemoved" in $$source)) {
             /**
@@ -524,7 +606,7 @@ const $$createType3 = PreviewEntry.createFrom;
 const $$createType4 = $Create.Array($$createType3);
 const $$createType5 = Counts.createFrom;
 const $$createType6 = $Create.Nullable($$createType5);
-const $$createType7 = EventDate.createFrom;
-const $$createType8 = $Create.Array($$createType7);
-const $$createType9 = Tasks.createFrom;
-const $$createType10 = CheckResult.createFrom;
+const $$createType7 = CheckResult.createFrom;
+const $$createType8 = EventDate.createFrom;
+const $$createType9 = $Create.Array($$createType8);
+const $$createType10 = Tasks.createFrom;

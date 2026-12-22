@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest"
 
 import { Channel, CheckResult, Counts, Event, EventDate, PreviewEntry, PreviewKind, State, TestResult } from "@bindings/reminders"
-import { cardSummary, dayLabel, dayOf, dayTag, fileSummary, testFailureText } from "@/lib/reminders"
+import { cardSummary as summarize, dayLabel, dayOf, dayTag, fileSummary, testFailureText } from "@/lib/reminders"
+
+function cardSummary(result: CheckResult, at: number, channel = Channel.ChannelDiscord) {
+  return summarize(result, channel, at)
+}
 
 const noon = new Date(2026, 11, 14, 12, 0).getTime()
 
@@ -61,30 +65,24 @@ describe("首頁卡片的文字", () => {
 
   it("今天的活動時間已過，改說下一個", () => {
     const got = cardSummary(check({ preview: [tasks("2026-12-15", "a", "b")], events: [event("Happy Day", "10:00", "2026-12-14", "2026-12-21")] }), noon)
-    expect(got).toEqual({ title: "今天的提醒都發完了", detail: "下一個：明天 00:00 待辦投票（2 項）" })
+    expect(got).toEqual({ title: "今天沒有提醒了", detail: "下一個：明天 00:00 待辦投票（2 項）" })
   })
 
   it("沒有 webhook 時不說投票，後天以後寫日期", () => {
-    const got = cardSummary(check({ channel: Channel.ChannelWindows, preview: [tasks("2026-12-17", "a")] }), noon)
+    const got = cardSummary(check({ preview: [tasks("2026-12-17", "a")] }), noon, Channel.ChannelWindows)
     expect(got.detail).toBe("下一個：12/17（四） 00:00 待辦（1 項）")
   })
 
   it("這週都沒有", () => {
-    expect(cardSummary(check({}), noon).title).toBe("接下來 7 天沒有會發的提醒")
+    expect(cardSummary(check({}), noon).title).toBe("接下來 7 天沒有提醒")
   })
 })
 
 describe("設定檔摘要", () => {
   const state = new State({ hasFile: true, chosenOn: "2026-12-14" })
 
-  it("有總數、管道和選取日期", () => {
-    expect(fileSummary(state, check({ counts: new Counts({ items: 12, events: 2 }) })).join("・")).toBe("12 個提醒・2 個活動・發到 Discord・12/14 選取")
-  })
-
-  it("沒有 webhook", () => {
-    expect(fileSummary(state, check({ channel: Channel.ChannelWindows, counts: new Counts({ items: 1 }) })).join("・")).toBe(
-      "1 個提醒・0 個活動・跳 Windows 通知・12/14 選取",
-    )
+  it("有總數和選取日期", () => {
+    expect(fileSummary(state, check({ counts: new Counts({ items: 12, events: 2 }) })).join("・")).toBe("12 個提醒・2 個活動・12/14 選取")
   })
 
   it("還沒讀到檢查結果時只寫選取日期", () => {

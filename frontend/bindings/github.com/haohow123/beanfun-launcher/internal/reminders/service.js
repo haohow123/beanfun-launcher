@@ -12,11 +12,20 @@ import * as $models from "./models.js";
 
 /**
  * @param {string} path
- * @returns {$CancellablePromise<$models.CheckResult>}
+ * @returns {$CancellablePromise<$models.Chosen>}
  */
 export function Choose(path) {
     return $Call.ByID(2819751167, path).then(/** @type {($result: any) => any} */(($result) => {
         return $$createType0($result);
+    }));
+}
+
+/**
+ * @returns {$CancellablePromise<$models.Discord>}
+ */
+export function Discord() {
+    return $Call.ByID(1458942554).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType1($result);
     }));
 }
 
@@ -47,7 +56,18 @@ export function OpenEditor() {
  */
 export function Overview() {
     return $Call.ByID(2613397829).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType1($result);
+        return $$createType2($result);
+    }));
+}
+
+/**
+ * @param {string} webhook
+ * @param {string} role
+ * @returns {$CancellablePromise<string[]>}
+ */
+export function SaveDiscord(webhook, role) {
+    return $Call.ByID(659851745, webhook, role).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType3($result);
     }));
 }
 
@@ -56,7 +76,7 @@ export function Overview() {
  */
 export function SendTest() {
     return $Call.ByID(1866099320).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType2($result);
+        return $$createType4($result);
     }));
 }
 
@@ -69,11 +89,11 @@ export function SetCardHidden(hidden) {
 }
 
 /**
- * @param {boolean} on
+ * @param {$models.Channel} to
  * @returns {$CancellablePromise<void>}
  */
-export function SetEnabled(on) {
-    return $Call.ByID(291935035, on);
+export function SetChannel(to) {
+    return $Call.ByID(2928165225, to);
 }
 
 /**
@@ -81,7 +101,7 @@ export function SetEnabled(on) {
  */
 export function State() {
     return $Call.ByID(2629896187).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType3($result);
+        return $$createType5($result);
     }));
 }
 
@@ -90,12 +110,15 @@ export function State() {
  */
 export function UsePreset() {
     return $Call.ByID(1486101138).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType0($result);
+        return $$createType6($result);
     }));
 }
 
 // Private type creation functions
-const $$createType0 = $models.CheckResult.createFrom;
-const $$createType1 = $models.Overview.createFrom;
-const $$createType2 = $models.TestResult.createFrom;
-const $$createType3 = $models.State.createFrom;
+const $$createType0 = $models.Chosen.createFrom;
+const $$createType1 = $models.Discord.createFrom;
+const $$createType2 = $models.Overview.createFrom;
+const $$createType3 = $Create.Array($Create.Any);
+const $$createType4 = $models.TestResult.createFrom;
+const $$createType5 = $models.State.createFrom;
+const $$createType6 = $models.CheckResult.createFrom;

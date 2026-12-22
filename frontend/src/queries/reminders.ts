@@ -2,12 +2,14 @@ import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tansta
 import { Events } from "@wailsio/runtime"
 import { useEffect } from "react"
 
-import { Service as RemindersService } from "@bindings/reminders"
+import { type Channel, Service as RemindersService } from "@bindings/reminders"
 import { settingsStatusQueryKey } from "@/queries/settings"
 
 export const remindersStateQueryKey = ["reminders", "state"] as const
 
 export const remindersOverviewQueryKey = ["reminders", "overview"] as const
+
+const discordQueryKey = ["reminders", "discord"] as const
 
 export const REMINDERS_CHANGED_EVENT = "reminders:changed"
 
@@ -28,6 +30,10 @@ export function useRemindersOverviewQuery() {
     staleTime: OVERVIEW_FRESH_MS,
     enabled: state.data?.hasFile === true,
   })
+}
+
+export function useDiscordQuery(enabled: boolean) {
+  return useQuery({ queryKey: discordQueryKey, queryFn: () => RemindersService.Discord(), enabled })
 }
 
 export function refreshOnOpen(qc: QueryClient) {
@@ -62,7 +68,7 @@ export function useChooseRemindersMutation() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (path: string) => RemindersService.Choose(path),
-    onSettled: () => refreshStateAndOverview(qc),
+    onSettled: () => Promise.all([refreshStateAndOverview(qc), qc.invalidateQueries({ queryKey: discordQueryKey })]),
   })
 }
 
@@ -75,11 +81,19 @@ export function useUsePresetMutation() {
   })
 }
 
-export function useSetRemindersEnabledMutation() {
+export function useSetReminderChannelMutation() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (on: boolean) => RemindersService.SetEnabled(on),
+    mutationFn: (channel: Channel) => RemindersService.SetChannel(channel),
     onSettled: () => refreshState(qc),
+  })
+}
+
+export function useSaveDiscordMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ webhook, role }: { webhook: string; role: string }) => RemindersService.SaveDiscord(webhook, role),
+    onSettled: () => Promise.all([refreshState(qc), qc.invalidateQueries({ queryKey: discordQueryKey })]),
   })
 }
 

@@ -1,20 +1,20 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { Dialogs } from "@wailsio/runtime"
 import { ChevronRight, TriangleAlert } from "lucide-react"
-import { useId, useState } from "react"
+import { useState } from "react"
 
-import { Channel, type CheckResult, type Overview, type State } from "@bindings/reminders"
+import { type Overview, type State } from "@bindings/reminders"
 import { LoadError } from "@/components/LoadError"
 import { OpenEditorButton, OpenEditorError, OpenEditorLink } from "@/components/reminders/OpenEditor"
 import { type Preset, PresetOutcome, UpdatePresetButton, UsePresetButton } from "@/components/reminders/Preset"
 import { ReminderNotice, ReminderProblems } from "@/components/reminders/ReminderNotice"
+import { headingClass, SendingSection } from "@/components/reminders/SendingSection"
 import { useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { SettingsSection } from "@/components/settings/SettingsSection"
 import { StaleHint } from "@/components/StaleHint"
 import { Button } from "@/components/ui/button"
 import { friendlyError, isDialogCancelled } from "@/lib/errors"
-import { fileSummary, isFileMissing, MISSING_FILE_TEXT, remindersValue, testFailureText } from "@/lib/reminders"
-import { cn } from "@/lib/utils"
+import { fileSummary, isFileMissing, listName, MISSING_FILE_TEXT, remindersValue } from "@/lib/reminders"
 import {
   noteRemindersDialogCancelled,
   refreshOnOpen,
@@ -23,11 +23,8 @@ import {
   useRemindersOverviewQuery,
   useRemindersStateQuery,
   useSendTestReminderMutation,
-  useSetRemindersEnabledMutation,
   useUsePresetMutation,
 } from "@/queries/reminders"
-
-const headingClass = "text-xs font-semibold text-muted-foreground"
 
 function useChooseFile(onChosen: () => void) {
   const choose = useChooseRemindersMutation()
@@ -68,8 +65,9 @@ function useChooseFile(onChosen: () => void) {
     },
     isBusy: isPicking || choose.isPending,
     isChecking: choose.isPending,
-    isApplied: !choose.isPending && choose.data?.ok === true,
-    refused: !choose.isPending && choose.data?.ok === false ? choose.data.errors : undefined,
+    isApplied: !choose.isPending && choose.data?.check.ok === true,
+    isWebhookTaken: !choose.isPending && choose.data?.webhookTaken === true,
+    refused: !choose.isPending && choose.data?.check.ok === false ? choose.data.check.errors : undefined,
     error: pickError ?? (choose.isPending ? undefined : choose.error),
   }
 }
@@ -104,7 +102,7 @@ function NoFile({ isMissing, file, editor, preset, onUsePreset }: FileProps & { 
         </ReminderNotice>
       )}
       <p className="text-xs text-pretty text-muted-foreground">
-        按「使用預設清單」就能看接下來 7 天。要收到通知，再打開下面的「發送提醒」。想發到 Discord 或自己改內容，到 reminders 網頁設定並下載，再選擇那個檔案。
+        按「使用預設清單」就能看接下來 7 天。要收到通知，再到下面的「提醒」選擇發送方式。要自己改內容，到 reminders 網頁設定並下載，再選擇那個檔案。
       </p>
       <div className="flex flex-wrap gap-2">
         <UsePresetButton preset={preset} disabled={isBusy} onUse={onUsePreset} />
@@ -132,7 +130,7 @@ function CurrentFile({ state, overview, file, editor, preset, onUsePreset }: Fil
   return (
     <>
       <div className="flex flex-col">
-        <span className="text-sm break-words">{state.preset ? "預設清單" : state.fileName || "reminders.json"}</span>
+        <span className="text-sm break-words">{listName(state)}</span>
         <span className="text-xs text-pretty text-muted-foreground">
           {fileSummary(state, check).map((part, index, parts) => (
             <span key={part} className="inline-block">
@@ -164,118 +162,8 @@ function CurrentFile({ state, overview, file, editor, preset, onUsePreset }: Fil
         </ReminderProblems>
       )}
       <PresetOutcome preset={preset} hasFile />
-      <p className="text-xs text-pretty text-muted-foreground">
-        {check?.channel === Channel.ChannelWindows
-          ? "想發到 Discord 或自己改內容，到 reminders 網頁設定並下載，再回來重新選擇。之後更新行事曆，Discord 設定會保留。"
-          : "要改提醒或活動，到 reminders 網頁修改並下載，再回來重新選擇才會生效。"}
-      </p>
-      {check?.channel === Channel.ChannelDiscord && (
-        <p className="flex items-start gap-1 text-xs text-warning">
-          <TriangleAlert className="mt-px size-3.5 shrink-0" />
-          檔案裡有 webhook 網址，不要傳給別人。
-        </p>
-      )}
+      <p className="text-xs text-pretty text-muted-foreground">要改提醒或活動，到 reminders 網頁修改並下載，再回來重新選擇才會生效。</p>
     </>
-  )
-}
-
-function sendingHint(enabled: boolean, state: State): string {
-  if (!enabled) return "不會發任何提醒，接下來 7 天照樣看得到。"
-  if (isFileMissing(state)) return "重新選擇設定檔後才會發送。"
-  return "launcher 開著時才發，關掉的期間不會發。"
-}
-
-function SendingSection({ state, overview, test }: { state: State; overview: Overview | undefined; test: TestMutation }) {
-  const setEnabled = useSetRemindersEnabledMutation()
-  const switchId = useId()
-  const hintId = useId()
-  const elsewhereId = useId()
-  const elsewhere = overview?.tasks.count ?? 0
-  const enabled = setEnabled.isPending ? setEnabled.variables : state.enabled
-  const canSwitch = state.hasFile || state.enabled
-  return (
-    <section className="flex flex-col gap-3 border-t pt-3">
-      <h3 className={headingClass}>提醒</h3>
-      <div className="relative flex items-center gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <label htmlFor={switchId} className={cn("text-sm font-medium after:absolute after:inset-0", canSwitch && "cursor-pointer")}>
-            發送提醒
-          </label>
-          <span id={hintId} className="text-xs text-pretty text-muted-foreground">
-            {sendingHint(enabled, state)}
-          </span>
-        </div>
-        <input
-          id={switchId}
-          type="checkbox"
-          role="switch"
-          aria-describedby={elsewhere > 0 ? `${hintId} ${elsewhereId}` : hintId}
-          checked={enabled}
-          aria-checked={enabled}
-          disabled={!canSwitch}
-          onChange={(event) => setEnabled.mutate(event.target.checked)}
-          className="switch disabled:opacity-50"
-        />
-      </div>
-      {elsewhere > 0 && (
-        <p id={elsewhereId} className="text-xs text-pretty text-warning">
-          這台電腦另有 {elsewhere} 個提醒排程在發，launcher 不另外發，避免重複。
-        </p>
-      )}
-      {setEnabled.isError && (
-        <p role="alert" className="text-xs text-destructive">
-          {friendlyError(setEnabled.error)}
-        </p>
-      )}
-      <TestRow state={state} overview={overview} test={test} />
-    </section>
-  )
-}
-
-type TestMutation = ReturnType<typeof useSendTestReminderMutation>
-
-function testOutcome(test: TestMutation): { text: string; className: string } {
-  if (test.isPending) return { text: "送出中…最多等 30 秒。", className: "text-muted-foreground" }
-  if (test.isError) return { text: friendlyError(test.error), className: "text-destructive" }
-  if (!test.data) return { text: "", className: "" }
-  if (!test.data.ok) return { text: testFailureText(test.data), className: "text-destructive" }
-  if (test.data.channel === Channel.ChannelDiscord) return { text: "已送出。到 Discord 頻道確認有沒有收到。", className: "text-success" }
-  return { text: "已送出。右下角應該會跳出通知；沒看到的話，檢查 Windows 的通知設定和專注模式。", className: "text-success" }
-}
-
-function testHint(state: State, check: CheckResult | undefined): string {
-  if (!state.hasFile) return "先使用預設清單或選擇設定檔"
-  if (!check) return ""
-  if (!check.ok) return "設定檔沒有問題後才能測試"
-  if (check.channel === Channel.ChannelWindows) return "在這台電腦跳 Windows 通知"
-  if (!state.enabled) return "開啟「發送提醒」後才能測試"
-  return "會發到 Discord 頻道，頻道裡的人都看得到"
-}
-
-function TestRow({ state, overview, test }: { state: State; overview: Overview | undefined; test: TestMutation }) {
-  const isWindows = overview?.check.channel === Channel.ChannelWindows
-  const isReady = state.hasFile && overview?.check.ok === true && (isWindows || state.enabled)
-  const outcome = testOutcome(test)
-  const idleLabel = isWindows ? "跳一則測試通知" : "發送測試訊息"
-  return (
-    <div className="flex flex-col border-t border-dashed pt-3">
-      <div className="flex items-center gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          focusableWhenDisabled={test.isPending}
-          disabled={!isReady || test.isPending}
-          className="data-disabled:opacity-50"
-          onClick={() => test.mutate()}
-        >
-          {test.isPending ? "送出中…" : idleLabel}
-        </Button>
-        <span className="min-w-0 text-xs text-muted-foreground">{testHint(state, overview?.check)}</span>
-      </div>
-      <p aria-live="polite" className={cn("text-xs text-pretty not-empty:mt-2", outcome.className)}>
-        {outcome.text}
-      </p>
-    </div>
   )
 }
 
@@ -319,6 +207,9 @@ function RemindersContent() {
           <NoFile isMissing={isFileMissing(state.data)} file={file} editor={editor} preset={preset} onUsePreset={applyPreset} />
         )}
         {overview.isLoadingError && <LoadError size="sm" subject="提醒設定" error={overview.error} onRetry={retry} isRetrying={overview.isFetching} />}
+        <p aria-live="polite" className="text-xs text-success">
+          {file.isWebhookTaken ? "檔案裡的 webhook 已填入 Discord 設定" : ""}
+        </p>
         <span className="sr-only" aria-live="polite">
           {file.isApplied ? "已套用新的設定檔" : ""}
           {preset.isSuccess && preset.data.ok ? "已套用最新的預設清單" : ""}

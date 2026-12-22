@@ -2,13 +2,11 @@ package reminders
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -66,47 +64,6 @@ func TestDownloadPreset(t *testing.T) {
 	}
 }
 
-func TestWithDestinationOf(t *testing.T) {
-	tests := []struct {
-		name, preset, current, want string
-		err                         error
-	}{
-		{"nothing in use", samplePreset, "", samplePreset, nil},
-		{"keeps webhook and role only", samplePreset, `{"webhook":"mine","role":"1","remind":["09:00"],"items":[{"name":"old"}],"events":[{"name":"old"}]}`,
-			`{"webhook":"mine","role":"1","remind":["20:00"],"items":[{"name":"new"}],"events":[]}`, nil},
-		{"no webhook in use", samplePreset, `{"items":[]}`, samplePreset, nil},
-		{"any case and a byte order mark", samplePreset, "\ufeff" + `{"Webhook":"mine","items":[]}`,
-			`{"Webhook":"mine","remind":["20:00"],"items":[{"name":"new"}],"events":[]}`, nil},
-		{"never takes a destination from the download", `{"webhook":"theirs","Role":"9","items":[]}`, `{"items":[]}`, `{"items":[]}`, nil},
-		{"own webhook wins", `{"WEBHOOK":"theirs","items":[]}`, `{"webhook":"mine"}`, `{"webhook":"mine","items":[]}`, nil},
-		{"download is not JSON", `<html>`, "", "", ErrPresetDownload},
-		{"download is null", `null`, "", "", ErrPresetDownload},
-		{"file in use is broken", samplePreset, `{"webhook":`, "", ErrKeepWebhook},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			var current []byte
-			if tc.current != "" {
-				current = []byte(tc.current)
-			}
-			got, err := withDestinationOf([]byte(tc.preset), current)
-			if !errors.Is(err, tc.err) {
-				t.Fatalf("err = %v, want %v", err, tc.err)
-			}
-			if tc.err != nil {
-				return
-			}
-			var gotValue, wantValue any
-			if json.Unmarshal(got, &gotValue) != nil || json.Unmarshal([]byte(tc.want), &wantValue) != nil {
-				t.Fatalf("not JSON: %s", got)
-			}
-			if !reflect.DeepEqual(gotValue, wantValue) {
-				t.Fatalf("got %s, want %s", got, tc.want)
-			}
-		})
-	}
-}
-
 func presetWorld(t *testing.T) (*world, *string) {
 	t.Helper()
 	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
@@ -127,26 +84,24 @@ func presetWorld(t *testing.T) (*world, *string) {
 
 func (w *world) wantNoDownload(t *testing.T) {
 	t.Helper()
-	if _, err := os.Stat(filepath.Join(w.svc.client.dir, presetName)); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(w.svc.client.dir, stagedName)); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the downloaded copy is still there: %v", err)
 	}
 }
 
 func TestService_UsePreset(t *testing.T) {
 	w, applied := presetWorld(t)
-	if err := os.WriteFile(w.svc.snapshot(), []byte(`{"webhook":"mine","items":[]}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	w.save(t, ChannelDiscord, mine)
 	check, err := w.svc.UsePreset()
 	if err != nil || !check.OK {
 		t.Fatalf("UsePreset = %+v, %v", check, err)
 	}
-	if !strings.Contains(*applied, `"mine"`) || !strings.Contains(*applied, `"new"`) {
-		t.Errorf("applied %s, want the preset with the webhook in use", *applied)
+	if !strings.Contains(*applied, mine.Webhook) || !strings.Contains(*applied, `"new"`) {
+		t.Errorf("applied %s, want the preset with the saved webhook", *applied)
 	}
 	state := w.svc.State()
-	if !state.Preset || state.ChosenOn != "2026-12-22" || state.Enabled || !w.store.prefs.Preset {
-		t.Errorf("State = %+v, want the preset recorded and reminders still off", state)
+	if !state.Preset || state.ChosenOn != "2026-12-22" || state.Channel != ChannelDiscord || !w.store.prefs.Preset {
+		t.Errorf("State = %+v, want the preset recorded and the channel unchanged", state)
 	}
 	w.wantNoDownload(t)
 
@@ -159,18 +114,20 @@ func TestService_UsePreset(t *testing.T) {
 }
 
 func TestService_UsePresetFailuresKeepTheFile(t *testing.T) {
-	const mine = `{"webhook":"mine","items":[]}`
+	const mineList = `{"webhook":"mine","items":[]}`
 	offline := errors.New("offline")
 	tests := []struct {
 		name, snapshot string
 		arrange        func(*world)
 		err            error
 	}{
-		{"offline", mine, func(w *world) {
+		{"offline", mineList, func(w *world) {
 			w.svc.preset = func(context.Context) ([]byte, error) { return nil, offline }
 		}, offline},
-		{"refused by the scripts", mine, func(w *world) { w.refuse = true }, nil},
-		{"file in use is broken", `{"webhook":`, func(*world) {}, ErrKeepWebhook},
+		{"refused by the scripts", mineList, func(w *world) { w.refuse = true }, nil},
+		{"not a list", mineList, func(w *world) {
+			w.svc.preset = func(context.Context) ([]byte, error) { return []byte(`<html>`), nil }
+		}, ErrPresetDownload},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -213,18 +170,18 @@ func TestService_UsePresetYieldsToANewerFile(t *testing.T) {
 	}
 }
 
-func TestService_AppliedFileCountsEvenWhenTheCheckFails(t *testing.T) {
-	w, _ := presetWorld(t)
+func TestService_AFailedCheckAppliesNothing(t *testing.T) {
+	w, applied := presetWorld(t)
 	w.checkErr = errors.New("timeout")
-	check, err := w.svc.UsePreset()
-	if err != nil || !check.OK || !w.svc.State().Preset {
-		t.Fatalf("UsePreset = %+v, %v; want the applied list reported as applied", check, err)
+	if _, err := w.svc.UsePreset(); !errors.Is(err, w.checkErr) || *applied != "" || w.svc.State().Preset {
+		t.Fatalf("UsePreset = %v, applied %q; want the error and the list in use kept", err, *applied)
 	}
+	w.wantNoDownload(t)
 }
 
 func TestService_RemovesDownloadsLeftByACrash(t *testing.T) {
 	w, _ := presetWorld(t)
-	left := []string{presetName, presetName + "-123.tmp"}
+	left := []string{stagedName, stagedName + "-123.tmp", discordName + "-123.tmp", snapshotName + ".tmp"}
 	for _, name := range left {
 		if err := os.WriteFile(filepath.Join(w.svc.client.dir, name), []byte("{}"), 0o600); err != nil {
 			t.Fatal(err)

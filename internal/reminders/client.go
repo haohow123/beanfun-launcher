@@ -30,6 +30,7 @@ const EditorURL = "https://haohow123.github.io/windows-discord-reminders/"
 type Channel string
 
 const (
+	ChannelOff     Channel = ""
 	ChannelDiscord Channel = "discord"
 	ChannelWindows Channel = "windows"
 )

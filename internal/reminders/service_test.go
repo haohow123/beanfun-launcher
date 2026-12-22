@@ -112,7 +112,11 @@ func (w *world) run(ctx context.Context, _ string, args ...string) (deelevate.Re
 		}
 		return reply(`{"ok":true,"channel":"windows","times":` + w.times + `}`)
 	case slices.Contains(args, "-NoTasks"):
-		if err := os.WriteFile(argAfter(args, "-SnapshotPath"), []byte("{}"), 0o600); err != nil {
+		content, err := os.ReadFile(argAfter(args, "-ConfigPath"))
+		if err != nil {
+			return deelevate.Result{}, err
+		}
+		if err := os.WriteFile(argAfter(args, "-SnapshotPath"), content, 0o600); err != nil {
 			return deelevate.Result{}, err
 		}
 		return reply(`{"ok":true,"channel":"windows"}`)
@@ -200,8 +204,8 @@ func TestUntilNextMinute(t *testing.T) {
 
 func TestService_SendsWhileEnabled(t *testing.T) {
 	w := newWorld(t, "2026-12-22 19:58:30", `["00:00","20:00"]`)
-	if err := w.svc.SetEnabled(true); err != nil {
-		t.Fatalf("SetEnabled: %v", err)
+	if err := w.svc.SetChannel(ChannelWindows); err != nil {
+		t.Fatalf("SetChannel: %v", err)
 	}
 	w.beatAt(t, "2026-12-22 19:58:31")
 	w.beatAt(t, "2026-12-22 19:59:00")
@@ -212,20 +216,20 @@ func TestService_SendsWhileEnabled(t *testing.T) {
 	w.beatAt(t, "2026-12-23 00:00:00")
 	w.beatAt(t, "2026-12-23 00:01:00")
 	w.wantSends(t, "2026-12-22 20:00", "2026-12-23 00:00")
-	if w.store.prefs != (Prefs{Enabled: true, MidnightDone: "2026-12-23"}) {
+	if w.store.prefs != (Prefs{Channel: ChannelWindows, MidnightDone: "2026-12-23"}) {
 		t.Fatalf("saved prefs = %+v", w.store.prefs)
 	}
-	if err := w.svc.SetEnabled(false); err != nil {
-		t.Fatalf("SetEnabled(false): %v", err)
+	if err := w.svc.SetChannel(ChannelOff); err != nil {
+		t.Fatalf("SetChannel(ChannelOff): %v", err)
 	}
-	if w.sched.beat != nil || w.store.prefs.Enabled {
+	if w.sched.beat != nil || w.store.prefs.Channel != ChannelOff {
 		t.Fatal("reminders still running after being turned off")
 	}
 }
 
 func TestService_ResumeCatchesUpMidnightOnce(t *testing.T) {
 	w := newWorld(t, "2026-12-22 09:00:00", `["00:00"]`)
-	w.svc.prefs = Prefs{Enabled: true, MidnightDone: "2026-12-21"}
+	w.svc.prefs = Prefs{Channel: ChannelWindows, MidnightDone: "2026-12-21"}
 	w.svc.resume()
 	w.beatAt(t, "2026-12-22 09:00:01")
 	w.wantSends(t, "2026-12-22 00:00")
@@ -247,11 +251,11 @@ func TestService_ResumeStaysOff(t *testing.T) {
 
 func TestService_ChoosingAFileDoesNotSendItsMidnight(t *testing.T) {
 	w := newWorld(t, "2026-12-22 12:00:00", `["20:00"]`)
-	w.svc.prefs = Prefs{Enabled: true, MidnightDone: "2026-12-20"}
+	w.svc.prefs = Prefs{Channel: ChannelWindows, MidnightDone: "2026-12-20"}
 	w.svc.resume()
 	w.times = `["00:00","12:05"]`
 	got, err := w.svc.Choose(chosenFile(t))
-	if err != nil || !got.OK {
+	if err != nil || !got.Check.OK {
 		t.Fatalf("Choose = %+v, %v", got, err)
 	}
 	w.beatAt(t, "2026-12-22 12:04:00")
@@ -263,20 +267,20 @@ func TestService_ChoosingAFileDoesNotSendItsMidnight(t *testing.T) {
 func TestService_ScheduledTasksSendInstead(t *testing.T) {
 	w := newWorld(t, "2026-12-22 19:59:00", `["20:00"]`)
 	w.installed = true
-	if err := w.svc.SetEnabled(true); err != nil {
+	if err := w.svc.SetChannel(ChannelWindows); err != nil {
 		t.Fatal(err)
 	}
 	w.beatAt(t, "2026-12-22 20:00:00")
 	w.wantSends(t)
 	o, err := w.svc.Overview()
-	if err != nil || o.Tasks.Owner != TasksOther || w.svc.State() != (State{HasFile: true, Enabled: true}) {
+	if err != nil || o.Tasks.Owner != TasksOther || w.svc.State() != (State{HasFile: true, Channel: ChannelWindows}) {
 		t.Fatalf("Overview = %+v, %v", o, err)
 	}
 }
 
 func TestService_SkippingASendTellsTheUI(t *testing.T) {
 	w := newWorld(t, "2026-12-22 19:59:00", `["20:00"]`)
-	if err := w.svc.SetEnabled(true); err != nil {
+	if err := w.svc.SetChannel(ChannelWindows); err != nil {
 		t.Fatal(err)
 	}
 	w.beatAt(t, "2026-12-22 19:59:01")
@@ -293,13 +297,13 @@ func TestService_SkippingASendTellsTheUI(t *testing.T) {
 func TestService_TurningOffStopsASendUnderWay(t *testing.T) {
 	turnOff := func(t *testing.T, w *world) {
 		t.Helper()
-		if err := w.svc.SetEnabled(false); err != nil {
+		if err := w.svc.SetChannel(ChannelOff); err != nil {
 			t.Fatal(err)
 		}
 	}
 	t.Run("before the script starts", func(t *testing.T) {
 		w := newWorld(t, "2026-12-22 19:59:00", `["20:00"]`)
-		if err := w.svc.SetEnabled(true); err != nil {
+		if err := w.svc.SetChannel(ChannelWindows); err != nil {
 			t.Fatal(err)
 		}
 		w.onStatus = func() { turnOff(t, w) }
@@ -308,7 +312,7 @@ func TestService_TurningOffStopsASendUnderWay(t *testing.T) {
 	})
 	t.Run("while the script runs", func(t *testing.T) {
 		w := newWorld(t, "2026-12-22 19:59:00", `["20:00"]`)
-		if err := w.svc.SetEnabled(true); err != nil {
+		if err := w.svc.SetChannel(ChannelWindows); err != nil {
 			t.Fatal(err)
 		}
 		var before, after error
@@ -324,8 +328,8 @@ func TestService_TurningOffStopsASendUnderWay(t *testing.T) {
 	})
 	t.Run("and not the ones after turning on again", func(t *testing.T) {
 		w := newWorld(t, "2026-12-22 19:59:00", `["20:00"]`)
-		for _, on := range []bool{true, false, true} {
-			if err := w.svc.SetEnabled(on); err != nil {
+		for _, to := range []Channel{ChannelWindows, ChannelOff, ChannelWindows} {
+			if err := w.svc.SetChannel(to); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -336,9 +340,12 @@ func TestService_TurningOffStopsASendUnderWay(t *testing.T) {
 
 func TestService_TheLastSwitchWins(t *testing.T) {
 	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+	var background sync.WaitGroup
+	defer background.Wait()
+	w.svc.spawn = func(f func()) { background.Go(f) }
 	w.svc.fileMu.Lock()
 	on := make(chan error, 1)
-	go func() { on <- w.svc.SetEnabled(true) }()
+	go func() { on <- w.svc.SetChannel(ChannelWindows) }()
 	for {
 		w.svc.mu.Lock()
 		arrived := w.svc.switches == 1
@@ -348,21 +355,21 @@ func TestService_TheLastSwitchWins(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
-	if err := w.svc.SetEnabled(false); err != nil {
+	if err := w.svc.SetChannel(ChannelOff); err != nil {
 		t.Fatal(err)
 	}
 	w.svc.fileMu.Unlock()
 	if err := <-on; err != nil {
 		t.Fatal(err)
 	}
-	if w.svc.State().Enabled || w.store.prefs.Enabled || w.sched.beat != nil {
+	if w.svc.State().Channel != ChannelOff || w.store.prefs.Channel != ChannelOff || w.sched.beat != nil {
 		t.Fatal("reminders are on although the last request was to turn them off")
 	}
 }
 
 func TestService_AlwaysTriesMidnight(t *testing.T) {
 	w := newWorld(t, "2026-12-22 23:58:00", `[]`)
-	if err := w.svc.SetEnabled(true); err != nil {
+	if err := w.svc.SetChannel(ChannelWindows); err != nil {
 		t.Fatal(err)
 	}
 	w.beatAt(t, "2026-12-22 23:59:00")
@@ -377,7 +384,7 @@ func TestService_AlwaysTriesMidnight(t *testing.T) {
 func TestService_RetriesReadingTimes(t *testing.T) {
 	w := newWorld(t, "2026-12-22 19:59:00", `["20:00"]`)
 	w.checkErr = errors.New("busy")
-	if err := w.svc.SetEnabled(true); err != nil {
+	if err := w.svc.SetChannel(ChannelWindows); err != nil {
 		t.Fatal(err)
 	}
 	w.beatAt(t, "2026-12-22 20:00:00")
@@ -404,7 +411,7 @@ func TestService_ChooseRefusedFile(t *testing.T) {
 	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
 	w.refuse = true
 	got, err := w.svc.Choose(chosenFile(t))
-	if err != nil || got.OK || !slices.Equal(got.Errors, []string{"設定檔有錯"}) {
+	if err != nil || got.Check.OK || !slices.Equal(got.Check.Errors, []string{"設定檔有錯"}) {
 		t.Fatalf("Choose = %+v, %v; want the script's errors", got, err)
 	}
 }
@@ -422,10 +429,10 @@ func TestService_NeedsAFile(t *testing.T) {
 	if err := os.Remove(w.svc.snapshot()); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.svc.SetEnabled(true); !errors.Is(err, ErrNoFile) {
-		t.Errorf("SetEnabled = %v, want ErrNoFile", err)
+	if err := w.svc.SetChannel(ChannelWindows); !errors.Is(err, ErrNoFile) {
+		t.Errorf("SetChannel = %v, want ErrNoFile", err)
 	}
-	w.svc.prefs.Enabled = true
+	w.svc.prefs.Channel = ChannelWindows
 	if _, err := w.svc.SendTest(); !errors.Is(err, ErrNoFile) {
 		t.Errorf("SendTest = %v, want ErrNoFile", err)
 	}
@@ -438,10 +445,10 @@ func TestService_NeedsAFile(t *testing.T) {
 func TestService_SaveFailureKeepsState(t *testing.T) {
 	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
 	w.store.err = errors.New("disk full")
-	if err := w.svc.SetEnabled(true); !errors.Is(err, w.store.err) {
-		t.Fatalf("SetEnabled = %v, want the save error", err)
+	if err := w.svc.SetChannel(ChannelWindows); !errors.Is(err, w.store.err) {
+		t.Fatalf("SetChannel = %v, want the save error", err)
 	}
-	if w.sched.beat != nil || w.svc.prefs.Enabled {
+	if w.sched.beat != nil || w.svc.prefs.Channel != ChannelOff {
 		t.Fatal("reminders turned on although the setting was not saved")
 	}
 }
@@ -474,27 +481,30 @@ func TestService_TestMessage(t *testing.T) {
 	tests := []struct {
 		name    string
 		channel Channel
-		enabled bool
+		discord Discord
 		wantErr error
+		webhook bool
 	}{
-		{"discord while on", ChannelDiscord, true, nil},
-		{"discord while off", ChannelDiscord, false, ErrOff},
-		{"unknown channel while off", "", false, ErrOff},
-		{"windows while off", ChannelWindows, false, nil},
-		{"windows while on", ChannelWindows, true, nil},
+		{"off", ChannelOff, mine, ErrOff, false},
+		{"windows", ChannelWindows, mine, nil, false},
+		{"discord", ChannelDiscord, mine, nil, true},
+		{"discord without a webhook", ChannelDiscord, Discord{}, ErrNoWebhook, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			w := newWorld(t, "2026-12-22 12:00:00", `[]`)
-			w.svc.prefs.Enabled = tc.enabled
-			sent := false
+			w.save(t, tc.channel, tc.discord)
+			w.list(t, withWebhook)
+			sent, webhook := false, false
 			w.svc.client.run = func(_ context.Context, _ string, args ...string) (deelevate.Result, error) {
-				sent = sent || slices.Contains(args, "-Test")
-				return deelevate.Result{Stdout: []byte(`{"ok":true,"channel":"` + string(tc.channel) + `"}`)}, nil
+				if slices.Contains(args, "-Test") {
+					sent, webhook = true, strings.Contains(w.snapshot(t), "webhook")
+				}
+				return deelevate.Result{Stdout: []byte(`{"ok":true}`)}, nil
 			}
 			_, err := w.svc.SendTest()
-			if !errors.Is(err, tc.wantErr) || sent != (tc.wantErr == nil) {
-				t.Fatalf("SendTest = %v, sent = %v; want %v", err, sent, tc.wantErr)
+			if !errors.Is(err, tc.wantErr) || sent != (tc.wantErr == nil) || webhook != tc.webhook {
+				t.Fatalf("SendTest = %v, sent = %v, with a webhook = %v; want %v, %v", err, sent, webhook, tc.wantErr, tc.webhook)
 			}
 		})
 	}
@@ -502,13 +512,13 @@ func TestService_TestMessage(t *testing.T) {
 
 func TestService_ReloadsUnreadableSettings(t *testing.T) {
 	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
-	saved := Prefs{Enabled: true, MidnightDone: "2026-12-22", FileName: "reminders.json"}
+	saved := Prefs{Channel: ChannelWindows, MidnightDone: "2026-12-22", FileName: "reminders.json"}
 	w.store.prefs, w.store.loadErr = saved, errors.New("locked")
 	now := w.svc.now
 	w.svc = newService(w.svc.client, w.store, w.sched)
 	w.svc.now = now
 	w.svc.resume()
-	if w.svc.State().Enabled || w.sched.beat != nil {
+	if w.svc.State().Channel != ChannelOff || w.sched.beat != nil {
 		t.Fatal("reminders run although the settings could not be read")
 	}
 	w.store.loadErr = nil
@@ -538,18 +548,18 @@ func TestClient_OpenEditor(t *testing.T) {
 
 func TestService_CanTurnOffWithoutScripts(t *testing.T) {
 	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
-	if err := w.svc.SetEnabled(true); err != nil {
+	if err := w.svc.SetChannel(ChannelWindows); err != nil {
 		t.Fatal(err)
 	}
 	w.svc.client.powershell = func() (string, error) { return "", errors.New("gone") }
 	if _, err := w.svc.Overview(); err == nil {
 		t.Fatal("Overview succeeded without PowerShell")
 	}
-	if got := w.svc.State(); got != (State{HasFile: true, Enabled: true}) {
+	if got := w.svc.State(); got != (State{HasFile: true, Channel: ChannelWindows}) {
 		t.Fatalf("State = %+v", got)
 	}
-	if err := w.svc.SetEnabled(false); err != nil || w.svc.State().Enabled {
-		t.Fatalf("SetEnabled(false) = %v, state %+v", err, w.svc.State())
+	if err := w.svc.SetChannel(ChannelOff); err != nil || w.svc.State().Channel != ChannelOff {
+		t.Fatalf("SetChannel(ChannelOff) = %v, state %+v", err, w.svc.State())
 	}
 }
 
@@ -557,7 +567,7 @@ func TestService_ReportsChanges(t *testing.T) {
 	w := newWorld(t, "2026-12-22 23:59:00", `["00:05"]`)
 	changed := 0
 	w.svc.onChanged = func() { changed++ }
-	if err := w.svc.SetEnabled(true); err != nil {
+	if err := w.svc.SetChannel(ChannelWindows); err != nil {
 		t.Fatal(err)
 	}
 	for _, step := range []struct {
@@ -594,7 +604,7 @@ func TestService_RemembersChosenFile(t *testing.T) {
 	if got := w.svc.State(); got != want {
 		t.Fatalf("State after a refused file = %+v, want %+v", got, want)
 	}
-	if w.store.prefs.FileName != "reminders.json" || w.store.prefs.Enabled {
+	if w.store.prefs.FileName != "reminders.json" || w.store.prefs.Channel != ChannelOff {
 		t.Fatalf("saved prefs = %+v", w.store.prefs)
 	}
 }
