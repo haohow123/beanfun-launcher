@@ -56,6 +56,9 @@ render.
   `bg-danger-solid` with `text-on-danger-solid` on hover.
 - The focus outline is drawn inwards (`-outline-offset-2`), because an
   outline drawn outwards is cut off by the window edge.
+- While 關閉視窗 is hovered its focus outline takes the colour of the
+  text on the red fill (`hover:outline-on-danger-solid`). The usual
+  highlight colour on that red has a contrast of about 1.1:1.
 - Closing the last window ends the app, the same as the native close
   button did.
 
@@ -101,6 +104,24 @@ it one scroll container that holds `.page-stack`.
   flex column and `AppShell` grows in it, so a short page such as the
   login page still fills the window with its background.
 
+### Scrolling from the keyboard
+
+Chromium sends PageDown, Space and the arrow keys to the document when
+nothing has focus, and the document no longer scrolls. That is the state
+right after the window opens, and after a click on the bar or on empty
+page background. No CSS names another element as the one to scroll.
+
+`App` listens for `keydown` on `window`. When the focused element is
+`document.body` and the key is Space, PageDown, PageUp, ArrowDown, ArrowUp,
+Home or End, it focuses the scroll container, and Chromium's own handling
+of that same key press then scrolls it. The container has `tabIndex={-1}`
+so that it can be focused from script without joining the tab order, and
+no outline.
+
+Other keys are left alone. Shift goes down before Tab; focusing the
+container on that Shift made Shift+Tab start from the first element in the
+DOM, and in Playwright the window buttons could not be reached backwards.
+
 ### DOM order
 
 The bar comes after the pages in the DOM and is moved to the top with
@@ -139,12 +160,16 @@ and below it, and the page read as sitting low.
 
 - `frontend/src/components/layout/TitleBar.test.tsx`: on Windows the bar
   has the title and exactly 最小化 and 關閉視窗 in the 視窗控制 group,
-  each calls only its own `Window` method, and there is no maximise; on
+  each calls only its own `Window` method, there is no maximise, and
+  關閉視窗 has the class that changes its outline colour on hover; on
   macOS there are no buttons; elsewhere nothing renders.
 - `frontend/src/App.test.tsx`: there is one bar, outside every `.page`,
   with no `inert` or `hidden` ancestor while settings is open; the pages
   are in a positioned scroll container that does not contain the bar; the
-  window buttons are the last buttons in the DOM.
+  window buttons are the last buttons in the DOM. With focus on the
+  document, each scroll key moves focus to the scroll container, and Tab,
+  Shift+Tab, Enter and a letter do not; with focus on a control, PageDown
+  leaves it there.
 - `frontend/src/components/FullPageDialog.test.tsx`: the dialog has its
   own bar, and its focusable elements are 關閉, 最小化, 關閉視窗 in that
   order.
@@ -157,7 +182,11 @@ not covered by `npm test`. In Chromium with Playwright at 480×640, with
 `navigator.platform` set to `Win32`, light and dark: the bar is 32px high,
 each button is 46×32 with 關閉視窗 ending at x = 480, the document's
 scroll height equals its client height on the login, settings and a long
-home page, and the login page's shell runs from y = 32 to 640.
+home page, and the login page's shell runs from y = 32 to 640. At 480×400
+with nothing clicked, PageDown and then Space scroll a long home page; they
+also do after a click on the title; Shift+Tab from the document still
+reaches 關閉視窗; and 關閉視窗 focused from the keyboard and hovered has a
+white outline on the red fill.
 
 `main.go`'s window options have no test: CI runs `go test` on
 `./internal/...` only, and the Windows build proves only that they
