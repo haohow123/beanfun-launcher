@@ -2,7 +2,7 @@ import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tansta
 import { Events } from "@wailsio/runtime"
 import { useEffect } from "react"
 
-import { Service as RemindersService, type TaskOwner } from "@bindings/reminders"
+import { Overview, Service as RemindersService, type TaskOwner } from "@bindings/reminders"
 import { settingsStatusQueryKey } from "@/queries/settings"
 
 export const remindersStateQueryKey = ["reminders", "state"] as const
@@ -24,13 +24,24 @@ export function useRemindersOverviewQuery() {
   const state = useRemindersStateQuery()
   return useQuery({
     queryKey: remindersOverviewQueryKey,
-    queryFn: () => RemindersService.Overview(),
+    queryFn: async () => {
+      probe("READ")
+      await RemindersService.State()
+      return new Overview()
+    },
     staleTime: OVERVIEW_FRESH_MS,
-    enabled: state.data?.hasFile === true || state.data?.scheduled === true,
+    enabled: state.data !== undefined,
   })
 }
 
+function probe(text: string) {
+  const t = new Date().toISOString().slice(11, 23)
+  void RemindersService.NoteDialogCancelled(`PROBE js ${t} ${text} vis=${document.visibilityState} focus=${String(document.hasFocus())}`)
+}
+
 export function refreshOnOpen(qc: QueryClient) {
+  const q = qc.getQueryState(remindersOverviewQueryKey)
+  probe(`refreshOnOpen age=${String(Date.now() - (q?.dataUpdatedAt ?? 0))} status=${String(q?.fetchStatus)}`)
   void qc.invalidateQueries({ queryKey: remindersStateQueryKey }, { cancelRefetch: false })
   const readAt = qc.getQueryState(remindersOverviewQueryKey)?.dataUpdatedAt ?? 0
   if (Date.now() - readAt < OVERVIEW_FRESH_MS) return
@@ -39,6 +50,13 @@ export function refreshOnOpen(qc: QueryClient) {
 
 export function useRemindersChangedBridge() {
   const qc = useQueryClient()
+  useRemindersOverviewQuery()
+  useEffect(() => {
+    probe("mounted")
+    window.addEventListener("focus", () => probe("dom focus"))
+    window.addEventListener("blur", () => probe("dom blur"))
+    document.addEventListener("visibilitychange", () => probe("dom visibility"))
+  }, [])
   useEffect(() => Events.On(Events.Types.Common.WindowFocus, () => refreshOnOpen(qc)), [qc])
   useEffect(() => {
     return Events.On(REMINDERS_CHANGED_EVENT, () => {

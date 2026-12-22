@@ -158,6 +158,14 @@ func main() {
 
 	notifSvc.OnNotificationResponse(notify.FocusOnDefaultAction(win))
 
+	for name, id := range map[string]events.WindowEventType{
+		"win:Active": events.Windows.WindowActive, "win:ClickActive": events.Windows.WindowClickActive,
+		"win:Inactive": events.Windows.WindowInactive, "win:SetFocus": events.Windows.WindowSetFocus,
+		"win:KillFocus": events.Windows.WindowKillFocus, "common:Focus": events.Common.WindowFocus, "common:LostFocus": events.Common.WindowLostFocus,
+	} {
+		win.OnWindowEvent(id, func(*application.WindowEvent) { slog.Info("PROBE go " + name) })
+	}
+
 	win.RegisterHook(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
 		diag.NoteRuntimeReady()
 	})
