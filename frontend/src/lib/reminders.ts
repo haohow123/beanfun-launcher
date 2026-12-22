@@ -85,13 +85,13 @@ export function isFileMissing(state: State): boolean {
 
 function sendingValue(state: State, overview: Overview | undefined, hasFailed: boolean): SectionValue {
   if (!overview) return hasFailed ? warning("讀不到設定") : { text: "讀取中…" }
-  if (overview.tasks.owner === TaskOwner.TasksLauncher) return overview.tasks.stale ? warning("排程要重新安裝") : { text: "已安裝到 Windows" }
-  return { text: state.enabled ? "跟著 launcher" : "已關閉" }
+  if (overview.tasks.owner === TaskOwner.TasksLauncher) return overview.tasks.stale ? warning("Windows 排程要重新安裝") : { text: "Windows 排程發送" }
+  return { text: state.enabled ? "launcher 開著時發" : "不發送" }
 }
 
 export function remindersValue(state: State | undefined, overview: Overview | undefined, hasFailed: boolean): SectionValue {
   if (!state) return hasFailed ? warning("讀不到設定") : { text: "讀取中…" }
-  if (overview?.tasks.owner === TaskOwner.TasksOther) return warning(overview.tasks.locked ? "有刪不掉的排程" : "有別的提醒排程")
+  if (overview?.tasks.owner === TaskOwner.TasksOther) return overview.tasks.locked ? warning("有刪不掉的排程") : { text: "由別的排程發送" }
   if (isFileMissing(state)) return warning("設定檔不見了")
   if (!state.hasFile && !state.scheduled) return { text: "還沒設定" }
   if (state.hasFile && overview?.check.ok === false) return warning("設定檔有問題")

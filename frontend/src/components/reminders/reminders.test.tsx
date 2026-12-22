@@ -127,6 +127,15 @@ describe("首頁提醒卡片", () => {
     expect(remindersSection().getByRole("heading", { name: "設定檔" })).toBeVisible()
   })
 
+  it("別的地方裝的排程在發時，首頁照常顯示，不跳警告", async () => {
+    seed({ hasFile: true, enabled: false }, { tasks: new Tasks({ owner: TaskOwner.TasksOther, count: 2 }) })
+    await renderHome()
+
+    expect(await homeButton(/今天 2 個待辦/)).toBeVisible()
+    expect(screen.queryByText(/別的地方裝的提醒排程/)).toBeNull()
+    expect(screen.queryByText(/發送提醒已關閉/)).toBeNull()
+  })
+
   it("開著時寫今天的待辦", async () => {
     seed({ hasFile: true, enabled: true })
     await renderHome()
@@ -138,7 +147,7 @@ describe("首頁提醒卡片", () => {
     seed({ hasFile: true, enabled: false })
     const { user } = await renderHome()
 
-    expect(await homeButton(/提醒已關閉/)).toHaveTextContent("接下來 7 天的待辦投票、通知和活動都不會發送")
+    expect(await homeButton(/發送提醒已關閉/)).toHaveTextContent("接下來 7 天的待辦投票、通知和活動都不會發送")
     await user.click(await homeButton("開啟"))
 
     expect(reminders.SetEnabled).toHaveBeenCalledWith(true)
@@ -146,7 +155,6 @@ describe("首頁提醒卡片", () => {
   })
 
   it.each([
-    ["排程已經在發", { tasks: new Tasks({ owner: TaskOwner.TasksOther, count: 2 }) }, "電腦上已經有別的地方裝的提醒排程"],
     ["設定檔不合格", { check: new CheckResult({ errors: ["壞了"] }) }, "設定檔有問題，提醒不會發送"],
   ])("%s時優先提示", async (_name, overview, text) => {
     seed({ hasFile: true, enabled: true }, overview)
@@ -200,10 +208,10 @@ describe("排程在 launcher 外面變動", () => {
     later(11_000)
     await emitWailsEvent("common:WindowFocus")
 
-    expect(await manage.findByRole("button", { name: "安裝到 Windows…" })).toBeVisible()
+    await waitFor(() => expect(manage.getByRole("radio", { name: "launcher 開著時" })).toBeChecked())
     expect(manage.queryByText(/已安裝 1 個排程/)).toBeNull()
     await view.user.click(screen.getByRole("button", { name: "返回" }))
-    expect(await homeButton(/提醒已關閉/)).toBeVisible()
+    expect(await homeButton(/發送提醒已關閉/)).toBeVisible()
   })
 
   it("剛讀過就切回視窗，不重跑腳本", async () => {
@@ -232,7 +240,7 @@ describe("接下來 7 天", () => {
     await user.click(await homeButton(/今天 2 個待辦/))
     const dialog = within(screen.getByRole("dialog", { name: "接下來 7 天" }))
 
-    expect(dialog.getByText("發到 Discord・跟著 launcher")).toBeVisible()
+    expect(dialog.getByText("發到 Discord・launcher 開著時")).toBeVisible()
     expect(dialog.getByRole("heading", { name: "Happy Day 加碼" })).toBeVisible()
     expect(dialog.getByText("待辦")).toBeVisible()
     expect(dialog.getByText("週末加碼開始")).toBeVisible()
@@ -247,9 +255,9 @@ describe("接下來 7 天", () => {
   it("關著時說明不會發送", async () => {
     seed({ hasFile: true, enabled: false })
     const { user } = await renderHome()
-    await user.click(await homeButton(/提醒已關閉/))
+    await user.click(await homeButton(/發送提醒已關閉/))
 
-    expect(screen.getByText("提醒已關閉，下面的時間都不會發送。")).toBeVisible()
+    expect(screen.getByText("發送提醒已關閉，下面的時間都不會發。")).toBeVisible()
   })
 
   it("設定和接下來 7 天互相打開時不會一直疊上去", async () => {
@@ -477,9 +485,9 @@ describe("提醒設定", () => {
     const view = await renderHome()
     const manage = await openManage(view, /提醒已關閉/)
     expect(manage.getByRole("button", { name: "發送測試訊息" })).toBeDisabled()
-    expect(manage.getByText("開啟「跟著 launcher」後才能測試")).toBeVisible()
+    expect(manage.getByText("開啟「發送提醒」後才能測試")).toBeVisible()
 
-    await view.user.click(manage.getByRole("switch", { name: "跟著 launcher" }))
+    await view.user.click(manage.getByRole("switch", { name: "發送提醒" }))
     await waitFor(() => expect(manage.getByRole("button", { name: "發送測試訊息" })).toBeEnabled())
     await view.user.click(manage.getByRole("button", { name: "發送測試訊息" }))
 
@@ -503,7 +511,7 @@ describe("提醒設定", () => {
     const view = await renderHome()
     const manage = await openManage(view, /遊戲重置提醒/)
 
-    await view.user.click(manage.getByRole("switch", { name: "跟著 launcher" }))
+    await view.user.click(manage.getByRole("switch", { name: "發送提醒" }))
 
     expect(reminders.SetEnabled).toHaveBeenCalledWith(false)
     await waitFor(() => expect(manage.getByRole("switch")).not.toBeChecked())
@@ -543,8 +551,8 @@ describe("安裝到 Windows", () => {
     const view = await renderHome()
     const manage = await openManage(view, /今天 2 個待辦/)
 
-    await view.user.click(manage.getByRole("button", { name: "安裝到 Windows…" }))
-    const dialog = within(screen.getByRole("dialog", { name: "安裝到 Windows？" }))
+    await view.user.click(manage.getByRole("radio", { name: "Windows 排程" }))
+    const dialog = within(screen.getByRole("dialog", { name: "改用 Windows 排程？" }))
     expect(dialog.getByText(/建立 2 個排程（00:00、20:00）/)).toBeVisible()
     expect(dialog.getByText(/刪掉 launcher 不會移除排程/)).toBeVisible()
     expect(dialog.getByRole("button", { name: "取消" })).toHaveFocus()
@@ -554,9 +562,10 @@ describe("安裝到 Windows", () => {
 
     expect(reminders.InstallTasks).toHaveBeenCalledWith(TaskOwner.TasksNone)
     expect(await manage.findByText(/已安裝 2 個排程（00:00、20:00）/)).toBeVisible()
-    expect(screen.queryByRole("dialog", { name: "安裝到 Windows？" })).toBeNull()
-    expect(manage.getByRole("switch")).toBeDisabled()
-    expect(manage.getByRole("switch")).not.toBeChecked()
+    expect(screen.queryByRole("dialog", { name: "改用 Windows 排程？" })).toBeNull()
+    expect(manage.getByRole("switch", { name: "發送提醒" })).toBeChecked()
+    expect(manage.getByRole("switch", { name: "發送提醒" })).toBeEnabled()
+    expect(manage.getByRole("radio", { name: "Windows 排程" })).toBeChecked()
     expect(manage.getByRole("button", { name: "發送測試訊息" })).toBeEnabled()
   })
 
@@ -580,7 +589,7 @@ describe("安裝到 Windows", () => {
     reminders.InstallTasks.mockRejectedValue(new Error("reminders: tasks need an administrator to remove"))
     const view = await renderHome()
     const manage = await openManage(view, /今天 2 個待辦/)
-    await view.user.click(manage.getByRole("button", { name: "安裝到 Windows…" }))
+    await view.user.click(manage.getByRole("radio", { name: "Windows 排程" }))
     await view.user.click(screen.getByRole("button", { name: "建立 2 個排程" }))
     await view.user.click(await screen.findByRole("button", { name: "怎麼移除" }))
 
@@ -591,11 +600,11 @@ describe("安裝到 Windows", () => {
     seed({ hasFile: true, enabled: true })
     const view = await renderHome()
     const manage = await openManage(view, /今天 2 個待辦/)
-    await view.user.click(manage.getByRole("button", { name: "安裝到 Windows…" }))
+    await view.user.click(manage.getByRole("radio", { name: "Windows 排程" }))
 
     await view.user.click(screen.getByRole("button", { name: "取消" }))
 
-    expect(screen.queryByRole("dialog", { name: "安裝到 Windows？" })).toBeNull()
+    expect(screen.queryByRole("dialog", { name: "改用 Windows 排程？" })).toBeNull()
     expect(reminders.InstallTasks).not.toHaveBeenCalled()
   })
 
@@ -604,15 +613,15 @@ describe("安裝到 Windows", () => {
     reminders.InstallTasks.mockResolvedValue(new ApplyResult({ ok: false, errors: ["寫入快照失敗"] }))
     const view = await renderHome()
     const manage = await openManage(view, /今天 2 個待辦/)
-    await view.user.click(manage.getByRole("button", { name: "安裝到 Windows…" }))
+    await view.user.click(manage.getByRole("radio", { name: "Windows 排程" }))
     await view.user.click(screen.getByRole("button", { name: "建立 2 個排程" }))
 
     expect(await screen.findByRole("alert")).toHaveTextContent("安裝沒有完成寫入快照失敗")
-    expect(screen.getByRole("dialog", { name: "安裝到 Windows？" })).toBeVisible()
+    expect(screen.getByRole("dialog", { name: "改用 Windows 排程？" })).toBeVisible()
   })
 
   it.each([
-    ["設定檔不合格", new CheckResult({ errors: ["壞了"] }), "設定檔沒有問題後才能安裝。"],
+    ["設定檔不合格", new CheckResult({ errors: ["壞了"] }), "設定檔沒有問題後才能用 Windows 排程。"],
     ["沒有任何時間", goodCheck({ times: [] }), "設定檔裡沒有還會再發的提醒，沒有排程可以建立。"],
   ])("%s時不能安裝並說明", async (_name, check, text) => {
     seed({ hasFile: true, enabled: true })
@@ -621,10 +630,65 @@ describe("安裝到 Windows", () => {
     const manage = await openManage(view, /遊戲重置提醒|今天 2 個待辦/)
 
     expect(await manage.findByText(text)).toBeVisible()
-    expect(manage.getByRole("button", { name: "安裝到 Windows…" })).toBeDisabled()
+    expect(manage.getByRole("radio", { name: "Windows 排程" })).toBeDisabled()
   })
 
-  it("從 Windows 移除後改回跟著 launcher", async () => {
+  it("關掉發送提醒時，移除排程且之後不發", async () => {
+    seed({ hasFile: true, enabled: false, scheduled: true }, { tasks: own })
+    reminders.RemoveTasks.mockImplementation((async () => {
+      saved = Object.assign(new State(), saved, { scheduled: false })
+      show(new Tasks({ owner: TaskOwner.TasksNone }))
+      return new RemoveResult({ ok: true, removed: 2 })
+    }) as unknown as typeof RemindersService.RemoveTasks)
+    const view = await renderHome()
+    const manage = await openManage(view, /今天 2 個待辦/)
+    await view.user.click(manage.getByRole("switch", { name: "發送提醒" }))
+    const dialog = within(screen.getByRole("dialog", { name: "停止發送提醒？" }))
+    expect(dialog.getByText("之後不會再發提醒。")).toBeVisible()
+    expect(reminders.RemoveTasks).not.toHaveBeenCalled()
+    await view.user.click(dialog.getByRole("button", { name: "移除排程並停止發送" }))
+
+    expect(reminders.RemoveTasks).toHaveBeenCalledWith(TaskOwner.TasksLauncher, false)
+    await waitFor(() => expect(manage.getByRole("switch", { name: "發送提醒" })).not.toBeChecked())
+    expect(reminders.SetEnabled).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["關著", false],
+    ["開著", true],
+  ])("別的地方裝的排程在發、發送提醒%s時，不說 launcher 會發", async (_name, enabled) => {
+    seed({ hasFile: true, enabled }, { tasks: foreign })
+    const view = await renderHome()
+    const manage = await openManage(view, /今天 2 個待辦/)
+
+    expect(await manage.findByText(/從別的地方裝的提醒排程/)).toBeVisible()
+    expect(manage.queryAllByText("launcher 不會發。電腦上別的提醒排程照樣會發。")).toHaveLength(enabled ? 0 : 1)
+    expect(manage.queryByText(/不會發任何提醒/)).toBeNull()
+    expect(manage.queryByText(/launcher 開著時才發/)).toBeNull()
+  })
+
+  it("關著時不叫人去選不能選的發送方式", async () => {
+    seed({ hasFile: true, enabled: false })
+    const view = await renderHome()
+    const manage = await openManage(view, /發送提醒已關閉/)
+
+    expect(manage.getByRole("radio", { name: "Windows 排程" })).toBeDisabled()
+    expect(manage.queryByText(/選「Windows 排程」/)).toBeNull()
+  })
+
+  it("取消停止發送時，排程和開關都不變", async () => {
+    seed({ hasFile: true, enabled: false, scheduled: true }, { tasks: own })
+    const view = await renderHome()
+    const manage = await openManage(view, /今天 2 個待辦/)
+    await view.user.click(manage.getByRole("switch", { name: "發送提醒" }))
+    await view.user.click(screen.getByRole("button", { name: "取消" }))
+
+    expect(reminders.RemoveTasks).not.toHaveBeenCalled()
+    expect(manage.getByRole("switch", { name: "發送提醒" })).toBeChecked()
+    expect(manage.getByRole("radio", { name: "Windows 排程" })).toBeChecked()
+  })
+
+  it("從 Windows 移除後改回 launcher 開著時發", async () => {
     seed({ hasFile: true, enabled: false, scheduled: true }, { tasks: own })
     reminders.RemoveTasks.mockImplementation((async () => {
       saved = Object.assign(new State(), saved, { enabled: true, scheduled: false })
@@ -633,11 +697,13 @@ describe("安裝到 Windows", () => {
     }) as unknown as typeof RemindersService.RemoveTasks)
     const view = await renderHome()
     const manage = await openManage(view, /今天 2 個待辦/)
-    await view.user.click(manage.getByRole("button", { name: "從 Windows 移除…" }))
-    await view.user.click(within(screen.getByRole("dialog", { name: "從 Windows 移除？" })).getByRole("button", { name: "移除 2 個排程" }))
+    await view.user.click(manage.getByRole("radio", { name: "launcher 開著時" }))
+    await view.user.click(within(screen.getByRole("dialog", { name: "改回 launcher 開著時發送？" })).getByRole("button", { name: "移除 2 個排程" }))
 
-    expect(reminders.RemoveTasks).toHaveBeenCalledWith(TaskOwner.TasksLauncher)
-    await waitFor(() => expect(manage.getByRole("switch")).toBeChecked())
+    expect(reminders.RemoveTasks).toHaveBeenCalledWith(TaskOwner.TasksLauncher, true)
+    await waitFor(() => expect(manage.getByRole("radio", { name: "launcher 開著時" })).toBeChecked())
+    expect(manage.getByRole("switch", { name: "發送提醒" })).toBeChecked()
+    expect(manage.getByText(/launcher 開著時才發，關掉的期間不會發/)).toBeVisible()
   })
 
   it("排程是舊的設定時，首頁可以直接重新安裝", async () => {
@@ -647,36 +713,40 @@ describe("安裝到 Windows", () => {
     expect(await screen.findByText(/Windows 排程還沒更新/)).toBeVisible()
     await user.click(await homeButton("重新安裝…"))
 
-    expect(within(screen.getByRole("dialog", { name: "重新安裝到 Windows？" })).getByText(/先移除現有的 2 個排程/)).toBeVisible()
+    expect(within(screen.getByRole("dialog", { name: "重新安裝 Windows 排程？" })).getByText(/先移除現有的 2 個排程/)).toBeVisible()
   })
 
   it("別的地方裝的排程，確認後移除並改由 launcher 發送", async () => {
     seed({ hasFile: true, enabled: true }, { tasks: foreign })
     reminders.RemoveTasks.mockResolvedValue(new RemoveResult({ ok: true, removed: 3 }))
-    const { user } = await renderHome()
-    await user.click(await homeButton("改由 launcher 發送…"))
+    const view = await renderHome()
+    const user = view.user
+    const manage = await openManage(view, /今天 2 個待辦/)
+    await user.click(manage.getByRole("button", { name: "改由 launcher 發送…" }))
     const dialog = within(screen.getByRole("dialog", { name: "改由 launcher 發送？" }))
     expect(dialog.getByText("D:\\r\\send.ps1")).toBeVisible()
     expect(dialog.getByText(/有 3 個從別的地方裝的提醒排程（00:00、20:00、22:00）/)).toBeVisible()
 
     await user.click(dialog.getByRole("button", { name: "移除並改由 launcher 發送" }))
 
-    expect(reminders.RemoveTasks).toHaveBeenCalledWith(TaskOwner.TasksOther)
+    expect(reminders.RemoveTasks).toHaveBeenCalledWith(TaskOwner.TasksOther, true)
   })
 
   it("直接安裝會取代別的地方裝的排程時，視窗會說", async () => {
     seed({ hasFile: true, enabled: true }, { tasks: foreign })
     const view = await renderHome()
-    const manage = await openManage(view, "遊戲重置提醒")
-    await view.user.click(manage.getByRole("button", { name: "安裝到 Windows…" }))
+    const manage = await openManage(view, /今天 2 個待辦/)
+    await view.user.click(manage.getByRole("radio", { name: "Windows 排程" }))
 
     expect(screen.getByText(/會取代從別的地方裝的 3 個提醒排程/)).toBeVisible()
   })
 
   it("刪不掉的排程只說明步驟，重新檢查沒問題後關閉", async () => {
     seed({ hasFile: true, enabled: true }, { tasks: locked })
-    const { user } = await renderHome()
-    await user.click(await homeButton("怎麼處理"))
+    const view = await renderHome()
+    const user = view.user
+    const manage = await openManage(view, /今天 2 個待辦/)
+    await user.click(manage.getByRole("button", { name: "怎麼處理" }))
     const dialog = within(screen.getByRole("dialog", { name: "這些排程要用系統管理員身分移除" }))
     await user.click(dialog.getByRole("button", { name: "複製" }))
     expect(Clipboard.SetText).toHaveBeenCalledWith(REMOVE_TASKS_COMMAND)
@@ -690,14 +760,13 @@ describe("安裝到 Windows", () => {
     expect(reminders.RemoveTasks).not.toHaveBeenCalled()
   })
 
-  it("有刪不掉的排程時，安裝視窗擋下並帶到處理步驟", async () => {
+  it("有刪不掉的排程時，不能選 Windows 排程，帶到處理步驟", async () => {
     seed({ hasFile: true, enabled: true }, { tasks: locked })
     const view = await renderHome()
-    const manage = await openManage(view, "遊戲重置提醒")
-    await view.user.click(manage.getByRole("button", { name: "安裝到 Windows…" }))
-    expect(screen.getByRole("button", { name: "建立 2 個排程" })).toBeDisabled()
+    const manage = await openManage(view, /今天 2 個待辦/)
+    expect(manage.getByRole("radio", { name: "Windows 排程" })).toBeDisabled()
 
-    await view.user.click(screen.getByRole("button", { name: "怎麼移除" }))
+    await view.user.click(manage.getByRole("button", { name: "怎麼處理" }))
 
     expect(screen.getByRole("dialog", { name: "這些排程要用系統管理員身分移除" })).toBeVisible()
     expect(screen.getByRole("button", { name: "關閉" })).toHaveFocus()
@@ -707,9 +776,9 @@ describe("安裝到 Windows", () => {
     seed({ hasFile: false, cardHidden: true, scheduled: true }, { tasks: own, check: new CheckResult() })
     const view = await renderHome()
     const manage = await openManage(view, "設定")
-    await view.user.click(await manage.findByRole("button", { name: "從 Windows 移除…" }))
+    await view.user.click(await manage.findByRole("switch", { name: "發送提醒" }))
 
-    expect(within(screen.getByRole("dialog", { name: "從 Windows 移除？" })).getByText("之後不會再發提醒。")).toBeVisible()
+    expect(within(screen.getByRole("dialog", { name: "停止發送提醒？" })).getByText("之後不會再發提醒。")).toBeVisible()
   })
 
   it("接下來 7 天寫由 Windows 排程發送", async () => {
@@ -737,11 +806,11 @@ describe("設定頁的提醒標題列", () => {
     ["還沒設定", { hasFile: false, fileName: "" }, {}, {}, false],
     ["設定檔不見了", { hasFile: false }, {}, {}, true],
     ["設定檔有問題", { enabled: true }, {}, { ok: false }, true],
-    ["跟著 launcher", { enabled: true }, {}, {}, false],
-    ["已關閉", {}, {}, {}, false],
-    ["已安裝到 Windows", { scheduled: true }, installed, {}, false],
-    ["排程要重新安裝", { scheduled: true }, { ...installed, stale: true }, {}, true],
-    ["有別的提醒排程", {}, other, {}, true],
+    ["launcher 開著時發", { enabled: true }, {}, {}, false],
+    ["不發送", {}, {}, {}, false],
+    ["Windows 排程發送", { scheduled: true }, installed, {}, false],
+    ["Windows 排程要重新安裝", { scheduled: true }, { ...installed, stale: true }, {}, true],
+    ["由別的排程發送", {}, other, {}, false],
     ["有刪不掉的排程", {}, { ...other, locked: true }, {}, true],
   ])("%s", (text, state, tasks, check, isWarning) => {
     const overview = new Overview({ check: goodCheck(check), tasks: new Tasks({ owner: TaskOwner.TasksNone, ...tasks }) })

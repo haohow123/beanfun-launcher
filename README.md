@@ -71,11 +71,11 @@ discretion regarding Gamania's Terms of Service.
 
 ### Discord 提醒的 Windows 排程
 
-提醒平常只在 launcher 開著時發。在設定頁的「遊戲重置提醒」按「安裝到 Windows…」並確認後，會在工作排程器的
+提醒平常只在 launcher 開著時發。在設定頁的「遊戲重置提醒」把發送方式選「Windows 排程」並確認後，會在工作排程器的
 `\windows-discord-reminders\` 為每個發送時間建立一個排程（例如 `20-00`），用一般使用者權限執行，
 關掉 launcher 也會發。
 
-- 移除：在設定頁的「遊戲重置提醒」按「從 Windows 移除…」。**刪掉 launcher 不會移除這些排程**，要先移除再刪。
+- 移除：在設定頁的「遊戲重置提醒」把發送方式改回「launcher 開著時」，或關掉「發送提醒」。**刪掉 launcher 不會移除這些排程**，要先移除再刪。
 - 已經刪掉 launcher 的話，開「命令提示字元」貼上這行：
 
   ```bat
@@ -116,7 +116,7 @@ community launcher, look at [pungin/Beanfun](https://github.com/pungin/Beanfun).
    messages built from your `reminders.json` to the webhook in that file, at `discord.com` or
    `discordapp.com` (or their `ptb.` and `canary.` hosts), under `/api/webhooks/` or
    `/api/v<N>/webhooks/` only. With no webhook in the file, reminders are Windows
-   notifications and contact nobody. If you choose 安裝到 Windows, Task Scheduler runs the
+   notifications and contact nobody. If you choose Windows 排程, Task Scheduler runs the
    same scripts and they contact the webhook while the launcher is closed too. 開啟 reminders 網頁 opens
    `haohow123.github.io` in your browser, not in the launcher.
 3. **Tokens cleared from memory immediately after use.**

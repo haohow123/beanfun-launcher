@@ -23,6 +23,7 @@ const (
 
 	changeInstall = "install"
 	changeRemove  = "remove"
+	changeStop    = "stop"
 
 	versionIncomplete = "incomplete"
 
@@ -200,14 +201,14 @@ func (s *Service) handOver() {
 	}
 }
 
-func (s *Service) RemoveTasks(owner TaskOwner) (RemoveResult, error) {
+func (s *Service) RemoveTasks(owner TaskOwner, resume bool) (RemoveResult, error) {
 	s.tasksMu.Lock()
 	defer s.tasksMu.Unlock()
-	r, after, err := s.removeTasks(owner)
+	r, after, err := s.removeTasks(owner, resume)
 	if after == nil {
 		return r, err
 	}
-	failure := s.conclude(*after, true)
+	failure := s.conclude(*after, resume)
 	if err == nil && r.OK {
 		return r, failure
 	}
@@ -217,7 +218,7 @@ func (s *Service) RemoveTasks(owner TaskOwner) (RemoveResult, error) {
 	return r, err
 }
 
-func (s *Service) removeTasks(owner TaskOwner) (RemoveResult, *TaskOwner, error) {
+func (s *Service) removeTasks(owner TaskOwner, resume bool) (RemoveResult, *TaskOwner, error) {
 	if err := s.prepare(); err != nil {
 		return RemoveResult{}, nil, err
 	}
@@ -228,11 +229,15 @@ func (s *Service) removeTasks(owner TaskOwner) (RemoveResult, *TaskOwner, error)
 	if _, err := s.changeable(ctx, owner); err != nil {
 		return RemoveResult{}, nil, err
 	}
-	return s.unregister(ctx)
+	change := changeStop
+	if resume {
+		change = changeRemove
+	}
+	return s.unregister(ctx, change)
 }
 
-func (s *Service) unregister(ctx context.Context) (RemoveResult, *TaskOwner, error) {
-	if err := s.update(func(p *Prefs) { p.TasksChange = changeRemove }); err != nil {
+func (s *Service) unregister(ctx context.Context, change string) (RemoveResult, *TaskOwner, error) {
+	if err := s.update(func(p *Prefs) { p.TasksChange = change }); err != nil {
 		return RemoveResult{}, nil, err
 	}
 	r, err := s.client.Uninstall(ctx, s.installed())
@@ -313,14 +318,14 @@ func (s *Service) repair(change string) (after *TaskOwner, hadTasks bool) {
 		return nil, false
 	}
 	t := s.describe(status)
-	unfinished := change != ""
+	unfinished := change != "" && change != changeStop
 	if t.Owner == TasksOther || t.Locked || (t.Owner == TasksNone && change != changeInstall) {
 		slog.Info("reminders: scheduled tasks left as they are", "owner", t.Owner, "locked", t.Locked)
 		return &t.Owner, unfinished
 	}
-	if change == changeRemove {
-		_, after, _ = s.unregister(ctx)
-		return after, true
+	if change == changeRemove || change == changeStop {
+		_, after, _ = s.unregister(ctx, change)
+		return after, change == changeRemove
 	}
 	check, err := s.client.Check(ctx, s.installed())
 	if err != nil || !check.OK {

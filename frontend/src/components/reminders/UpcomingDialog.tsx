@@ -193,12 +193,12 @@ function StatusStrip({ enabled, tasks, channel }: { enabled: boolean; tasks: Tas
   const isScheduled = tasks.owner === TaskOwner.TasksLauncher
   if (tasks.owner === TaskOwner.TasksOther) return <StripWarning text={tasks.locked ? LOCKED_TASKS_TEXT : TASKS_SEND_TEXT} link="到設定處理" />
   if (isScheduled && tasks.stale) return <StripWarning text={STALE_TASKS_TEXT} link="到設定重新安裝" />
-  if (!enabled && !isScheduled) return <StripWarning text="提醒已關閉，下面的時間都不會發送。" link="到設定開啟" />
+  if (!enabled && !isScheduled) return <StripWarning text="發送提醒已關閉，下面的時間都不會發。" link="到設定開啟" />
   return (
     <div className="flex items-center gap-2 rounded-md bg-slot px-3 py-2 text-xs text-muted-foreground">
       <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-success" />
       <span className="min-w-0 flex-1">
-        {channelName(channel)}・{isScheduled ? "Windows 排程" : "跟著 launcher"}
+        {channelName(channel)}・{isScheduled ? "Windows 排程" : "launcher 開著時"}
       </span>
       <StripLink>變更</StripLink>
     </div>
@@ -210,7 +210,7 @@ function SendingNote({ tasks, channel }: { tasks: Tasks; channel: Channel }) {
   const text =
     tasks.owner === TaskOwner.TasksLauncher
       ? `Windows 排程：登入 Windows 時就會發，不用開 launcher。電腦關機、睡眠或沒登入時錯過的提醒不會補發，只有當天 00:00 的提醒和${pollName(channel)}之後會補發一次。時間依這台電腦的時鐘。`
-      : `跟著 launcher：launcher 開著時才會發，關掉的這段時間不會發。錯過的提醒之後不會補發，只有當天 00:00 的提醒和${pollName(channel)}會在 launcher 開啟後補發一次。時間依這台電腦的時鐘。`
+      : `launcher 開著時才會發，關掉的這段時間不會發。錯過的提醒之後不會補發，只有當天 00:00 的提醒和${pollName(channel)}會在 launcher 開啟後補發一次。時間依這台電腦的時鐘。`
   return <p className="text-xs text-pretty text-muted-foreground">{text}</p>
 }
 

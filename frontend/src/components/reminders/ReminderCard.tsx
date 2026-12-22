@@ -2,7 +2,7 @@ import { Bell, BellOff, ChevronRight } from "lucide-react"
 import { type ReactNode } from "react"
 
 import { Channel, type State, TaskOwner } from "@bindings/reminders"
-import { LOCKED_TASKS_TEXT, ReminderNotice, STALE_TASKS_TEXT, TASKS_SEND_TEXT } from "@/components/reminders/ReminderNotice"
+import { ReminderNotice, STALE_TASKS_TEXT } from "@/components/reminders/ReminderNotice"
 import { useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { Button } from "@/components/ui/button"
 import { friendlyError, isNoDesktopUser } from "@/lib/errors"
@@ -39,7 +39,7 @@ function CardRow({ title, detail, off = false, className }: RowProps) {
         <span className="text-sm font-semibold">{title}</span>
         {detail && <span className={cn("text-xs text-muted-foreground", !off && "truncate")}>{detail}</span>}
       </span>
-      {!off && <ChevronRight className="size-4 shrink-0 text-dim" />}
+      <ChevronRight className="size-4 shrink-0 text-dim" />
     </button>
   )
 }
@@ -109,7 +109,7 @@ function OffCard({ channel }: { channel: Channel }) {
   return (
     <div className="panel flex flex-col overflow-clip">
       <div className="flex items-center gap-2 pr-3">
-        <CardRow off className="flex-1" title="提醒已關閉" detail={`接下來 7 天的${pollName(channel)}、通知和活動都不會發送`} />
+        <CardRow off className="flex-1" title="發送提醒已關閉" detail={`接下來 7 天的${pollName(channel)}、通知和活動都不會發送`} />
         <Button variant="outline" size="sm" disabled={setEnabled.isPending} onClick={() => setEnabled.mutate(true)}>
           開啟
         </Button>
@@ -137,8 +137,8 @@ function ConfiguredCard({ state }: { state: State }) {
   }
   const { tasks, check } = overview.data
   if (tasks.owner === TaskOwner.TasksOther) {
-    if (tasks.locked) return <TasksProblemCard text={LOCKED_TASKS_TEXT} action="怎麼處理" kind="admin" />
-    return <TasksProblemCard text={TASKS_SEND_TEXT} action="改由 launcher 發送…" kind="remove" />
+    if (!check.ok) return <CardRow className="panel" title={NAME} detail="由電腦上其他的提醒排程發送" />
+    return <CardRow className="panel" {...cardSummary(check, overview.dataUpdatedAt)} />
   }
   if (!check.ok) return <ProblemCard>設定檔有問題，提醒不會發送。點開後到設定重新選擇。</ProblemCard>
   const isScheduled = tasks.owner === TaskOwner.TasksLauncher

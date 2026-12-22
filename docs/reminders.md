@@ -7,8 +7,8 @@ frontend calls and what sends while the launcher is open.
 
 ## Off until the user turns it on
 
-Choosing a file does not turn reminders on. Until the user flips 跟著
-launcher, nothing goes to Discord, the test message included
+Choosing a file does not turn reminders on. Until the user turns on 發送提醒,
+nothing goes to Discord, the test message included
 (`ErrOff`), unless the launcher's own scheduled tasks are sending. A test
 through Windows notifications contacts nobody and is allowed while off.
 Turning reminders off works even when the scripts cannot run, and a user who
@@ -68,10 +68,27 @@ made within those seconds shows the next time the window becomes active.
 
 ## Installed to Windows
 
-安裝到 Windows creates scheduled tasks that send without the launcher.
-Installing turns 跟著 launcher off, and removing turns it back on when a file is
-chosen, so one of the two sends. Installing does not cancel a message already
-being sent: the new task for that time only runs tomorrow.
+The settings show one switch, 發送提醒, and under it 發送方式: launcher 開著時
+or Windows 排程. The user decides whether reminders are sent and, apart from
+that, who sends them; two settings would be harder to read than one switch
+named after where the sending happens, which is what the old 跟著 launcher
+did.
+
+Windows 排程 creates scheduled tasks that send without the launcher.
+Installing turns the launcher's own sending off, so one of the two sends, and
+the switch shows on because the tasks send. Picking launcher 開著時 removes the
+tasks and turns the launcher's sending back on when a file is chosen
+(`RemoveTasks(owner, true)`). Turning the switch off while the tasks are
+installed removes them and leaves sending off (`RemoveTasks(owner, false)`):
+the launcher's sending is never turned on in between, so nothing goes out in
+the seconds before it would be turned off again. Both open a confirm dialog;
+cancelling it leaves the switch and the choice as they were. Installing does
+not cancel a message already being sent: the new task for that time only runs
+tomorrow.
+
+The switch can be turned off whenever the launcher's tasks are installed,
+also when the chosen file is gone, so the tasks can always be removed from
+the launcher.
 
 **Whose tasks.** The scripts keep every task in
 `\windows-discord-reminders\`, whoever installed it. They are the launcher's
@@ -113,7 +130,9 @@ back enabled: the scripts do not report that state.
 **A change that stops halfway.** The scripts delete the old tasks before they
 register new ones. `tasksChange` is saved before a script starts and cleared
 when the result is known, so the next start finishes an install or removal
-that was cut short. When a change fails and no tasks are left, the launcher
+that was cut short. A removal started by turning the switch off is saved as
+`stop`, so finishing it at the next start does not turn the launcher's
+sending on. When a change fails and no tasks are left, the launcher
 sends again. When some are left, they are shown as out of date and the next
 start tries again.
 
@@ -135,7 +154,11 @@ The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
 - The home card shows one state, the first that applies: off with nothing
   read yet or the read failed, the read failed, scheduled tasks from
   elsewhere, the file is refused, the launcher's tasks are out of date, off,
-  what is left today, what comes next. 「還有 N 個活動」 compares the time of each event with the clock,
+  what is left today, what comes next. Tasks from elsewhere do not get a
+  warning on the card: reminders are being sent, by those tasks, so the card
+  shows what is due as usual. The warning and its actions are in 接下來 7 天
+  and the settings section. The card is also the way to 接下來 7 天 when
+  sending is off, so it keeps its arrow. 「還有 N 個活動」 compares the time of each event with the clock,
   because `events[].dates` keeps today after the time has passed.
 - 不需要 hides the card for a user with no file. The section in the settings
   page is the way back.

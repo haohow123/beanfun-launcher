@@ -22,15 +22,15 @@ export function installPoints(tasks: Tasks, check: CheckResult): string[] {
     `在工作排程器的 \\windows-discord-reminders\\ 建立 ${times.length} 個排程${timesText(times)}，用一般使用者權限執行，不需要系統管理員。`,
     ...replacingText(tasks),
     `關掉 launcher 也會照常${target}；launcher 本身不再另外發。`,
-    "刪掉 launcher 不會移除排程，要先回來按「從 Windows 移除」。",
+    "刪掉 launcher 不會移除排程，要先回來關掉「發送提醒」，或把發送方式改回「launcher 開著時」。",
   ]
 }
 
-export function removePoints(tasks: Tasks, hasFile: boolean): string[] {
+export function removePoints(tasks: Tasks, keepsSending: boolean): string[] {
   return [
     `刪除工作排程器裡的 ${tasks.count} 個提醒排程和排程用的設定快照。`,
-    hasFile ? "之後改回「跟著 launcher」：launcher 開著時才發。" : "之後不會再發提醒。",
-    "你的設定檔不受影響，之後可以再安裝。",
+    keepsSending ? "之後改回 launcher 開著時才發。" : "之後不會再發提醒。",
+    "你的設定檔不受影響，之後可以再改用 Windows 排程。",
   ]
 }
 
@@ -38,6 +38,6 @@ export function takeOverPoints(tasks: Tasks): string[] {
   return [
     `電腦上有 ${tasks.count} 個從別的地方裝的提醒排程${timesText(tasks.times)}，所以 launcher 先不發，避免重複。`,
     `確定後會移除這 ${tasks.count} 個排程，只移除排程，不會刪那個資料夾裡的檔案。`,
-    "之後由 launcher 發送，內容以 launcher 選的設定檔為準；要關著 launcher 也發，可以再選「安裝到 Windows」。",
+    "之後由 launcher 發送，內容以 launcher 選的設定檔為準；要關著 launcher 也發，發送方式選「Windows 排程」。",
   ]
 }

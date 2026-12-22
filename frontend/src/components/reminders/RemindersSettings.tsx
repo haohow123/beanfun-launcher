@@ -8,7 +8,7 @@ import { LoadError } from "@/components/LoadError"
 import { OpenEditorButton, OpenEditorError, OpenEditorLink } from "@/components/reminders/OpenEditor"
 import { type Preset, PresetOutcome, UpdatePresetButton, UsePresetButton } from "@/components/reminders/Preset"
 import { ReminderNotice, ReminderProblems } from "@/components/reminders/ReminderNotice"
-import { TasksSection } from "@/components/reminders/TasksSection"
+import { FromElsewhere, MethodSection } from "@/components/reminders/TasksSection"
 import { useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { SettingsSection } from "@/components/settings/SettingsSection"
 import { StaleHint } from "@/components/StaleHint"
@@ -105,7 +105,7 @@ function NoFile({ isMissing, file, editor, preset, onUsePreset }: FileProps & { 
         </ReminderNotice>
       )}
       <p className="text-xs text-pretty text-muted-foreground">
-        按「使用預設清單」就能看接下來 7 天。要收到通知，再打開下面的「跟著 launcher」。想發到 Discord 或自己改內容，到 reminders
+        按「使用預設清單」就能看接下來 7 天。要收到提醒，再打開下面的「發送提醒」。想發到 Discord 或自己改內容，到 reminders
         網頁設定並下載，再選擇那個檔案。
       </p>
       <div className="flex flex-wrap gap-2">
@@ -181,45 +181,58 @@ function CurrentFile({ state, overview, file, editor, preset, onUsePreset }: Fil
   )
 }
 
-function sendingHint(enabled: boolean, state: State, overview: Overview | undefined): string {
-  if (overview?.tasks.owner === TaskOwner.TasksLauncher) return "已安裝到 Windows，由排程發送，launcher 不另外發。"
-  if (overview?.tasks.owner === TaskOwner.TasksOther) return "電腦上已經有別的地方裝的提醒排程，launcher 先不發，避免重複。"
+function switchHint(isOn: boolean, state: State, overview: Overview | undefined): string {
+  if (!state.hasFile && !state.enabled) return "先使用預設清單或選擇設定檔。"
   if (state.scheduled && !overview) return "還沒讀到 Windows 排程的狀態。"
-  if (enabled && isFileMissing(state)) return "重新選擇設定檔後才會發送。"
-  if (enabled) return "launcher 開著時才發，不會建立 Windows 排程。"
-  return "已關閉：不會發任何提醒。"
+  if (state.enabled && isFileMissing(state)) return "重新選擇設定檔後才會發送。"
+  if (!isOn && overview?.tasks.owner === TaskOwner.TasksOther) return "launcher 不會發。電腦上別的提醒排程照樣會發。"
+  if (!isOn) return "不會發任何提醒，接下來 7 天照樣看得到。"
+  return ""
 }
 
 function SendingSection({ state, overview, test }: { state: State; overview: Overview | undefined; test: TestMutation }) {
   const setEnabled = useSetRemindersEnabledMutation()
+  const { openTasks } = useReminderDialogs()
   const switchId = useId()
   const hintId = useId()
-  const owner = overview?.tasks.owner
-  const isScheduled = owner === TaskOwner.TasksLauncher || (!overview && state.scheduled)
+  const tasks = overview?.tasks
+  const isScheduled = tasks?.owner === TaskOwner.TasksLauncher || (!overview && state.scheduled)
   const wanted = setEnabled.isPending ? setEnabled.variables : state.enabled
-  const enabled = wanted && !isScheduled
-  const canSwitch = (state.hasFile || state.enabled) && !isScheduled
+  const isOn = isScheduled || wanted
+  const canSwitch = tasks?.owner === TaskOwner.TasksLauncher || ((state.hasFile || state.enabled) && !(state.scheduled && !overview))
+  const hint = switchHint(isOn, state, overview)
+
+  function toggle(on: boolean) {
+    if (!on && tasks?.owner === TaskOwner.TasksLauncher) {
+      openTasks(tasks.locked ? "admin" : "stop")
+      return
+    }
+    setEnabled.mutate(on)
+  }
+
   return (
     <section className="flex flex-col gap-3 border-t pt-3">
-      <h3 className={headingClass}>發送方式</h3>
+      <h3 className={headingClass}>發送</h3>
       <div className="relative flex items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <label htmlFor={switchId} className={cn("text-sm font-medium after:absolute after:inset-0", canSwitch && "cursor-pointer")}>
-            跟著 launcher
+            發送提醒
           </label>
-          <span id={hintId} className={cn("text-xs text-pretty", owner === TaskOwner.TasksOther ? "text-warning" : "text-muted-foreground")}>
-            {sendingHint(enabled, state, overview)}
-          </span>
+          {hint && (
+            <span id={hintId} className="text-xs text-pretty text-muted-foreground">
+              {hint}
+            </span>
+          )}
         </div>
         <input
           id={switchId}
           type="checkbox"
           role="switch"
-          aria-describedby={hintId}
-          checked={enabled}
-          aria-checked={enabled}
+          aria-describedby={hint ? hintId : undefined}
+          checked={isOn}
+          aria-checked={isOn}
           disabled={!canSwitch}
-          onChange={(event) => setEnabled.mutate(event.target.checked)}
+          onChange={(event) => toggle(event.target.checked)}
           className="switch disabled:opacity-50"
         />
       </div>
@@ -228,7 +241,8 @@ function SendingSection({ state, overview, test }: { state: State; overview: Ove
           {friendlyError(setEnabled.error)}
         </p>
       )}
-      <TasksSection overview={overview} hasFile={state.hasFile} />
+      {tasks?.owner === TaskOwner.TasksOther && <FromElsewhere tasks={tasks} />}
+      <MethodSection overview={overview} hasFile={state.hasFile} isOn={isOn} />
       <TestRow state={state} overview={overview} test={test} />
     </section>
   )
@@ -250,7 +264,7 @@ function testHint(state: State, check: CheckResult | undefined, isOn: boolean): 
   if (!check) return ""
   if (!check.ok) return "設定檔沒有問題後才能測試"
   if (check.channel === Channel.ChannelWindows) return "在這台電腦跳 Windows 通知"
-  if (!isOn) return "開啟「跟著 launcher」後才能測試"
+  if (!isOn) return "開啟「發送提醒」後才能測試"
   return "會發到 Discord 頻道，頻道裡的人都看得到"
 }
 

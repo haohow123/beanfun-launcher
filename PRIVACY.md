@@ -96,10 +96,11 @@ personal data beyond what is strictly required to operate.
   URL can post to that channel. The launcher never shows it or writes it
   to a log.
 - **Scheduled tasks** in `\windows-discord-reminders\` in Windows Task
-  Scheduler, one per sending time, exist only if you choose 安裝到
-  Windows and confirm it. They run as you, without administrator rights,
+  Scheduler, one per sending time, exist only if you choose Windows
+  排程 and confirm it. They run as you, without administrator rights,
   and keep sending when the launcher is closed or deleted. Remove them
-  with 從 Windows 移除, or with the command in the README.
+  by picking launcher 開著時 or turning off 發送提醒, or with the command in
+  the README.
 
 ## Open source
 

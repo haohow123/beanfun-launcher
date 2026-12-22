@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { friendlyError, friendlyGameCheckProblem, friendlyGameCheckWarning, isDialogCancelled } from "@/lib/errors"
 import { type SectionValue, warning } from "@/lib/sectionValue"
+import { SEGMENTED_GROUP_CLASS, SEGMENTED_OPTION_CLASS } from "@/lib/segmented"
+import { cn } from "@/lib/utils"
 import {
   noteDialogCancelled,
   sameSound,
@@ -365,12 +367,9 @@ export function SettingsPage() {
         <h2 className="text-sm font-semibold">外觀</h2>
         <fieldset>
           <legend className="sr-only">外觀</legend>
-          <div className="grid grid-cols-3 gap-1 rounded-lg border border-rim bg-slot p-1">
+          <div className={cn(SEGMENTED_GROUP_CLASS, "grid-cols-3")}>
             {APPEARANCES.map(({ value, label }) => (
-              <label
-                key={label}
-                className="cursor-pointer rounded-md py-1 text-center text-sm hover:bg-hover has-[:checked]:bg-highlight has-[:checked]:text-on-highlight has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-0 has-[:focus-visible]:outline-highlight has-[:disabled]:cursor-default has-[:disabled]:opacity-50"
-              >
+              <label key={label} className={SEGMENTED_OPTION_CLASS}>
                 <input
                   type="radio"
                   name="appearance"

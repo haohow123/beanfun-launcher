@@ -56,10 +56,11 @@ export function Overview() {
 
 /**
  * @param {$models.TaskOwner} owner
+ * @param {boolean} resume
  * @returns {$CancellablePromise<$models.RemoveResult>}
  */
-export function RemoveTasks(owner) {
-    return $Call.ByID(860376340, owner).then(/** @type {($result: any) => any} */(($result) => {
+export function RemoveTasks(owner, resume) {
+    return $Call.ByID(860376340, owner, resume).then(/** @type {($result: any) => any} */(($result) => {
         return $$createType3($result);
     }));
 }

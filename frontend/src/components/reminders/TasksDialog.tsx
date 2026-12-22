@@ -122,7 +122,7 @@ function Install({ overview }: { overview: Overview }) {
 
   return (
     <Confirm
-      title={tasks.owner === TaskOwner.TasksLauncher ? "重新安裝到 Windows？" : "安裝到 Windows？"}
+      title={tasks.owner === TaskOwner.TasksLauncher ? "重新安裝 Windows 排程？" : "改用 Windows 排程？"}
       points={installPoints(tasks, check)}
       path={{ label: "腳本和設定快照放在", value: SCRIPTS_FOLDER }}
       busy={install.isPending}
@@ -142,20 +142,25 @@ function Install({ overview }: { overview: Overview }) {
   )
 }
 
-function removeLabel(isPending: boolean, isTakeOver: boolean, count: number): string {
+function removeLabel(isPending: boolean, isTakeOver: boolean, keepsSending: boolean, count: number): string {
   if (isPending) return "移除中…"
   if (isTakeOver) return "移除並改由 launcher 發送"
-  return `移除 ${count} 個排程`
+  return keepsSending ? `移除 ${count} 個排程` : "移除排程並停止發送"
 }
 
-function Remove({ overview, hasFile }: { overview: Overview; hasFile: boolean }) {
+function removeTitle(isTakeOver: boolean, keepsSending: boolean): string {
+  if (isTakeOver) return "改由 launcher 發送？"
+  return keepsSending ? "改回 launcher 開著時發送？" : "停止發送提醒？"
+}
+
+function Remove({ overview, keepsSending }: { overview: Overview; keepsSending: boolean }) {
   const { closeTasks } = useReminderDialogs()
   const remove = useRemoveTasksMutation()
   const { tasks } = overview
   const isTakeOver = tasks.owner !== TaskOwner.TasksLauncher
 
   function run() {
-    remove.mutate(tasks.owner, {
+    remove.mutate({ owner: tasks.owner, resume: keepsSending }, {
       onSuccess: (result) => {
         if (result.ok) closeTasks()
       },
@@ -164,8 +169,8 @@ function Remove({ overview, hasFile }: { overview: Overview; hasFile: boolean })
 
   return (
     <Confirm
-      title={isTakeOver ? "改由 launcher 發送？" : "從 Windows 移除？"}
-      points={isTakeOver ? takeOverPoints(tasks) : removePoints(tasks, hasFile)}
+      title={removeTitle(isTakeOver, keepsSending)}
+      points={isTakeOver ? takeOverPoints(tasks) : removePoints(tasks, keepsSending)}
       path={isTakeOver && tasks.script ? { label: "這些排程執行的是", value: tasks.script } : undefined}
       busy={remove.isPending}
       outcome={<Outcome failed="移除沒有完成" result={remove.data} error={remove.error} />}
@@ -177,7 +182,7 @@ function Remove({ overview, hasFile }: { overview: Overview; hasFile: boolean })
           disabled={remove.isPending}
           onClick={run}
         >
-          {removeLabel(remove.isPending, isTakeOver, tasks.count)}
+          {removeLabel(remove.isPending, isTakeOver, keepsSending, tasks.count)}
         </Button>
       }
     />
@@ -260,7 +265,7 @@ function TasksContent() {
   if (kind === "admin") return <Admin />
   if (!seen) return null
   if (kind === "install") return <Install overview={seen} />
-  return <Remove overview={seen} hasFile={state?.hasFile ?? false} />
+  return <Remove overview={seen} keepsSending={kind === "remove" && (state?.hasFile ?? false)} />
 }
 
 function keepFocusNearby() {

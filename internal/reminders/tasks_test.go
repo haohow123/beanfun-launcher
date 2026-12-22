@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -196,7 +197,7 @@ func TestTasks_RefuseWhatTheUserDidNotSee(t *testing.T) {
 			if _, err := w.svc.InstallTasks(tt.seen); !errors.Is(err, tt.want) {
 				t.Errorf("InstallTasks = %v, want %v", err, tt.want)
 			}
-			if _, err := w.svc.RemoveTasks(tt.seen); !errors.Is(err, tt.want) {
+			if _, err := w.svc.RemoveTasks(tt.seen, true); !errors.Is(err, tt.want) {
 				t.Errorf("RemoveTasks = %v, want %v", err, tt.want)
 			}
 			w.wantTasks(t)
@@ -248,7 +249,7 @@ func TestRemoveTasks_SaysWhenTheLauncherDoesNotResume(t *testing.T) {
 	w := newWorld(t, "2026-12-22 12:00:00", `["20:00"]`)
 	w.details = w.ownDetails(true, "20-00")
 	w.onTasks = func() string { w.store.err = errors.New("disk full"); return "" }
-	_, err := w.svc.RemoveTasks(TasksLauncher)
+	_, err := w.svc.RemoveTasks(TasksLauncher, true)
 	if !errors.Is(err, ErrNotResumed) || !errors.Is(err, w.store.err) {
 		t.Fatalf("RemoveTasks = %v, want ErrNotResumed and the save error", err)
 	}
@@ -274,7 +275,7 @@ func TestRemoveTasks_LauncherTakesOver(t *testing.T) {
 				w.details = taskDetails(`D:\r\send.ps1`, `D:\r\x.json`, true, "20-00")
 			}
 			w.svc.prefs.TasksVersion = "old"
-			r, err := w.svc.RemoveTasks(owner)
+			r, err := w.svc.RemoveTasks(owner, true)
 			if err != nil || !r.OK || r.Removed != 2 {
 				t.Fatalf("RemoveTasks = %+v, %v", r, err)
 			}
@@ -297,11 +298,27 @@ func TestRemoveTasks_WithoutAFileStaysOff(t *testing.T) {
 	if err := os.Remove(w.svc.snapshot()); err != nil {
 		t.Fatal(err)
 	}
-	if r, err := w.svc.RemoveTasks(TasksLauncher); err != nil || !r.OK {
+	if r, err := w.svc.RemoveTasks(TasksLauncher, true); err != nil || !r.OK {
 		t.Fatalf("RemoveTasks = %+v, %v", r, err)
 	}
 	if w.store.prefs.Enabled {
 		t.Error("reminders turned on without a file")
+	}
+}
+
+func TestRemoveTasks_ResumeDecidesWhetherTheLauncherSends(t *testing.T) {
+	for _, resume := range []bool{true, false} {
+		t.Run(fmt.Sprint(resume), func(t *testing.T) {
+			w := newWorld(t, "2026-12-22 12:00:00", `["20:00"]`)
+			w.details = w.ownDetails(true, "20-00")
+			if r, err := w.svc.RemoveTasks(TasksLauncher, resume); err != nil || !r.OK {
+				t.Fatalf("RemoveTasks = %+v, %v", r, err)
+			}
+			w.wantTasks(t, "uninstall installed.json")
+			if got := w.store.prefs; got.Enabled != resume || got.TasksChange != "" {
+				t.Errorf("prefs = %+v, want enabled %v and no change under way", got, resume)
+			}
+		})
 	}
 }
 
@@ -405,7 +422,7 @@ func TestTasks_FailureAfterDeletingLeavesTheLauncherSending(t *testing.T) {
 	}{
 		{"reinstalling", TasksLauncher, func(s *Service) error { _, err := s.InstallTasks(TasksLauncher); return err }, true},
 		{"replacing", TasksOther, func(s *Service) error { _, err := s.InstallTasks(TasksOther); return err }, true},
-		{"removing", TasksLauncher, func(s *Service) error { _, err := s.RemoveTasks(TasksLauncher); return err }, true},
+		{"removing", TasksLauncher, func(s *Service) error { _, err := s.RemoveTasks(TasksLauncher, true); return err }, true},
 		{"installing with reminders off", TasksNone, func(s *Service) error { _, err := s.InstallTasks(TasksNone); return err }, false},
 	}
 	for _, tt := range tests {
@@ -461,6 +478,8 @@ func TestTasks_InterruptedChangeIsFinishedAtTheNextStart(t *testing.T) {
 		{"install, no usable file", changeInstall, false, false, nil, true},
 		{"removal, everything deleted", changeRemove, false, false, nil, true},
 		{"removal, some left", changeRemove, true, true, []string{"uninstall installed.json"}, true},
+		{"stop, everything deleted", changeStop, false, false, nil, false},
+		{"stop, some left", changeStop, true, true, []string{"uninstall installed.json"}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -518,7 +537,7 @@ func TestTasks_AccessDeniedDoesNotPassOnTheScriptsAdvice(t *testing.T) {
 		t.Errorf("InstallTasks = %v, want ErrTasksLocked", err)
 	}
 	w.details = w.ownDetails(true, "20-00")
-	if _, err := w.svc.RemoveTasks(TasksLauncher); !errors.Is(err, ErrTasksLocked) {
+	if _, err := w.svc.RemoveTasks(TasksLauncher, true); !errors.Is(err, ErrTasksLocked) {
 		t.Errorf("RemoveTasks = %v, want ErrTasksLocked", err)
 	}
 	lib, err := fs.ReadFile(module.Scripts, "lib.ps1")

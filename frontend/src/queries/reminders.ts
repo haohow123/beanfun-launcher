@@ -86,7 +86,7 @@ export function useInstallTasksMutation() {
 export function useRemoveTasksMutation() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (owner: TaskOwner) => RemindersService.RemoveTasks(owner),
+    mutationFn: ({ owner, resume }: { owner: TaskOwner; resume: boolean }) => RemindersService.RemoveTasks(owner, resume),
     onSettled: () => refreshStateAndOverview(qc),
   })
 }
