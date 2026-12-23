@@ -223,7 +223,9 @@ jobs:
           path: frontend/dist
 
       - name: go vet
-        run: go vet . ./internal/...
+        run: |
+          go vet . ./internal/...
+          go vet -tags apptest . ./internal/...
 
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v8

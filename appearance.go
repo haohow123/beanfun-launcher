@@ -6,8 +6,8 @@ import (
 )
 
 var (
-	pageLight = application.NewRGB(0xf5, 0xf1, 0xec)
-	pageDark  = application.NewRGB(0x15, 0x11, 0x0e)
+	pageLight = application.NewRGB(0xfe, 0xf9, 0xf1)
+	pageDark  = application.NewRGB(0x2a, 0x1b, 0x47)
 )
 
 func windowBackground(appearance string) application.RGBA {

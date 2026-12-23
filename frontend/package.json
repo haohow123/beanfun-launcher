@@ -13,11 +13,12 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:screens": "vite build && playwright test",
+    "test:app": "vite build && go build -C .. -tags production,apptest -ldflags=-H=windowsgui -o bin/launcher-apptest.exe . && playwright test --config playwright.app.config.ts",
     "preview": "vite preview"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
-    "@haohow123/design-language": "github:haohow123/design-language#v0.3.0",
+    "@haohow123/design-language": "github:haohow123/design-language#v0.4.0",
     "@tanstack/react-query": "^5.108.7",
     "@wailsio/runtime": "3.1.0",
     "class-variance-authority": "^0.7.1",

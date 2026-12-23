@@ -133,7 +133,7 @@ func TestLauncherService_GetGameState_NoWindow(t *testing.T) {
 
 	state := svc.GetGameState()
 	if state.Running {
-		t.Errorf("GetGameState.Running = true on non-Windows, want false")
+		t.Errorf("GetGameState.Running = true without a game window, want false")
 	}
 	if state.Hwnd != 0 {
 		t.Errorf("GetGameState.Hwnd = %d, want 0", state.Hwnd)

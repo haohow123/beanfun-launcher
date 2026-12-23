@@ -135,13 +135,12 @@ flowchart TB
 - **Banner image**. Loaded at runtime from the Beanfun CDN
   (`https://tw.hicdn.beanfun.com/beanfun/WebImage/<asset>`) so
   it comes from a Gamania host on the CLAUDE.md endpoint list and
-  we don't bundle Gamania artwork into a public repo. CSS
-  multi-background stacks the image *on top of* a warm fallback
-  gradient (`linear-gradient(to bottom right, #fb923c, #f59e0b,
-  #ef4444)`); when the image layer 404s the gradient takes over
+  we don't bundle Gamania artwork into a public repo. The layer
+  under the image is `bg-panel` in the dark scheme, so a missing
+  image leaves a dark banner that the light text still reads on,
   with no JS or onError plumbing. Update `BANNER_URL` in `Hero.tsx`
   when MapleStory rotates its hero banner, and check
-  `backgroundPosition` with it: the window shows about 70% of a
+  `bg-left` with it: the window shows about 70% of a
   1920×420 image, anchored left because the character and the logo
   are on the left. Art with its weight in the centre needs another
   anchor.

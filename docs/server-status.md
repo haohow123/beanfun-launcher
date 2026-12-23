@@ -12,6 +12,10 @@ CLAUDE.md, security principle 2.
 every 2 minutes (`statusInterval`). The frontend reads the cached result
 with `MapleService.ServerStatus()`; no frontend call triggers a probe.
 
+Two minutes keeps the traffic to Gamania low. The server rarely changes state,
+usually around announced maintenance, and the dot is only information: it
+blocks nothing, so a late change does no harm.
+
 ## One probe cycle
 
 1. Connect over TCP to every host in `gameServerHosts` at once, 3 seconds
@@ -43,6 +47,10 @@ Tests (`internal/maple/status_test.go`): `_AnyHostOnline_MarksOnline`,
 Tests: `_StateChangeUpdatesCheckedSince`, `_NoStateChange_KeepsCheckedSince`.
 
 ## Callbacks
+
+Windows files the notification under `appName` in `main.go`, which is also the
+Wails app name (the AUMID). Changing it makes Windows treat the launcher as a
+new app, with its own notification settings.
 
 - `OnServerOnline` plays the alert sound and shows the Windows
   notification (`notifyServerOnline` in `main.go`). It fires only when

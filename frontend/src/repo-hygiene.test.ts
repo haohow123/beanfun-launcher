@@ -1,7 +1,8 @@
 import { spawnSync, execFileSync } from "node:child_process"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 const repo = join(import.meta.dirname, "..", "..")
 
@@ -43,9 +44,9 @@ describe("被 commit 的檔案沒有 email 或本機路徑", () => {
 describe("no-new-comments hook", () => {
   const hook = join(repo, ".claude", "hooks", "no-new-comments.mjs")
 
-  function decide(toolName: string, toolInput: Record<string, string>): string {
+  function decide(toolName: string, toolInput: Record<string, string>, cwd = repo): string {
     const result = spawnSync(process.execPath, [hook], {
-      input: JSON.stringify({ tool_name: toolName, tool_input: toolInput }),
+      input: JSON.stringify({ tool_name: toolName, tool_input: toolInput, cwd }),
       env: { ...process.env, CLAUDE_PROJECT_DIR: repo },
       encoding: "utf8",
     })
@@ -73,9 +74,13 @@ describe("no-new-comments hook", () => {
       edit("frontend/src/x.ts", `${slash} ${["eslint", "disable"].join("-")} x\na()`, `${slash} ${["eslint", "disable"].join("-")} x\nb()`),
       "allow",
     ],
-    ["保留既有註解", edit("x.go", `${slash} old\na := 1`, `${slash} old\na := 2`), "allow"],
+    ["改了程式卻留著上面的舊註解", edit("x.go", `${slash} old\nconst a = 1`, `${slash} old\nvar a = 1`), "deny"],
+    ["改的地方跟舊註解隔著別的程式", edit("x.go", `${slash} old\na := 1\nb := 1`, `${slash} old\na := 1\nb := 2`), "allow"],
+    ["在舊註解上面加程式", edit("x.go", `${slash} old\na := 1`, `b := 1\n\n${slash} old\na := 1`), "allow"],
     ["刪掉註解", edit("x.go", `${slash} old\na := 1`, "a := 1"), "allow"],
     ["網址不算註解", edit("frontend/src/x.ts", "a()", 'a("https:' + slash + 'example.org")'), "allow"],
+    ["字串裡的斜線不算註解", edit("x.go", "a()", `a("see ${slash}go:build")`), "allow"],
+    ["字串後面的註解要算", edit("x.go", "a()", `a("x") ${slash} why`), "deny"],
     ["Markdown 標題不算", edit("docs/x.md", "x", "# title\nx"), "allow"],
   ])("%s", (_name, toolInput, expected) => {
     expect(decide("Edit", toolInput)).toBe(expected)
@@ -83,5 +88,56 @@ describe("no-new-comments hook", () => {
 
   it("Write 新檔帶 JSDoc 會被擋", () => {
     expect(decide("Write", { file_path: join(repo, "frontend/src/new-file.ts"), content: "/** why */\nexport const a = 1\n" })).toBe("deny")
+  })
+
+  describe("在真的 repo 裡", () => {
+    const before = `package maple\n\n${slash} statusInterval is how often the heartbeat\n${slash} re-probes game servers.\nconst statusInterval = 2 * time.Minute\n`
+    const after = before.replace("const", "var")
+    const withoutComment = "package maple\n\nvar statusInterval = 2 * time.Minute\n"
+    let dir = ""
+    const file = () => join(dir, "service.go")
+    const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t", ...args], { cwd: dir })
+    const commit = (command: string) => decide("Bash", { command }, dir)
+
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), "comment-hook-"))
+      git("init", "-q")
+      writeFileSync(file(), before)
+      git("add", ".")
+      git("commit", "-q", "-m", "x")
+    })
+    afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+    it("只改 const 那個字，也看得到它上面的註解", () => {
+      expect(decide("Edit", { file_path: file(), old_string: "const statusInterval", new_string: "var statusInterval" })).toBe("deny")
+    })
+
+    it("整個檔案重寫也一樣", () => {
+      expect(decide("Write", { file_path: file(), content: after })).toBe("deny")
+      expect(decide("Write", { file_path: file(), content: withoutComment })).toBe("allow")
+    })
+
+    it("用腳本改完再 commit，一樣會被擋", () => {
+      writeFileSync(file(), after)
+      expect(commit("git add service.go && git commit -m x")).toBe("deny")
+      expect(commit("git commit -am x")).toBe("deny")
+      git("add", ".")
+      expect(commit("git commit -m x")).toBe("deny")
+    })
+
+    it("用腳本新增的檔案帶註解，commit 會被擋", () => {
+      writeFileSync(join(dir, "new.go"), `package maple\n\n${slash} why\nvar a = 1\n`)
+      expect(commit("git add -A; git commit -m x")).toBe("deny")
+    })
+
+    it("註解一起刪掉就能 commit", () => {
+      writeFileSync(file(), withoutComment)
+      expect(commit("git add -A && git commit -m x")).toBe("allow")
+    })
+
+    it("沒有要 commit 就不檢查", () => {
+      writeFileSync(file(), after)
+      expect(commit("git status")).toBe("allow")
+    })
   })
 })
