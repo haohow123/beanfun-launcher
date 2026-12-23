@@ -269,7 +269,7 @@ function StatusStrip({ state, tasks }: { state: State; tasks: Tasks }) {
   const isOn = isSending(state)
   const Icon = isOn ? Bell : BellOff
   return (
-    <div id={STRIP_ID} tabIndex={-1} className="flex flex-col gap-1.5 outline-hidden">
+    <div id={STRIP_ID} tabIndex={-1} className="flex flex-col gap-1.5 outline-none">
       {(isBlocked || hasListWarning) && (
         <ReminderNotice className="flex-col items-stretch gap-1.5">
           {isBlocked && <SendingWarning tasks={tasks} />}
