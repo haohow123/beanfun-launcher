@@ -41,7 +41,8 @@ User-Agent: Mozilla/5.0 … Chrome/130.0.0.0 …
 Follow redirects. The portal returns a 302 chain that lands on
 `https://auth.games.gamania.com/checkin_step2.aspx?skey={value}&display_mode=2`
 or similar. The session-key value lives in the final URL's query
-string. No code names this host: the launcher only follows the redirect.
+string. No code names this host: the launcher only follows the redirect,
+within the limits in [Redirects](#redirects).
 Until mid-December 2026 it was `tw.newlogin.beanfun.com`.
 
 **Scrape regex:** `[sp][Ss]?[Kk]ey=([^&]+)`.
@@ -334,6 +335,26 @@ low-frequency edge case.
 `cookiejar.Jar`. All seven calls go through the same client; cookies
 set by any response (including via redirects) are visible to all
 subsequent calls.
+
+Each client has its own copy of the default transport. With a shared one, a
+test server closing its connections breaks requests of other tests.
+
+### Redirects
+
+`Endpoints.checkRedirect` follows a redirect only over HTTPS and only to
+`beanfun.com`, `gamania.com` or a host below them. Anything else is refused
+before a request is sent, and the error names the refused host without its
+query.
+
+The rule names domains rather than hosts because Beanfun changes the login host
+without notice, as in December 2026. A list of hosts would stop every login
+until a new launcher version. Test servers pass because a redirect within the
+configured endpoints is allowed too.
+
+`TestCheckRedirect` and `TestRedirectOutsideGamania_NeverReachesTheOtherServer`
+hold this.
+
+### One client per login
 
 `LoginService.StartQRLogin` mints a **fresh** `BeanfunClient` (and a
 fresh jar) on every call. Re-using a jar across login attempts caused

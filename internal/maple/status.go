@@ -126,17 +126,9 @@ type Checker struct {
 	OnStatusChanged func(Status)
 }
 
-// NewChecker returns a Checker that uses httpClient for the
-// self-network canary. Pass nil to get a private &http.Client{} —
-// deliberately NOT aliased to http.DefaultClient, which is a
-// process-wide singleton: if any other code (current or future
-// dependency) ever assigns to http.DefaultClient.Jar, the canary
-// would silently start carrying cookies. A dedicated client
-// guarantees the canary stays jar-less + header-less, matching
-// CLAUDE.md security principle #2 (no incidental data sent).
 func NewChecker(httpClient *http.Client) *Checker {
 	if httpClient == nil {
-		httpClient = &http.Client{}
+		httpClient = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
 	return &Checker{httpClient: httpClient}
 }

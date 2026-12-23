@@ -6,6 +6,7 @@ export const FRIENDLY: ReadonlyArray<readonly [string, string]> = [
   ["settings: file unreadable", "設定檔目前讀不到，這次沒有存檔，請稍後再試"],
   ["no desktop user to write as", "找不到目前登入的 Windows 使用者，這次沒有存檔。請用自己的 Windows 帳號開啟 launcher"],
   ["ip temporarily blocked", "beanfun 暫時鎖定此 IP，請稍後再試"],
+  ["redirect outside Gamania refused", "beanfun 轉到不是橘子的網址，為了保護帳號已停止連線。請確認網路環境後再試"],
   ["already running", "遊戲已開啟，請稍候再試"],
   ["game window is not the signed game", "遊戲視窗不是 NEXON 簽章的程式，未送出帳密"],
   ["cannot inspect the game window's process", "無法確認遊戲視窗背後的程式（可能被防作弊阻擋），未送出帳密"],
