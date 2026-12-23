@@ -37,12 +37,6 @@ jobs:
           version: 3.x
           repo-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Install NSIS
-        # windows-latest dropped NSIS from its pre-installed image
-        # circa 2022. Chocolatey is pre-installed, so one line restores
-        # makensis on $PATH for `task windows:create:nsis:installer`.
-        run: choco install nsis -y --no-progress
-
       - name: Derive version from tag
         id: ver
         shell: bash
@@ -68,39 +62,12 @@ jobs:
           echo "--- build/windows/info.json ---"
           cat build/windows/info.json
 
-      - name: Build Windows .exe + NSIS installer
-        run: task windows:package
+      - name: Build Windows .exe
+        run: task windows:build
         env:
-          # Plumbed into ldflags as `-X main.version=$VERSION` so the
-          # runtime log filename can carry the tag.
           VERSION: ${{ steps.ver.outputs.tag }}
 
-      - name: Locate artifacts
-        id: art
-        shell: bash
-        run: |
-          set -e
-          exe=$(ls bin/*.exe 2>/dev/null | grep -v -- '-installer' | head -1)
-          inst=$(ls bin/*-installer.exe 2>/dev/null | head -1)
-          if [ -z "$inst" ]; then
-            inst=$(ls build/windows/nsis/*-installer.exe 2>/dev/null | head -1)
-          fi
-          echo "exe=$exe"     >> "$GITHUB_OUTPUT"
-          echo "inst=$inst"   >> "$GITHUB_OUTPUT"
-          echo "Found: $exe + $inst"
-
       - name: Create GitHub Release
-        # No --prerelease, no --latest. The alpha.26 attempt taught us
-        # (via HTTP 422 "Latest release cannot be draft or prerelease")
-        # that the GitHub release API treats those two flags as
-        # mutually exclusive. README links rely on the
-        # /releases/latest/download/<asset> redirect (see #63), so
-        # "Latest" wins. The alpha-quality signal lives in the tag
-        # name (`v0.1.0-alpha.N`) and the auto-generated notes — losing
-        # the prerelease badge is a cosmetic-only cost for an
-        # audience that already knows this is a third-party launcher.
-        # --latest is omitted because it's the default behavior when
-        # there are no other non-prerelease releases to compete with.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
@@ -108,5 +75,4 @@ jobs:
           gh release create '${{ steps.ver.outputs.tag }}' \
             --title '${{ steps.ver.outputs.tag }}' \
             --generate-notes \
-            '${{ steps.art.outputs.exe }}' \
-            '${{ steps.art.outputs.inst }}'
+            bin/beanfun-launcher.exe

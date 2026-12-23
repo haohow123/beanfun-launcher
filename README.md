@@ -21,14 +21,20 @@ discretion regarding Gamania's Terms of Service.
 
 最新版本 / Latest: **[Releases](https://github.com/haohow123/beanfun-launcher/releases/latest)** (Windows)
 
-- Installer: [`beanfun-launcher-amd64-installer.exe`](https://github.com/haohow123/beanfun-launcher/releases/latest/download/beanfun-launcher-amd64-installer.exe)
-- Portable: [`beanfun-launcher.exe`](https://github.com/haohow123/beanfun-launcher/releases/latest/download/beanfun-launcher.exe)
+- [`beanfun-launcher.exe`](https://github.com/haohow123/beanfun-launcher/releases/latest/download/beanfun-launcher.exe)
+
+不用安裝，下載後放在固定的資料夾直接開啟；更新時用新的檔案換掉舊的，設定會留著。
+畫面需要 Microsoft Edge WebView2 Runtime，Windows 11 內建。如果電腦上沒有，launcher 會跳出說明，到
+[微軟網站](https://aka.ms/webview2)下載安裝後再開啟。
+
+`v0.6.0` 以前有安裝版，之後只提供上面這個檔案。從安裝版換過來時，先到 Windows 的「已安裝的應用程式」移除，設定會留著。
+移除時會刪掉整個安裝資料夾，自己放進去的檔案要先移走。
 
 ## 使用方式 / How to use
 
 ### 開啟
 
-安裝版或免安裝版擇一即可。每次開啟時 Windows 都會跳出系統管理員權限確認（UAC）：
+每次開啟時 Windows 都會跳出系統管理員權限確認（UAC）：
 新楓之谷本身以系統管理員身分執行，launcher 也要同樣的權限才能把帳密送進遊戲視窗。
 
 ### 登入 Beanfun

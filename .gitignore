@@ -4,7 +4,6 @@ frontend/dist
 frontend/e2e-results
 frontend/node_modules
 build/linux/appimage/build
-build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 
 # Stray binary outputs (e.g. cmd/eventprobe stops here if -o omitted)
 /*.exe

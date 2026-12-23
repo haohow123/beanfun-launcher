@@ -16,11 +16,6 @@ tasks:
     cmds:
       - task: "{{OS}}:build"
 
-  package:
-    summary: Packages a production build of the application
-    cmds:
-      - task: "{{OS}}:package"
-
   run:
     summary: Runs the application
     cmds:
