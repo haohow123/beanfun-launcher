@@ -9,3 +9,14 @@
 - `build/windows/icon.ico` is assembled from both sources with Pillow, because `wails3 generate icons` takes one input. After changing either source, run in `build/`: `python -c "from PIL import Image; big=Image.open('appicon.png'); small=Image.open('appicon-small.png'); big.save('windows/icon.ico', sizes=[(n,n) for n in (16,20,24,32,48,64,128,256)], append_images=[small.resize((n,n),Image.LANCZOS) for n in (16,20,24,32)])"`. Then copy the 32px image out of the `.ico` for the title bar: `python -c "import struct; d=open('windows/icon.ico','rb').read(); e=next(6+i*16 for i in range(d[4]) if d[6+i*16]==32); n,o=struct.unpack_from('<II',d,e+8); open('../frontend/src/assets/app-icon-32.png','wb').write(d[o:o+n])"`. `frontend/src/app-icon.test.ts` checks the sizes in the `.ico` and that the title bar uses that image.
 - The tasks that generate bindings, icons and the `.syso` file first check that `wails3 version` equals the Wails version in `go.mod` (`check:wails3:version` in `build/Taskfile.yml`) and stops when they differ. The icons and `frontend/bindings` are tracked, and a CLI from another Wails version rewrites the icons and drops `frontend/bindings/events/index.js`. Install the matching CLI with `go install github.com/wailsapp/wails/v3/cmd/wails3@<version in go.mod>`. `wails3 version` prints to stderr, so the check reads both streams.
 - `frontend/bindings/` is written by `wails3 generate bindings`, including its comments and `eslint-disable` lines, which come from Wails's templates. Do not edit it: CI regenerates it and fails on any difference. `.gitattributes` marks it `linguist-generated`, so GitHub collapses it in pull requests.
+
+## Frontend unit tests
+
+`frontend/src/test/setup.ts` replaces the Wails bindings and runtime for every
+Vitest file.
+
+- It keeps the runtime's real `Create` helpers, because the generated models
+  import them when they load.
+- It stops the timer the runtime starts while loading. The timer only repeats a
+  setup that is already done, and when it fired after a short test file had
+  ended, the whole run failed with `window is not defined`.
