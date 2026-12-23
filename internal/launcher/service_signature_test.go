@@ -74,7 +74,7 @@ func countingOTPServer(t *testing.T, hits *atomic.Int32) *beanfun.BeanfunClient 
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, err := beanfun.NewBeanfunClientWithEndpoints(beanfun.Endpoints{LoginBase: base, PortalBase: base, NewloginBase: base})
+	client, err := beanfun.NewBeanfunClientWithEndpoints(beanfun.Endpoints{LoginBase: base, PortalBase: base})
 	if err != nil {
 		t.Fatal(err)
 	}

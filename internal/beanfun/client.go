@@ -22,17 +22,11 @@ const (
 	maxResponseBodyBytes int64 = 16 << 20
 )
 
-// Endpoints holds the base URLs the Beanfun login flow touches. Tests
-// swap these for an httptest.Server via NewBeanfunClientWithEndpoints.
 type Endpoints struct {
-	LoginBase  *url.URL // https://login.beanfun.com/
-	PortalBase *url.URL // https://tw.beanfun.com/
-	// NewloginBase is reached only by following the portal's Step-0
-	// redirect, never dialled directly — no code builds URLs from it.
-	NewloginBase *url.URL // https://tw.newlogin.beanfun.com/
+	LoginBase  *url.URL
+	PortalBase *url.URL
 }
 
-// DefaultEndpoints returns the production TW endpoints.
 func DefaultEndpoints() Endpoints {
 	must := func(s string) *url.URL {
 		u, err := url.Parse(s)
@@ -42,9 +36,8 @@ func DefaultEndpoints() Endpoints {
 		return u
 	}
 	return Endpoints{
-		LoginBase:    must("https://login.beanfun.com/"),
-		PortalBase:   must("https://tw.beanfun.com/"),
-		NewloginBase: must("https://tw.newlogin.beanfun.com/"),
+		LoginBase:  must("https://login.beanfun.com/"),
+		PortalBase: must("https://tw.beanfun.com/"),
 	}
 }
 

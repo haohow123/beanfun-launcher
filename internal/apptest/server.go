@@ -35,7 +35,7 @@ const (
 var fakedHosts = []string{
 	"login.beanfun.com",
 	"tw.beanfun.com",
-	"tw.newlogin.beanfun.com",
+	"auth.games.gamania.com",
 	"haohow123.github.io",
 }
 
@@ -98,11 +98,9 @@ func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("tw.beanfun.com/beanfun_block/bflogin/default.aspx", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "https://tw.newlogin.beanfun.com/checkin_step2.aspx?skey=FAKE_SESSION_KEY", http.StatusFound)
+		http.Redirect(w, r, "https://auth.games.gamania.com/checkin_step2.aspx?skey=FAKE_SESSION_KEY", http.StatusFound)
 	})
-	mux.HandleFunc("tw.newlogin.beanfun.com/checkin_step2.aspx", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "https://login.beanfun.com/Login/Index?pSKey=FAKE_SESSION_KEY", http.StatusFound)
-	})
+	mux.HandleFunc("auth.games.gamania.com/checkin_step2.aspx", func(http.ResponseWriter, *http.Request) {})
 	mux.HandleFunc("login.beanfun.com/Login/Index", func(w http.ResponseWriter, _ *http.Request) {
 		write(w, "text/html", `<input name="__RequestVerificationToken" type="hidden" value="FAKE_TOKEN" />`)
 	})

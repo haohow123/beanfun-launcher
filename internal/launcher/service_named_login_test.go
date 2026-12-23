@@ -44,7 +44,7 @@ func expiredOTPServer(t *testing.T) *beanfun.BeanfunClient {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, err := beanfun.NewBeanfunClientWithEndpoints(beanfun.Endpoints{LoginBase: base, PortalBase: base, NewloginBase: base})
+	client, err := beanfun.NewBeanfunClientWithEndpoints(beanfun.Endpoints{LoginBase: base, PortalBase: base})
 	if err != nil {
 		t.Fatal(err)
 	}
