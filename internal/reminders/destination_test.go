@@ -180,7 +180,7 @@ func TestDiscordWithoutWebhookSendsNothing(t *testing.T) {
 	if err := w.svc.SetChannel(ChannelDiscord); err != nil {
 		t.Fatal(err)
 	}
-	if w.sched.beat != nil || w.svc.State() != (State{HasFile: true, Channel: ChannelDiscord}) {
+	if w.sched.beat != nil || !reflect.DeepEqual(w.svc.State(), State{HasFile: true, Channel: ChannelDiscord}) {
 		t.Fatalf("sending = %v, state %+v", w.sched.beat != nil, w.svc.State())
 	}
 	w.svc.prefs.MidnightDone = "2026-12-21"
@@ -268,21 +268,6 @@ func TestChoose_WebhookInTheFile(t *testing.T) {
 				w.wantSends(t)
 			}
 		})
-	}
-}
-
-func TestUsePreset_NeverTakesItsWebhook(t *testing.T) {
-	w, applied := presetWorld(t)
-	w.svc.preset = func(context.Context) ([]byte, error) { return []byte(withWebhook), nil }
-	if err := w.svc.SetChannel(ChannelDiscord); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := w.svc.UsePreset(); err != nil {
-		t.Fatal(err)
-	}
-	w.wantDiscord(t, Discord{})
-	if strings.Contains(strings.ToLower(*applied), "webhook") {
-		t.Fatalf("applied %s", *applied)
 	}
 }
 

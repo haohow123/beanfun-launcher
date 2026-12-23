@@ -1,17 +1,13 @@
 package reminders
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
-
-	"github.com/haohow123/beanfun-launcher/internal/deelevate"
 )
 
 const samplePreset = `{"remind":["20:00"],"items":[{"name":"new"}],"events":[]}`
@@ -64,123 +60,8 @@ func TestDownloadPreset(t *testing.T) {
 	}
 }
 
-func presetWorld(t *testing.T) (*world, *string) {
-	t.Helper()
-	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
-	w.svc.preset = func(context.Context) ([]byte, error) { return []byte(samplePreset), nil }
-	applied := new(string)
-	w.svc.client.run = func(ctx context.Context, exe string, args ...string) (deelevate.Result, error) {
-		if slices.Contains(args, "-NoTasks") {
-			content, err := os.ReadFile(argAfter(args, "-ConfigPath"))
-			if err != nil {
-				return deelevate.Result{}, err
-			}
-			*applied = string(content)
-		}
-		return w.run(ctx, exe, args...)
-	}
-	return w, applied
-}
-
-func (w *world) wantNoDownload(t *testing.T) {
-	t.Helper()
-	if _, err := os.Stat(filepath.Join(w.svc.client.dir, stagedName)); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("the downloaded copy is still there: %v", err)
-	}
-}
-
-func TestService_UsePreset(t *testing.T) {
-	w, applied := presetWorld(t)
-	w.save(t, ChannelDiscord, mine)
-	check, err := w.svc.UsePreset()
-	if err != nil || !check.OK {
-		t.Fatalf("UsePreset = %+v, %v", check, err)
-	}
-	if !strings.Contains(*applied, mine.Webhook) || !strings.Contains(*applied, `"new"`) {
-		t.Errorf("applied %s, want the preset with the saved webhook", *applied)
-	}
-	state := w.svc.State()
-	if !state.Preset || state.ChosenOn != "2026-12-22" || state.Channel != ChannelDiscord || !w.store.prefs.Preset {
-		t.Errorf("State = %+v, want the preset recorded and the channel unchanged", state)
-	}
-	w.wantNoDownload(t)
-
-	if _, err := w.svc.Choose(chosenFile(t)); err != nil {
-		t.Fatal(err)
-	}
-	if w.svc.State().Preset {
-		t.Error("still marked as the preset after choosing a file")
-	}
-}
-
-func TestService_UsePresetFailuresKeepTheFile(t *testing.T) {
-	const mineList = `{"webhook":"mine","items":[]}`
-	offline := errors.New("offline")
-	tests := []struct {
-		name, snapshot string
-		arrange        func(*world)
-		err            error
-	}{
-		{"offline", mineList, func(w *world) {
-			w.svc.preset = func(context.Context) ([]byte, error) { return nil, offline }
-		}, offline},
-		{"refused by the scripts", mineList, func(w *world) { w.refuse = true }, nil},
-		{"not a list", mineList, func(w *world) {
-			w.svc.preset = func(context.Context) ([]byte, error) { return []byte(`<html>`), nil }
-		}, ErrPresetDownload},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			w, _ := presetWorld(t)
-			if err := os.WriteFile(w.svc.snapshot(), []byte(tc.snapshot), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			tc.arrange(w)
-			check, err := w.svc.UsePreset()
-			if !errors.Is(err, tc.err) || check.OK {
-				t.Fatalf("UsePreset = %+v, %v; want %v", check, err, tc.err)
-			}
-			if tc.err == nil && len(check.Errors) == 0 {
-				t.Error("no reason given")
-			}
-			got, err := os.ReadFile(w.svc.snapshot())
-			if err != nil || string(got) != tc.snapshot || w.svc.State().Preset {
-				t.Errorf("file in use = %s, %v; want it unchanged", got, err)
-			}
-			w.wantNoDownload(t)
-		})
-	}
-}
-
-func TestService_UsePresetYieldsToANewerFile(t *testing.T) {
-	w, applied := presetWorld(t)
-	file := chosenFile(t)
-	w.svc.preset = func(context.Context) ([]byte, error) {
-		if _, err := w.svc.Choose(file); err != nil {
-			t.Error(err)
-		}
-		*applied = ""
-		return []byte(samplePreset), nil
-	}
-	if _, err := w.svc.UsePreset(); !errors.Is(err, ErrFileChanged) {
-		t.Fatalf("UsePreset = %v, want ErrFileChanged", err)
-	}
-	if *applied != "" || w.svc.State().Preset {
-		t.Error("the download replaced a file chosen after it started")
-	}
-}
-
-func TestService_AFailedCheckAppliesNothing(t *testing.T) {
-	w, applied := presetWorld(t)
-	w.checkErr = errors.New("timeout")
-	if _, err := w.svc.UsePreset(); !errors.Is(err, w.checkErr) || *applied != "" || w.svc.State().Preset {
-		t.Fatalf("UsePreset = %v, applied %q; want the error and the list in use kept", err, *applied)
-	}
-	w.wantNoDownload(t)
-}
-
 func TestService_RemovesDownloadsLeftByACrash(t *testing.T) {
-	w, _ := presetWorld(t)
+	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
 	left := []string{stagedName, stagedName + "-123.tmp", discordName + "-123.tmp", snapshotName + ".tmp"}
 	for _, name := range left {
 		if err := os.WriteFile(filepath.Join(w.svc.client.dir, name), []byte("{}"), 0o600); err != nil {

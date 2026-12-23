@@ -164,6 +164,9 @@ func TestRetireOwnTasks(t *testing.T) {
 			w.store.prefs, w.svc.prefs = tt.before, tt.before
 			changes := 0
 			w.svc.onChanged = func() { changes++ }
+			if !tt.noFile {
+				tt.want.List = ListCustom
+			}
 			w.svc.resume()
 			w.wantTasks(t, tt.wantTasks...)
 			if w.store.prefs != tt.want {

@@ -106,12 +106,24 @@ export function State() {
 }
 
 /**
- * @returns {$CancellablePromise<$models.CheckResult>}
+ * @returns {$CancellablePromise<void>}
  */
-export function UsePreset() {
-    return $Call.ByID(1486101138).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType6($result);
-    }));
+export function StopDefaultList() {
+    return $Call.ByID(2603193211);
+}
+
+/**
+ * @returns {$CancellablePromise<void>}
+ */
+export function UseCustomList() {
+    return $Call.ByID(75979302);
+}
+
+/**
+ * @returns {$CancellablePromise<void>}
+ */
+export function UseDefaultList() {
+    return $Call.ByID(4155298878);
 }
 
 // Private type creation functions
@@ -121,4 +133,3 @@ const $$createType2 = $models.Overview.createFrom;
 const $$createType3 = $Create.Array($Create.Any);
 const $$createType4 = $models.TestResult.createFrom;
 const $$createType5 = $models.State.createFrom;
-const $$createType6 = $models.CheckResult.createFrom;

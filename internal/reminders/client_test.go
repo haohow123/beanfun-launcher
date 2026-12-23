@@ -39,8 +39,6 @@ func TestClient_CommandLines(t *testing.T) {
 	}{
 		{"check", func(c *Client) error { _, err := c.Check(t.Context(), "a.json"); return err },
 			"install.ps1", []string{"-ConfigPath", "a.json", "-DryRun", "-Json"}},
-		{"snapshot", func(c *Client) error { _, err := c.WriteSnapshot(t.Context(), "a.json", "s.json"); return err },
-			"install.ps1", []string{"-ConfigPath", "a.json", "-SnapshotPath", "s.json", "-NoTasks", "-Json"}},
 		{"status", func(c *Client) error { _, err := c.Status(t.Context()); return err },
 			"install.ps1", []string{"-Status", "-Json"}},
 		{"uninstall", func(c *Client) error { _, err := c.Uninstall(t.Context(), "s.json"); return err },

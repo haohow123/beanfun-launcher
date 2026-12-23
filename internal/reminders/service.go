@@ -1,17 +1,13 @@
 package reminders
 
 import (
-	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
-
-	"github.com/haohow123/beanfun-launcher/internal/localpath"
 )
 
 const (
@@ -30,16 +26,18 @@ var (
 )
 
 type Prefs struct {
-	Enabled      bool    `json:"enabled,omitempty"`
-	Channel      Channel `json:"channel,omitempty"`
-	MidnightDone string  `json:"midnightDone,omitempty"`
-	FileName     string  `json:"fileName,omitempty"`
-	ChosenOn     string  `json:"chosenOn,omitempty"`
-	Preset       bool    `json:"preset,omitempty"`
-	CardHidden   bool    `json:"cardHidden,omitempty"`
-	TasksVersion string  `json:"tasksVersion,omitempty"`
-	TasksChange  string  `json:"tasksChange,omitempty"`
-	TasksRemoved int     `json:"tasksRemoved,omitempty"`
+	Enabled      bool     `json:"enabled,omitempty"`
+	Channel      Channel  `json:"channel,omitempty"`
+	MidnightDone string   `json:"midnightDone,omitempty"`
+	FileName     string   `json:"fileName,omitempty"`
+	ChosenOn     string   `json:"chosenOn,omitempty"`
+	Preset       bool     `json:"preset,omitempty"`
+	List         ListKind `json:"list,omitempty"`
+	UpdatedAt    string   `json:"updatedAt,omitempty"`
+	CardHidden   bool     `json:"cardHidden,omitempty"`
+	TasksVersion string   `json:"tasksVersion,omitempty"`
+	TasksChange  string   `json:"tasksChange,omitempty"`
+	TasksRemoved int      `json:"tasksRemoved,omitempty"`
 }
 
 type PrefsStore interface {
@@ -60,8 +58,13 @@ type State struct {
 
 	FileName   string `json:"fileName"`
 	ChosenOn   string `json:"chosenOn"`
-	Preset     bool   `json:"preset"`
 	CardHidden bool   `json:"cardHidden"`
+
+	List        ListKind `json:"list"`
+	HasCustom   bool     `json:"hasCustom"`
+	UpdatedAt   string   `json:"updatedAt"`
+	UpdateError string   `json:"updateError"`
+	Refused     []string `json:"refused"`
 }
 
 type Overview struct {
@@ -85,13 +88,20 @@ type Service struct {
 	preset func(context.Context) ([]byte, error)
 
 	retireMu sync.Mutex
+	updateMu sync.Mutex
 	fileMu   sync.Mutex
 	switchMu sync.Mutex
 
-	mu       sync.Mutex
-	prefs    Prefs
-	stale    bool
-	applied  int
+	mu      sync.Mutex
+	prefs   Prefs
+	stale   bool
+	choices int
+	refused []string
+
+	triedAt   time.Time
+	updateErr error
+	endUpdate context.CancelFunc
+
 	times    []string
 	timesDay string
 	last     time.Time
@@ -126,10 +136,14 @@ func newService(client *Client, store PrefsStore, sched Scheduler) *Service {
 }
 
 func (s *Service) resume() {
-	if _, err := s.client.powershell(); err != nil {
+	since := s.now()
+	if _, err := s.client.powershell(); err != nil || s.isUnread() {
 		return
 	}
 	err := s.adoptOldSettings()
+	if err == nil {
+		err = s.adoptOldList()
+	}
 	if err == nil {
 		err = s.alignSnapshot()
 	}
@@ -137,17 +151,22 @@ func (s *Service) resume() {
 		slog.Warn("reminders: not sending, the settings do not match the list in use", "err", err)
 		return
 	}
-	if !s.tasksRecorded() {
-		s.startIfWanted()
+	choice, usesDefault := s.lastChoice(), s.usesDefault()
+	if !s.tasksRecorded() && !usesDefault {
+		s.startIfWanted(since)
 		return
 	}
 	s.spawn(func() {
+		if usesDefault {
+			_ = s.updateDefault(context.Background(), choice)
+			s.keepDefaultUpdated()
+		}
 		s.retireOwnTasks()
-		s.startIfWanted()
+		s.startIfWanted(since)
 	})
 }
 
-func (s *Service) startIfWanted() {
+func (s *Service) startIfWanted(since time.Time) {
 	s.switchMu.Lock()
 	defer s.switchMu.Unlock()
 	to, err := s.destination()
@@ -159,7 +178,7 @@ func (s *Service) startIfWanted() {
 	idle := s.sending == nil
 	s.mu.Unlock()
 	if idle && to.sends() {
-		s.start()
+		s.start(since)
 	}
 }
 
@@ -167,6 +186,12 @@ func (s *Service) lastSwitch() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.switches
+}
+
+func (s *Service) isUnread() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.stale
 }
 
 func (s *Service) reload() {
@@ -189,6 +214,12 @@ func (s *Service) State() State {
 	s.reload()
 	p := s.savedPrefs()
 	discord, _, _ := s.savedDiscord()
+	s.mu.Lock()
+	refused, updateError := s.refused, ""
+	if p.List == ListDefault && s.updateErr != nil {
+		updateError = s.updateErr.Error()
+	}
+	s.mu.Unlock()
 	return State{
 		HasFile:      s.hasFile(),
 		Channel:      p.Channel,
@@ -196,8 +227,12 @@ func (s *Service) State() State {
 		TasksRemoved: p.TasksRemoved,
 		FileName:     p.FileName,
 		ChosenOn:     p.ChosenOn,
-		Preset:       p.Preset,
 		CardHidden:   p.CardHidden,
+		List:         p.List,
+		HasCustom:    isFile(s.listPath(ListCustom)),
+		UpdatedAt:    p.UpdatedAt,
+		UpdateError:  updateError,
+		Refused:      refused,
 	}
 }
 
@@ -226,83 +261,6 @@ func (s *Service) Overview() (Overview, error) {
 	}
 	o.Tasks = s.describe(status)
 	return o, nil
-}
-
-func (s *Service) Choose(path string) (Chosen, error) {
-	if err := localpath.Check(path); err != nil {
-		return Chosen{}, err
-	}
-	path = filepath.Clean(path)
-	if err := localpath.RejectLink(path); err != nil {
-		return Chosen{}, err
-	}
-	if err := s.prepare(); err != nil {
-		return Chosen{}, err
-	}
-	s.reload()
-	s.fileMu.Lock()
-	defer s.fileMu.Unlock()
-	list, err := readAsUser(path)
-	if err != nil {
-		return Chosen{}, fmt.Errorf("%w: %w", ErrFileUnreadable, err)
-	}
-	return s.apply(context.Background(), list, filepath.Base(path), false)
-}
-
-func (s *Service) apply(ctx context.Context, list []byte, name string, preset bool) (Chosen, error) {
-	defer s.removeStaged()
-	if err := s.stage(list); err != nil {
-		return Chosen{}, err
-	}
-	check, err := s.client.Check(ctx, s.staged())
-	if err != nil || !check.OK {
-		return Chosen{Check: check.withLists()}, err
-	}
-	to, err := s.destination()
-	if err != nil {
-		return Chosen{}, err
-	}
-	offered, err := discordIn(list)
-	if err != nil {
-		return Chosen{}, err
-	}
-	takeWebhook := to.discord.Webhook == "" && offered.Webhook != ""
-	if takeWebhook {
-		to.discord = Discord{Webhook: offered.Webhook, Role: cmp.Or(offered.Role, to.discord.Role)}
-		if err := s.saveDiscord(to.discord); err != nil {
-			return Chosen{}, err
-		}
-	}
-	config, err := listFor(list, to)
-	if err != nil {
-		return Chosen{}, err
-	}
-	if err := s.stage(config); err != nil {
-		return Chosen{}, err
-	}
-	applied, err := s.client.WriteSnapshot(ctx, s.staged(), s.snapshot())
-	if err != nil {
-		return Chosen{}, err
-	}
-	if !applied.OK {
-		return Chosen{Check: CheckResult{Errors: applied.Errors}.withLists(), WebhookTaken: takeWebhook}, nil
-	}
-	s.mu.Lock()
-	s.timesDay = ""
-	s.applied++
-	s.prefs.FileName = name
-	s.prefs.Preset = preset
-	s.prefs.ChosenOn = s.now().Format(dayFmt)
-	if s.prefs.Channel != ChannelOff {
-		s.prefs.MidnightDone = s.now().Format(dayFmt)
-	}
-	if err := s.store.SaveReminders(s.prefs); err != nil {
-		slog.Warn("reminders: could not record the chosen file", "err", err)
-	}
-	s.mu.Unlock()
-	s.startIfWanted()
-	check.Channel = applied.Channel
-	return Chosen{Check: check, WebhookTaken: takeWebhook}, nil
 }
 
 func (s *Service) staged() string {
@@ -392,8 +350,7 @@ func (s *Service) snapshot() string {
 }
 
 func (s *Service) hasFile() bool {
-	fi, err := os.Stat(s.snapshot())
-	return err == nil && fi.Mode().IsRegular()
+	return s.savedPrefs().List != ListNone && isFile(s.snapshot())
 }
 
 func (s *Service) prepare() error {
@@ -412,9 +369,9 @@ func (s *Service) prepare() error {
 	return nil
 }
 
-func (s *Service) start() {
+func (s *Service) start(since time.Time) {
 	s.mu.Lock()
-	s.last = s.now()
+	s.last = since
 	s.sent = map[string]bool{}
 	s.timesDay = ""
 	if s.sending == nil {
@@ -454,6 +411,7 @@ func (s *Service) refreshTimes(ctx context.Context) {
 	defer s.fileMu.Unlock()
 	if !s.hasFile() {
 		s.setTimes(today, nil)
+		s.skipMidnight()
 		return
 	}
 	check, err := s.client.Check(ctx, s.snapshot())
@@ -498,6 +456,14 @@ func (s *Service) takeDue() ([]time.Time, context.Context) {
 	}
 	s.last = now
 	return due, s.sending
+}
+
+func (s *Service) skipMidnight() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if now := s.now(); s.prefs.MidnightDone != now.Format(dayFmt) {
+		s.markMidnightLocked(now)
+	}
 }
 
 func (s *Service) markMidnightLocked(now time.Time) {
