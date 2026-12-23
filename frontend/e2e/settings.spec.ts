@@ -2,6 +2,8 @@ import { GameCheck, GamePathSource } from "@bindings/launcher"
 import { Status } from "@bindings/settings"
 
 import { GAME, gamePath } from "./fakeBackend"
+import type { Locator } from "@playwright/test"
+
 import { expect, test } from "./launcher"
 
 test("設定頁全部收合", async ({ launcher, page }) => {
@@ -53,4 +55,33 @@ test("鍵盤焦點和已選取分得開", async ({ launcher, page }) => {
   await page.keyboard.press("Tab")
   await expect(page.getByRole("radio", { name: "系統" })).toBeFocused()
   await launcher.shot("設定-鍵盤焦點")
+})
+
+async function paintedColor(element: Locator) {
+  const png = (await element.screenshot()).toString("base64")
+  return element.page().evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob())
+    const canvas = new OffscreenCanvas(image.width, image.height).getContext("2d")
+    if (!canvas) throw new Error("no canvas")
+    canvas.drawImage(image, 0, 0)
+    return [...canvas.getImageData(8, Math.floor(image.height / 2), 1, 1).data].join(",")
+  }, png)
+}
+
+test("Windows 對比佈景主題下，看得出切換鈕選了哪一個", async ({ launcher, page }) => {
+  await page.emulateMedia({ forcedColors: "active" })
+  await launcher.open()
+  await launcher.openSettings("活動與提醒")
+  await expect(page.getByRole("radio", { checked: true })).toHaveCount(3)
+  for (const radio of await page.getByRole("radio", { checked: true }).all()) {
+    const other = radio.locator("../..").getByRole("radio", { checked: false }).first()
+    expect(await paintedColor(radio.locator(".."))).not.toBe(await paintedColor(other.locator("..")))
+  }
+  await expect(page.getByRole("region", { name: "清單" })).toHaveCSS("outline-style", "none")
+  await launcher.shot("設定-對比佈景主題")
+  await page.getByRole("radio", { name: "系統" }).focus()
+  await page.keyboard.press("ArrowLeft")
+  await launcher.shot("設定-對比佈景主題-焦點")
+  await page.getByRole("radio", { name: "Discord" }).scrollIntoViewIfNeeded()
+  await launcher.shot("設定-對比佈景主題-提醒")
 })

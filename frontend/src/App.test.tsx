@@ -158,6 +158,6 @@ describe("還沒點過畫面時用鍵盤捲動", () => {
     await renderHome()
 
     expect(scroller()).toHaveAttribute("tabindex", "-1")
-    expect(scroller()).toHaveClass("outline-hidden")
+    expect(scroller()).toHaveClass("outline-none")
   })
 })

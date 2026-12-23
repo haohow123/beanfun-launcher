@@ -77,7 +77,7 @@ function App() {
       <div
         ref={scrollFromKeyboardWhenNothingIsFocused}
         tabIndex={-1}
-        className={cn("relative min-h-0 flex-1 overflow-y-auto outline-hidden", settingsOpen && "scroll-pt-14")}
+        className={cn("relative min-h-0 flex-1 overflow-y-auto outline-none", settingsOpen && "scroll-pt-14")}
       >
         <div className="page-stack">
           <div className="page" hidden={settingsOpen} inert={settingsOpen}>

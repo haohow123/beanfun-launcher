@@ -233,7 +233,7 @@ export function ListSection({ state, overview, onChange }: { state: State; overv
   const noteId = useId()
   const isEmpty = hasNoList(state)
   return (
-    <section id={SECTION_ID} tabIndex={-1} aria-labelledby={headingId} className="flex flex-col gap-2 outline-hidden">
+    <section id={SECTION_ID} tabIndex={-1} aria-labelledby={headingId} className="flex flex-col gap-2 outline-none">
       <h3 id={headingId} className={headingClass}>
         清單
       </h3>

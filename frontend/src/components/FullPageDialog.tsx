@@ -18,7 +18,7 @@ export function FullPageDialog({ title, action, className, children, ...props }:
   const titleId = useId()
   return (
     <dialog aria-labelledby={titleId} className={cn("full-page-dialog flex-col bg-background text-foreground backdrop:bg-scrim/30", className)} {...props}>
-      <div tabIndex={-1} className="flex min-h-0 flex-1 scroll-pt-16 flex-col overflow-y-auto outline-hidden">
+      <div tabIndex={-1} className="flex min-h-0 flex-1 scroll-pt-16 flex-col overflow-y-auto outline-none">
         <div className="sticky top-0 z-10 flex shrink-0 items-center gap-2 border-b bg-background px-4 py-3">
           <form method="dialog">
             <Button type="submit" variant="outline" size="sm" ref={focusWhenDialogOpens}>
