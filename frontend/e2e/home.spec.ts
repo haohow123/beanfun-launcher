@@ -65,3 +65,22 @@ test("伺服器狀態還不知道", async ({ launcher, page }) => {
   await expect(page.getByText("檢查中…")).toBeVisible()
   await launcher.shot("首頁-狀態檢查中")
 })
+
+test("相鄰的帳號之間有一條線", async ({ launcher, page }) => {
+  await launcher.open({ backend: { "beanfun.ListLogins": () => ["1", "2", "3"].map((id) => login(id)) } })
+  await expect(page.getByText("測試角色甲")).toHaveCount(3)
+  const lines = page.locator("section div").filter({ has: page.getByRole("button", { name: /^收合 帳號/ }) })
+  const widths = await lines.evaluateAll((groups) => groups.map((group) => getComputedStyle(group).borderTopWidth).filter((width) => width !== "0px"))
+  expect(widths).toEqual(["1px", "1px"])
+  await page.getByRole("button", { name: "收合 帳號 2" }).click()
+  await page.getByRole("button", { name: "收合 帳號 3" }).click()
+  await launcher.shot("首頁-多個帳號")
+})
+
+test("只有一個帳號時沒有線", async ({ launcher, page }) => {
+  await launcher.open()
+  await expect(page.getByText("測試角色甲")).toBeVisible()
+  const lines = page.locator("section div").filter({ has: page.getByRole("button", { name: /^收合/ }) })
+  const widths = await lines.evaluateAll((groups) => groups.map((group) => getComputedStyle(group).borderTopWidth))
+  expect(new Set(widths)).toEqual(new Set(["0px"]))
+})

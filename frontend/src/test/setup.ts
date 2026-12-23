@@ -78,9 +78,18 @@ vi.mock("@bindings/settings", async (importOriginal) => {
   }
 })
 
-// The real Create helpers stay because the generated models import them at load time.
+async function withoutLeftoverIntervals<T>(load: () => Promise<T>): Promise<T> {
+  const setInterval = vi.spyOn(window, "setInterval")
+  try {
+    return await load()
+  } finally {
+    for (const { value } of setInterval.mock.results) window.clearInterval(value)
+    setInterval.mockRestore()
+  }
+}
+
 vi.mock("@wailsio/runtime", async (importOriginal) => {
-  const orig = await importOriginal<typeof import("@wailsio/runtime")>()
+  const orig = await withoutLeftoverIntervals(() => importOriginal<typeof import("@wailsio/runtime")>())
   orig.setTransport({
     call: async (objectID, method) => {
       const object = Object.entries(orig.objectNames).find(([, id]) => id === objectID)?.[0] ?? String(objectID)
