@@ -75,12 +75,6 @@ type Counts struct {
 	Events int `json:"events"`
 }
 
-type ApplyResult struct {
-	OK      bool     `json:"ok"`
-	Errors  []string `json:"errors"`
-	Channel Channel  `json:"channel"`
-}
-
 type RemoveResult struct {
 	OK     bool     `json:"ok"`
 	Errors []string `json:"errors"`
@@ -147,14 +141,6 @@ func orEmpty[T any](s []T) []T {
 		return []T{}
 	}
 	return s
-}
-
-func (c *Client) WriteSnapshot(ctx context.Context, config, snapshot string) (ApplyResult, error) {
-	var r ApplyResult
-	if err := c.query(ctx, queryTimeout, &r, &r.OK, installScript, "-ConfigPath", config, "-SnapshotPath", snapshot, "-NoTasks", "-Json"); err != nil {
-		return ApplyResult{}, err
-	}
-	return r, nil
 }
 
 func (c *Client) Status(ctx context.Context) (StatusResult, error) {

@@ -301,6 +301,22 @@ export class EventDate {
     }
 }
 
+/**
+ * @readonly
+ * @enum {string}
+ */
+export const ListKind = {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero: "",
+
+    ListUnset: "",
+    ListNone: "none",
+    ListDefault: "default",
+    ListCustom: "custom",
+};
+
 export class Overview {
     /**
      * Creates a new Overview instance.
@@ -459,19 +475,47 @@ export class State {
              */
             this["chosenOn"] = "";
         }
-        if (!("preset" in $$source)) {
-            /**
-             * @member
-             * @type {boolean}
-             */
-            this["preset"] = false;
-        }
         if (!("cardHidden" in $$source)) {
             /**
              * @member
              * @type {boolean}
              */
             this["cardHidden"] = false;
+        }
+        if (!("list" in $$source)) {
+            /**
+             * @member
+             * @type {ListKind}
+             */
+            this["list"] = ListKind.$zero;
+        }
+        if (!("hasCustom" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["hasCustom"] = false;
+        }
+        if (!("updatedAt" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["updatedAt"] = "";
+        }
+        if (!("updateError" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["updateError"] = "";
+        }
+        if (!("refused" in $$source)) {
+            /**
+             * @member
+             * @type {string[]}
+             */
+            this["refused"] = [];
         }
 
         Object.assign(this, $$source);
@@ -483,7 +527,11 @@ export class State {
      * @returns {State}
      */
     static createFrom($$source = {}) {
+        const $$createField11_0 = $$createType0;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("refused" in $$parsedSource) {
+            $$parsedSource["refused"] = $$createField11_0($$parsedSource["refused"]);
+        }
         return new State(/** @type {Partial<State>} */($$parsedSource));
     }
 }

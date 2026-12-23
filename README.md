@@ -93,10 +93,11 @@ community launcher, look at [pungin/Beanfun](https://github.com/pungin/Beanfun).
    game server is up; no data is sent on that connection. The game itself, once
    launched, connects to `tw.login.maplestory.beanfun.com:8484`. Account credentials,
    tokens and OTPs only ever go to Gamania.
-   Two exceptions, both off until you use them. Pressing 使用預設清單 or 更新行事曆
-   downloads the default reminder list from
-   `https://haohow123.github.io/windows-discord-reminders/preset.json`; nothing about you is
-   sent. Discord reminders send the
+   Two exceptions, both off until you turn them on. While you use the default list of
+   events and to-dos, the launcher downloads it from
+   `https://haohow123.github.io/windows-discord-reminders/preset.json` at startup, every 6
+   hours and when you ask for it; nothing about you is sent, and 停用 in the settings stops
+   it. Discord reminders send the
    messages built from your list to the webhook you saved in the settings, at `discord.com` or
    `discordapp.com` (or their `ptb.` and `canary.` hosts), under `/api/webhooks/` or
    `/api/v<N>/webhooks/` only. Windows notifications contact nobody. Reminders are sent only while the launcher is open; scheduled

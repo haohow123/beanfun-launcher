@@ -16,10 +16,7 @@ const (
 	maxPresetSize = 256 << 10
 )
 
-var (
-	ErrPresetDownload = errors.New("reminders: could not download the preset")
-	ErrFileChanged    = errors.New("reminders: another file was applied during the download")
-)
+var ErrPresetDownload = errors.New("reminders: could not download the preset")
 
 func downloadPreset(ctx context.Context, url string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, presetTimeout)
@@ -45,34 +42,4 @@ func downloadPreset(ctx context.Context, url string) ([]byte, error) {
 		return nil, fmt.Errorf("%w: more than %d bytes", ErrPresetDownload, maxPresetSize)
 	}
 	return body, nil
-}
-
-func (s *Service) UsePreset() (CheckResult, error) {
-	if err := s.prepare(); err != nil {
-		return CheckResult{}, err
-	}
-	s.reload()
-	ctx := context.Background()
-	before := s.appliedFiles()
-	preset, err := s.preset(ctx)
-	if err != nil {
-		return CheckResult{}, err
-	}
-	list, err := listFor(preset, destination{})
-	if err != nil {
-		return CheckResult{}, fmt.Errorf("%w: not a JSON object", ErrPresetDownload)
-	}
-	s.fileMu.Lock()
-	defer s.fileMu.Unlock()
-	if s.appliedFiles() != before {
-		return CheckResult{}, ErrFileChanged
-	}
-	chosen, err := s.apply(ctx, list, stagedName, true)
-	return chosen.Check, err
-}
-
-func (s *Service) appliedFiles() int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.applied
 }

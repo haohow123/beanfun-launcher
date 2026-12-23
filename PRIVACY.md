@@ -13,9 +13,10 @@ personal data beyond what is strictly required to operate.
   machine and makes no network connection.
 - Probes Gamania game-server IPs to display server-up status
   (TCP SYN + close, no application data sent).
-- Optionally, sends reminders from a list you made or from the default
-  list, to a Discord channel or as Windows notifications. This is off
-  until you turn it on.
+- Optionally, shows the events and to-dos of the next 7 days from the
+  default list or a list you made, and sends reminders from it to a
+  Discord channel or as Windows notifications. Both are off until you
+  turn them on.
 
 ## What the app does NOT do
 
@@ -37,10 +38,14 @@ personal data beyond what is strictly required to operate.
   launcher was closed. The first start of a newer version removes them and
   turns reminders on in the launcher instead; until that has worked, they
   keep sending. Tasks you installed yourself are left alone.
-- The default reminder list, only when you press 使用預設清單 or 更新行事曆:
-  the launcher downloads
+- The default list, only after you press 顯示清單 or 顯示預設清單 or choose
+  預設清單: the launcher downloads
   <https://haohow123.github.io/windows-discord-reminders/preset.json>
-  (hosted on GitHub Pages). Your settings, webhook and Beanfun data are not
+  (hosted on GitHub Pages) then, each time it starts, every 6 hours while
+  it is open, and when you press 立即更新 or 重試. To stop it, press 停用 in
+  設定 → 活動與提醒, which also deletes the downloaded list, or switch to a
+  list of your own.
+  If you used the default list in version 0.5.0, it counts as turned on. Your settings, webhook and Beanfun data are not
   sent; as with any download, the host sees your IP address.
 - The button 開啟 reminders 網頁 opens
   <https://haohow123.github.io/windows-discord-reminders/> in your own
@@ -85,14 +90,15 @@ personal data beyond what is strictly required to operate.
   account ID; the files themselves are never copied or modified.
   If you use reminders it also stores whether they are off, Windows
   notifications or Discord, the name of
-  the file you chose, the day you chose it, whether it is the default list,
+  the file you chose, the day you chose it, whether you use the default list
+  or your own, when the default list was last updated,
   the last day whose 00:00 reminders were handled, whether you hid the
   home card, and how many scheduled tasks of an earlier version were
   removed, until you dismiss that note. Local only, no credentials.
 - **Reminders folder** at `%LOCALAPPDATA%\beanfun-launcher\reminders\`
-  (Windows) holds the reminder scripts, their log, the link to the latest poll, a copy of the
-  list in use (the `reminders.json` you chose, or the default list), and
-  the Discord webhook and role you saved. A `reminders.json` with a webhook fills
+  (Windows) holds the reminder scripts, their log, the link to the latest poll, a copy of
+  the `reminders.json` you chose, the default list if you downloaded it, a
+  copy of the one in use, and the Discord webhook and role you saved. A `reminders.json` with a webhook fills
   them in when none is saved. While a list or a webhook is being
   checked there is one more copy, deleted right after. The copy that
   scheduled tasks of version 0.5.0 read is deleted with them, and stays

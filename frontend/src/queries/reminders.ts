@@ -3,6 +3,7 @@ import { Events } from "@wailsio/runtime"
 import { useEffect } from "react"
 
 import { type Channel, Service as RemindersService } from "@bindings/reminders"
+import { dayOf } from "@/lib/reminders"
 import { settingsStatusQueryKey } from "@/queries/settings"
 
 export const remindersStateQueryKey = ["reminders", "state"] as const
@@ -30,6 +31,10 @@ export function useRemindersOverviewQuery() {
     staleTime: OVERVIEW_FRESH_MS,
     enabled: state.data?.hasFile === true,
   })
+}
+
+export function useToday(): string {
+  return dayOf(useRemindersStateQuery().dataUpdatedAt)
 }
 
 export function useDiscordQuery(enabled: boolean) {
@@ -72,11 +77,27 @@ export function useChooseRemindersMutation() {
   })
 }
 
-export function useUsePresetMutation() {
+export function useDefaultListMutation() {
   const qc = useQueryClient()
   return useMutation({
     networkMode: "always",
-    mutationFn: () => RemindersService.UsePreset(),
+    mutationFn: () => RemindersService.UseDefaultList(),
+    onSettled: () => refreshStateAndOverview(qc),
+  })
+}
+
+export function useCustomListMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => RemindersService.UseCustomList(),
+    onSettled: () => refreshStateAndOverview(qc),
+  })
+}
+
+export function useStopDefaultListMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => RemindersService.StopDefaultList(),
     onSettled: () => refreshStateAndOverview(qc),
   })
 }

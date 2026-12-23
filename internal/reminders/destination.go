@@ -143,8 +143,19 @@ func (s *Service) destination() (destination, error) {
 	return destination{s.savedPrefs().Channel, d}, err
 }
 
+func (s *Service) listInUse() ([]byte, error) {
+	list, err := readAsUser(s.listPath(s.savedPrefs().List))
+	if errors.Is(err, fs.ErrNotExist) {
+		return readAsUser(s.snapshot())
+	}
+	return list, err
+}
+
 func (s *Service) pointSnapshotAt(to destination) error {
-	list, err := readAsUser(s.snapshot())
+	if s.savedPrefs().List == ListNone {
+		return removeAsUser(s.snapshot())
+	}
+	list, err := s.listInUse()
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -161,6 +172,10 @@ func (s *Service) pointSnapshotAt(to destination) error {
 func (s *Service) alignSnapshot() error {
 	s.fileMu.Lock()
 	defer s.fileMu.Unlock()
+	return s.buildSnapshot()
+}
+
+func (s *Service) buildSnapshot() error {
 	to, err := s.destination()
 	if err != nil && to.channel == ChannelDiscord {
 		return err
@@ -284,7 +299,7 @@ func (s *Service) redirect(from, to destination) error {
 		to = from
 	}
 	if to.sends() {
-		s.start()
+		s.start(s.now())
 	}
 	return err
 }
@@ -337,10 +352,6 @@ func (s *Service) checkDiscord(d Discord) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer s.removeStaged()
-	if err := s.stage(content); err != nil {
-		return nil, err
-	}
-	check, err := s.client.Check(context.Background(), s.staged())
+	check, err := s.checkList(context.Background(), content)
 	return check.Errors, err
 }

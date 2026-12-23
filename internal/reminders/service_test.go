@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -38,11 +39,16 @@ func (f *fakeStore) SaveReminders(p Prefs) error {
 
 type fakeScheduler struct {
 	beat    func(context.Context) time.Duration
+	update  func(context.Context) time.Duration
 	stopped int
 	onStart func()
 }
 
-func (f *fakeScheduler) Heartbeat(_ string, _ time.Duration, fn func(context.Context) time.Duration) {
+func (f *fakeScheduler) Heartbeat(name string, _ time.Duration, fn func(context.Context) time.Duration) {
+	if name == updateHeartbeatName {
+		f.update = fn
+		return
+	}
 	f.beat = fn
 	if f.onStart != nil {
 		f.onStart()
@@ -111,15 +117,6 @@ func (w *world) run(ctx context.Context, _ string, args ...string) (deelevate.Re
 			return deelevate.Result{}, w.checkErr
 		}
 		return reply(`{"ok":true,"channel":"windows","times":` + w.times + `}`)
-	case slices.Contains(args, "-NoTasks"):
-		content, err := os.ReadFile(argAfter(args, "-ConfigPath"))
-		if err != nil {
-			return deelevate.Result{}, err
-		}
-		if err := os.WriteFile(argAfter(args, "-SnapshotPath"), content, 0o600); err != nil {
-			return deelevate.Result{}, err
-		}
-		return reply(`{"ok":true,"channel":"windows"}`)
 	}
 	return w.changeTasks(args)
 }
@@ -273,7 +270,7 @@ func TestService_ScheduledTasksSendInstead(t *testing.T) {
 	w.beatAt(t, "2026-12-22 20:00:00")
 	w.wantSends(t)
 	o, err := w.svc.Overview()
-	if err != nil || o.Tasks.Owner != TasksOther || w.svc.State() != (State{HasFile: true, Channel: ChannelWindows}) {
+	if err != nil || o.Tasks.Owner != TasksOther || !reflect.DeepEqual(w.svc.State(), State{HasFile: true, Channel: ChannelWindows}) {
 		t.Fatalf("Overview = %+v, %v", o, err)
 	}
 }
@@ -525,7 +522,7 @@ func TestService_ReloadsUnreadableSettings(t *testing.T) {
 	if err := w.svc.SetCardHidden(true); err != nil {
 		t.Fatal(err)
 	}
-	saved.CardHidden = true
+	saved.CardHidden, saved.List = true, ListCustom
 	if w.store.prefs != saved || w.sched.beat == nil {
 		t.Fatalf("saved prefs = %+v, running = %v; want %+v and running", w.store.prefs, w.sched.beat != nil, saved)
 	}
@@ -555,7 +552,7 @@ func TestService_CanTurnOffWithoutScripts(t *testing.T) {
 	if _, err := w.svc.Overview(); err == nil {
 		t.Fatal("Overview succeeded without PowerShell")
 	}
-	if got := w.svc.State(); got != (State{HasFile: true, Channel: ChannelWindows}) {
+	if got := w.svc.State(); !reflect.DeepEqual(got, State{HasFile: true, Channel: ChannelWindows}) {
 		t.Fatalf("State = %+v", got)
 	}
 	if err := w.svc.SetChannel(ChannelOff); err != nil || w.svc.State().Channel != ChannelOff {
@@ -592,8 +589,8 @@ func TestService_RemembersChosenFile(t *testing.T) {
 	if _, err := w.svc.Choose(chosenFile(t)); err != nil {
 		t.Fatal(err)
 	}
-	want := State{HasFile: true, FileName: "reminders.json", ChosenOn: "2026-12-22"}
-	if got := w.svc.State(); got != want {
+	want := State{HasFile: true, FileName: "reminders.json", ChosenOn: "2026-12-22", List: ListCustom, HasCustom: true}
+	if got := w.svc.State(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("State = %+v, want %+v", got, want)
 	}
 	w.refuse = true
@@ -601,7 +598,8 @@ func TestService_RemembersChosenFile(t *testing.T) {
 	if _, err := w.svc.Choose(chosenFile(t)); err != nil {
 		t.Fatal(err)
 	}
-	if got := w.svc.State(); got != want {
+	want.Refused = []string{"設定檔有錯"}
+	if got := w.svc.State(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("State after a refused file = %+v, want %+v", got, want)
 	}
 	if w.store.prefs.FileName != "reminders.json" || w.store.prefs.Channel != ChannelOff {

@@ -47,7 +47,7 @@ func writeConfig(t *testing.T, content string) string {
 	return path
 }
 
-func TestRealScripts_CheckAndSnapshot(t *testing.T) {
+func TestRealScripts_Check(t *testing.T) {
 	c := realClient(t)
 	content := `{"webhook":"https://discord.com/api/webhooks/123456789012345678/abcDEF","remind":["20:00"],` +
 		`"items":[{"name":"每日任務","every":"day","interval":1},{"name":"公會活動","kind":"notice","every":"day","interval":1,"time":"21:00"}]}`
@@ -69,35 +69,18 @@ func TestRealScripts_CheckAndSnapshot(t *testing.T) {
 	if tasks != 7 {
 		t.Fatalf("Preview lists the daily task on %d days, want 7: %+v", tasks, got.Preview)
 	}
-
-	snapshot := filepath.Join(c.dir, "snapshot.json")
-	applied, err := c.WriteSnapshot(t.Context(), config, snapshot)
-	if err != nil || !applied.OK {
-		t.Fatalf("WriteSnapshot = %+v, %v", applied, err)
-	}
-	saved, err := os.ReadFile(snapshot)
-	if err != nil || string(saved) != content {
-		t.Fatalf("snapshot = %q, %v; want the chosen file unchanged", saved, err)
-	}
 }
 
-func TestRealScripts_RejectedConfigKeepsSnapshot(t *testing.T) {
+func TestRealScripts_RejectedConfig(t *testing.T) {
 	c := realClient(t)
-	snapshot := filepath.Join(c.dir, "snapshot.json")
-	if err := os.WriteFile(snapshot, []byte("before"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	for name, content := range map[string]string{
 		"old format": `{"groups":[]}`,
 		"not JSON":   `{`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, err := c.WriteSnapshot(t.Context(), writeConfig(t, content), snapshot)
+			got, err := c.Check(t.Context(), writeConfig(t, content))
 			if err != nil || got.OK || len(got.Errors) == 0 || strings.TrimSpace(got.Errors[0]) == "" {
-				t.Fatalf("WriteSnapshot = %+v, %v; want the script's errors", got, err)
-			}
-			if b, err := os.ReadFile(snapshot); err != nil || string(b) != "before" {
-				t.Fatalf("snapshot = %q, %v; want it untouched", b, err)
+				t.Fatalf("Check = %+v, %v; want the script's errors", got, err)
 			}
 		})
 	}

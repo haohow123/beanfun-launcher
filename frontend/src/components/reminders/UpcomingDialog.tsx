@@ -14,18 +14,32 @@ import {
 } from "@bindings/reminders"
 import { FullPageDialog } from "@/components/FullPageDialog"
 import { LoadError } from "@/components/LoadError"
-import { REMINDER_CARD_ID } from "@/components/reminders/ReminderCard"
 import { OpenEditorButton, OpenEditorError } from "@/components/reminders/OpenEditor"
 import { ReminderNotice } from "@/components/reminders/ReminderNotice"
-import { UPCOMING_DIALOG_ID, useReminderDialogs } from "@/components/reminders/useReminderDialogs"
+import { keepFocusAfterRender, keepFocusOn, REMINDER_CARD_ID, UPCOMING_DIALOG_ID, useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { StaleHint } from "@/components/StaleHint"
 import { Button } from "@/components/ui/button"
-import { dayLabel, dayOf, dayTag, groupByDay, isEmptyWeek, isFileMissing, isSending, MISSING_FILE_TEXT, needsWebhook, statusParts } from "@/lib/reminders"
+import {
+  dayLabel,
+  dayOf,
+  dayTag,
+  groupByDay,
+  isEmptyWeek,
+  isFileMissing,
+  isSending,
+  MISSING_FILE_TEXT,
+  needsWebhook,
+  refusedText,
+  statusParts,
+  updateFailureText,
+} from "@/lib/reminders"
 import { cn } from "@/lib/utils"
-import { useOpenRemindersEditorMutation, useRemindersOverviewQuery, useRemindersStateQuery } from "@/queries/reminders"
+import { useDefaultListMutation, useOpenRemindersEditorMutation, useRemindersOverviewQuery, useRemindersStateQuery, useToday } from "@/queries/reminders"
 import { upcomingVisitAtom } from "@/state/reminders"
 
 const DATES_SHOWN = 3
+
+const STRIP_ID = "reminder-status"
 
 function StripLink({ children }: { children: ReactNode }) {
   const { openManage } = useReminderDialogs()
@@ -126,12 +140,12 @@ function EmptyWeek() {
       <Calendar className="size-6 text-dim" />
       <p className="text-sm font-semibold">接下來 7 天沒有提醒</p>
       <p className="max-w-[300px] text-xs text-pretty text-muted-foreground">
-        到 reminders 網頁新增提醒或活動、下載設定檔後，在設定裡重新選擇檔案。也可能是提醒的開始日或結束日不在這 7 天內。
+        到 reminders 網頁新增提醒或活動並下載，再到設定的「自訂清單」選擇那個檔案。也可能是提醒的開始日或結束日不在這 7 天內。
       </p>
       <div className="mt-1 flex gap-2">
         <OpenEditorButton editor={editor} />
         <Button variant="outline" size="sm" onClick={openManage}>
-          到設定選擇檔案
+          到設定
         </Button>
       </div>
       <OpenEditorError editor={editor} />
@@ -180,31 +194,98 @@ function Week({ check, state, today }: { check: CheckResult; state: State; today
   )
 }
 
-function StripWarning({ text, link }: { text: string; link?: string }) {
+function WarningRow({ text, children }: { text: string; children?: ReactNode }) {
   return (
-    <ReminderNotice>
-      <TriangleAlert className="size-3.5 shrink-0" />
-      <span className="min-w-0 flex-1">{text}</span>
-      {link && <StripLink>{link}</StripLink>}
+    <div className="flex items-start gap-2">
+      <TriangleAlert className="mt-px size-3.5 shrink-0" />
+      <span className="min-w-0 flex-1 text-pretty">{text}</span>
+      {children}
+    </div>
+  )
+}
+
+function StripWarning({ text, link }: { text: string; link: string }) {
+  return (
+    <ReminderNotice className="flex-col items-stretch">
+      <WarningRow text={text}>
+        <StripLink>{link}</StripLink>
+      </WarningRow>
     </ReminderNotice>
   )
 }
 
-function StatusStrip({ state, tasks }: { state: State; tasks: Tasks }) {
-  if (tasks.count > 0) {
-    return <StripWarning text="這台電腦另有提醒排程在發，launcher 不另外發。下面是 launcher 的清單，那些排程發的可能不一樣。" />
+function ListWarning({ state }: { state: State }) {
+  const today = useToday()
+  const retry = useDefaultListMutation()
+  const refused = refusedText(state, today)
+  if (refused) {
+    return (
+      <WarningRow text={refused}>
+        <StripLink>到設定</StripLink>
+      </WarningRow>
+    )
   }
-  if (needsWebhook(state)) return <StripWarning text="還沒填 Discord 的 webhook，現在不會發。" link="到設定" />
+  const failure = updateFailureText(state, today)
+  if (!failure) return null
+
+  function update() {
+    void retry.mutateAsync().then(
+      () => keepFocusAfterRender(STRIP_ID),
+      () => undefined,
+    )
+  }
+
+  return (
+    <WarningRow text={failure}>
+      <Button
+        variant="outline"
+        size="xs"
+        focusableWhenDisabled
+        disabled={retry.isPending}
+        className="-my-1 shrink-0 text-foreground data-disabled:opacity-50"
+        onClick={update}
+      >
+        {retry.isPending ? "重試中…" : "重試"}
+      </Button>
+    </WarningRow>
+  )
+}
+
+function SendingWarning({ tasks }: { tasks: Tasks }) {
+  if (tasks.count > 0) {
+    return <WarningRow text="這台電腦另有提醒排程在發，launcher 不另外發。下面是 launcher 的清單，那些排程發的可能不一樣。" />
+  }
+  return (
+    <WarningRow text="還沒填 Discord 的 webhook，現在不會發。">
+      <StripLink>到設定</StripLink>
+    </WarningRow>
+  )
+}
+
+function StatusStrip({ state, tasks }: { state: State; tasks: Tasks }) {
+  const today = useToday()
+  const isBlocked = tasks.count > 0 || needsWebhook(state)
+  const hasListWarning = state.refused.length > 0 || state.updateError !== ""
   const isOn = isSending(state)
   const Icon = isOn ? Bell : BellOff
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-2 rounded-md bg-slot px-3 py-2 text-xs text-muted-foreground">
-        <Icon aria-hidden className="size-3.5 shrink-0" />
-        <span className="min-w-0 flex-1 break-words">{statusParts(state).join("・")}</span>
-        <StripLink>變更</StripLink>
-      </div>
-      {isOn && <p className="px-3 text-xs text-pretty text-muted-foreground">launcher 開著時才發；錯過的不補發，只有當天 00:00 的會補一次。</p>}
+    <div id={STRIP_ID} tabIndex={-1} className="flex flex-col gap-1.5 outline-hidden">
+      {(isBlocked || hasListWarning) && (
+        <ReminderNotice className="flex-col items-stretch gap-1.5">
+          {isBlocked && <SendingWarning tasks={tasks} />}
+          {hasListWarning && <ListWarning state={state} />}
+        </ReminderNotice>
+      )}
+      {!isBlocked && (
+        <>
+          <div className="flex items-center gap-2 rounded-md bg-slot px-3 py-2 text-xs text-muted-foreground">
+            <Icon aria-hidden className="size-3.5 shrink-0" />
+            <span className="min-w-0 flex-1 break-words">{statusParts(state, today).join("・")}</span>
+            <StripLink>變更</StripLink>
+          </div>
+          {isOn && <p className="px-3 text-xs text-pretty text-muted-foreground">launcher 開著時才發；錯過的不補發，只有當天 00:00 的會補一次。</p>}
+        </>
+      )}
     </div>
   )
 }
@@ -236,16 +317,12 @@ function UpcomingContent() {
       ) : (
         <ReminderNotice>
           <TriangleAlert className="size-3.5 shrink-0" />
-          <span className="min-w-0 flex-1">設定檔有問題，launcher 不會發送。</span>
-          <StripLink>到設定重新選擇</StripLink>
+          <span className="min-w-0 flex-1">清單有問題，launcher 不會發送。</span>
+          <StripLink>到設定</StripLink>
         </ReminderNotice>
       )}
     </>
   )
-}
-
-export function keepFocusOnCard() {
-  if (document.activeElement === document.body) document.getElementById(REMINDER_CARD_ID)?.focus()
 }
 
 export function UpcomingDialog() {
@@ -255,7 +332,7 @@ export function UpcomingDialog() {
     <FullPageDialog
       id={UPCOMING_DIALOG_ID}
       title="接下來 7 天"
-      onClose={keepFocusOnCard}
+      onClose={() => keepFocusOn(REMINDER_CARD_ID)}
       action={
         <Button variant="outline" size="sm" onClick={openManage}>
           <SlidersVertical />

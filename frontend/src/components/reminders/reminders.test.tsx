@@ -11,6 +11,7 @@ import {
   Discord,
   Event as ReminderEvent,
   EventDate,
+  ListKind,
   Overview,
   PreviewEntry,
   PreviewKind,
@@ -58,11 +59,11 @@ let saved: State
 const WEBHOOK = "https://discord.com/api/webhooks/1/secret"
 
 function summary(_: string, element: Element | null) {
-  return element?.tagName === "SPAN" && element.textContent === "12 個提醒・2 個活動・12/14 選取"
+  return element?.tagName === "P" && element.textContent === "reminders.json・12/14 選取・活動不會自動更新"
 }
 
 function seed(state: Partial<State>, overview: Partial<Overview> = {}) {
-  const chosen = state.hasFile ? { fileName: "reminders.json", chosenOn: "2026-12-14" } : {}
+  const chosen = state.hasFile ? { list: ListKind.ListCustom, hasCustom: true, fileName: "reminders.json", chosenOn: "2026-12-14" } : {}
   saved = new State({ ...chosen, ...state })
   reminders.State.mockImplementation((async () => saved) as unknown as typeof RemindersService.State)
   reminders.Overview.mockResolvedValue(new Overview({ check: goodCheck(), tasks: new Tasks({ owner: TaskOwner.TasksNone }), ...overview }))
@@ -90,7 +91,7 @@ async function openManage(view: Awaited<ReturnType<typeof renderHome>>, opener: 
   if (upcoming) await view.user.click(within(upcoming).getByRole("button", { name: "設定" }))
   await screen.findByRole("heading", { name: "設定" })
   const section = remindersSection()
-  if (opener === "設定") await view.user.click(section.getByRole("heading", { name: "遊戲重置提醒" }))
+  if (opener === "設定") await view.user.click(section.getByRole("heading", { name: "活動與提醒" }))
   return section
 }
 
@@ -102,33 +103,78 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined)
 })
 
+const preset: Partial<State> = { hasFile: true, list: ListKind.ListDefault, fileName: "", chosenOn: "", updatedAt: `${day(0)} 08:10` }
+
+const OFFLINE = "reminders: could not download the preset: timeout"
+
+function change(source: Partial<State>) {
+  saved = Object.assign(new State(), saved, source)
+}
+
 const foreign = new Tasks({ owner: TaskOwner.TasksOther, count: 3, times: ["00:00", "20:00", "22:00"] })
 
 describe("首頁提醒卡片", () => {
-  it("還沒選檔時不執行腳本，按設定直接到提醒設定", async () => {
+  it("第一次先說明會下載，按顯示清單後才下載並顯示內容", async () => {
     seed({ hasFile: false })
-    const view = await renderHome()
+    reminders.UseDefaultList.mockImplementation((async () => change(preset)) as typeof RemindersService.UseDefaultList)
+    const { user } = await renderHome()
 
-    expect(await screen.findByText("每天整理待辦，活動到點提醒你")).toBeVisible()
+    expect(await screen.findByText("接下來 7 天的活動和待辦")).toBeVisible()
+    expect(screen.getByText("從 haohow123.github.io 下載清單，之後每天自動更新，不會送出你的任何資料。")).toBeVisible()
     expect(reminders.Overview).not.toHaveBeenCalled()
-    await view.user.click(within(screen.getByText("每天整理待辦，活動到點提醒你").closest<HTMLElement>(".panel")!).getByRole("button", { name: "設定" }))
-    expect(remindersSection().getByRole("heading", { name: "設定檔" })).toBeVisible()
+    expect(reminders.UseDefaultList).not.toHaveBeenCalled()
+    await user.click(screen.getByRole("button", { name: "顯示清單" }))
+
+    const card = await homeButton(/今天 2 個待辦/)
+    expect(reminders.UseDefaultList).toHaveBeenCalledOnce()
+    await waitFor(() => expect(card).toHaveFocus())
+  })
+
+  it("同意後沒下載到時說明原因，可以重試", async () => {
+    seed({ hasFile: false })
+    reminders.UseDefaultList.mockImplementationOnce((async () => {
+      change({ list: ListKind.ListDefault, updateError: OFFLINE })
+      throw new Error(OFFLINE)
+    }) as unknown as typeof RemindersService.UseDefaultList)
+    const { user } = await renderHome()
+    await user.click(await screen.findByRole("button", { name: "顯示清單" }))
+
+    expect(await screen.findByText("還沒下載到清單")).toBeVisible()
+    expect(screen.getByRole("alert")).toHaveTextContent("連不上網路，或清單的網頁暫時有問題")
+    reminders.UseDefaultList.mockImplementation((async () => change({ ...preset, updateError: "" })) as typeof RemindersService.UseDefaultList)
+    await user.click(screen.getByRole("button", { name: "重試" }))
+    expect(await homeButton(/今天 2 個待辦/)).toBeVisible()
   })
 
   it("按不需要會記住並收起卡片，之後可以從設定頁打開", async () => {
     seed({ hasFile: false })
-    reminders.SetCardHidden.mockImplementation((async () => {
-      saved = Object.assign(new State(), saved, { cardHidden: true })
-    }) as unknown as typeof RemindersService.SetCardHidden)
+    reminders.SetCardHidden.mockImplementation((async () => change({ cardHidden: true })) as unknown as typeof RemindersService.SetCardHidden)
     const { user } = await renderHome()
 
     await user.click(await screen.findByRole("button", { name: "不需要" }))
 
-    await waitFor(() => expect(screen.queryByText("每天整理待辦，活動到點提醒你")).toBeNull())
+    await waitFor(() => expect(screen.queryByText("接下來 7 天的活動和待辦")).toBeNull())
     expect(reminders.SetCardHidden).toHaveBeenCalledWith(true)
     await user.click(screen.getByRole("button", { name: "設定" }))
-    await user.click(await screen.findByRole("heading", { name: "遊戲重置提醒" }))
-    expect(remindersSection().getByRole("heading", { name: "設定檔" })).toBeVisible()
+    await user.click(await screen.findByRole("heading", { name: "活動與提醒" }))
+    expect(remindersSection().getByRole("button", { name: "顯示預設清單" })).toBeVisible()
+  })
+
+  it("自訂清單被拒絕又沒有別的清單時，帶到設定看問題", async () => {
+    seed({ hasFile: false, cardHidden: true, refused: ["第 3 項：name 重複"] })
+    const { user } = await renderHome()
+    expect(await screen.findByText("自訂清單有 1 個問題，沒有套用")).toBeVisible()
+    await user.click(document.getElementById("reminder-card")!)
+
+    expect(remindersSection().getByText("第 3 項：name 重複")).toBeVisible()
+  })
+
+  it("更新失敗但有舊的清單時，首頁照常顯示，不跳警告", async () => {
+    seed({ ...preset, updateError: OFFLINE, refused: ["壞了"] })
+    await renderHome()
+
+    expect(await homeButton(/今天 2 個待辦/)).toBeVisible()
+    expect(screen.queryByText(/沒更新成功|個問題/)).toBeNull()
   })
 
   it("開著時寫今天的待辦", async () => {
@@ -138,11 +184,11 @@ describe("首頁提醒卡片", () => {
     expect(await homeButton(/今天 2 個待辦/)).toHaveTextContent("每日任務・每週 Boss")
   })
 
-  it("設定檔不合格時優先提示", async () => {
+  it("清單不合格時優先提示", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows }, { check: new CheckResult({ errors: ["壞了"] }) })
     await renderHome()
 
-    expect(await screen.findByText(/設定檔有問題，提醒不會發送/)).toBeVisible()
+    expect(await screen.findByText(/清單有問題，提醒不會發送/)).toBeVisible()
     expect(screen.queryByText(/今天 2 個待辦/)).toBeNull()
   })
 
@@ -228,7 +274,7 @@ describe("接下來 7 天", () => {
     await user.click(await homeButton(/今天 2 個待辦/))
     const dialog = within(screen.getByRole("dialog", { name: "接下來 7 天" }))
 
-    expect(dialog.getByText("reminders.json・12/14 選取・跳 Windows 通知")).toBeVisible()
+    expect(dialog.getByText("自訂清單 reminders.json・12/14 選取・活動不會自動更新・跳 Windows 通知")).toBeVisible()
     expect(dialog.getByRole("heading", { name: "Happy Day 加碼" })).toBeVisible()
     expect(dialog.getByText("待辦")).toBeVisible()
     expect(dialog.getByText("週末加碼開始")).toBeVisible()
@@ -251,33 +297,66 @@ describe("接下來 7 天", () => {
   })
 })
 
-describe("提醒設定", () => {
-  it("第一次選檔成功後顯示檔案，但不會自己開啟", async () => {
-    seed({ hasFile: false })
+describe("接下來 7 天的狀態", () => {
+  async function openUpcoming(state: Partial<State>, overview: Partial<Overview> = {}) {
+    seed(state, overview)
+    const { user } = await renderHome()
+    await user.click(await homeButton(/今天 2 個待辦/))
+    return { user, dialog: within(screen.getByRole("dialog", { name: "接下來 7 天" })) }
+  }
+
+  it("更新失敗時寫清單是哪一天的，重試成功後消失，發到哪照樣看得到", async () => {
+    const { user, dialog } = await openUpcoming({ ...preset, updatedAt: "2026-01-02 08:10", updateError: OFFLINE })
+    expect(dialog.getByText("清單是 1/02 的，今天沒更新成功：連不上網路，或清單的網頁暫時有問題。")).toBeVisible()
+    expect(dialog.getByText("預設清單・1/02 更新・不提醒")).toBeVisible()
+
+    reminders.UseDefaultList.mockImplementation((async () => change({ ...preset, updateError: "" })) as typeof RemindersService.UseDefaultList)
+    await user.click(dialog.getByRole("button", { name: "重試" }))
+
+    expect(await dialog.findByText("預設清單・今天 08:10 更新・不提醒")).toBeVisible()
+    expect(dialog.queryByText(/沒更新成功/)).toBeNull()
+  })
+
+  it("不會發和清單的問題同時存在時，兩個都寫", async () => {
+    const { dialog } = await openUpcoming({ hasFile: true, channel: Channel.ChannelDiscord, refused: ["a", "b"] })
+
+    expect(dialog.getByText("還沒填 Discord 的 webhook，現在不會發。")).toBeVisible()
+    expect(dialog.getByText("新選的檔案有 2 個問題，仍使用 12/14 的清單。")).toBeVisible()
+  })
+})
+
+describe("清單設定", () => {
+  it("沒有清單時，選檔成功後顯示檔案，但不會自己開啟提醒", async () => {
+    seed({ hasFile: false, cardHidden: true })
     vi.mocked(Dialogs.OpenFile).mockResolvedValue("C:\\r\\reminders.json")
     reminders.Choose.mockImplementation((async () => {
-      saved = Object.assign(new State(), saved, { hasFile: true, fileName: "reminders.json", chosenOn: "2026-12-14" })
+      change({ hasFile: true, list: ListKind.ListCustom, hasCustom: true, fileName: "reminders.json", chosenOn: "2026-12-14" })
       return new Chosen({ check: goodCheck() })
     }) as unknown as typeof RemindersService.Choose)
     const view = await renderHome()
-    await view.user.click(
-      within((await screen.findByText("每天整理待辦，活動到點提醒你")).closest<HTMLElement>(".panel")!).getByRole("button", { name: "設定" }),
-    )
-    const manage = remindersSection()
+    const manage = await openManage(view, "設定")
+    expect(manage.getByText("還沒有清單。")).toBeVisible()
+    expect(manage.getByText(/從 haohow123.github.io 下載/)).toBeVisible()
+    expect(manage.queryByRole("radio", { name: "預設清單" })).toBeNull()
     expect(manage.getByRole("radio", { name: "Windows 通知" })).toBeDisabled()
+    expect(manage.getByText("有清單後才會發送。")).toBeVisible()
 
-    await view.user.click(manage.getByRole("button", { name: "選擇設定檔…" }))
+    await view.user.click(manage.getByRole("button", { name: "選擇自訂清單…" }))
 
     expect(await manage.findByText(summary)).toBeVisible()
+    expect(manage.getByRole("radio", { name: "自訂清單" })).toBeChecked()
     expect(manage.getByRole("radio", { name: "關" })).toBeChecked()
     expect(reminders.SetChannel).not.toHaveBeenCalled()
-    expect(manage.getByText("已套用新的設定檔")).toBeInTheDocument()
   })
 
-  it("新檔不合格時照原文列出問題，說明仍用原本的設定", async () => {
+  it("新檔不合格時照原文列出問題，說明仍用原本的清單", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows })
     vi.mocked(Dialogs.OpenFile).mockResolvedValue("C:\\r\\bad.json")
-    reminders.Choose.mockResolvedValue(new Chosen({ check: new CheckResult({ errors: ["第 3 項：time 格式必須是 HH:mm", "第 5 項：name 重複"] }) }))
+    const errors = ["第 3 項：time 格式必須是 HH:mm", "第 5 項：name 重複"]
+    reminders.Choose.mockImplementation((async () => {
+      change({ refused: errors })
+      return new Chosen({ check: new CheckResult({ errors }) })
+    }) as unknown as typeof RemindersService.Choose)
     const view = await renderHome()
     const manage = await openManage(view, /今天 2 個待辦/)
 
@@ -289,66 +368,77 @@ describe("提醒設定", () => {
       within(alert)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual(["第 3 項：time 格式必須是 HH:mm", "第 5 項：name 重複"])
-    expect(alert).toHaveTextContent("目前仍使用上面這份設定")
+    ).toEqual(errors)
+    expect(alert).toHaveTextContent("目前仍使用原本的清單")
   })
 
-  it("沒選過檔時可以直接用預設清單，之後不用確認就能更新", async () => {
-    seed({ hasFile: false }, { check: goodCheck({ channel: Channel.ChannelWindows }) })
-    reminders.UsePreset.mockImplementation((async () => {
-      saved = Object.assign(new State(), saved, { hasFile: true, fileName: "preset.json", chosenOn: "2026-12-22", preset: true })
-      return goodCheck({ channel: Channel.ChannelWindows })
-    }) as unknown as typeof RemindersService.UsePreset)
+  it("預設清單寫更新時間，可以立即更新，不用確認", async () => {
+    seed(preset)
     const view = await renderHome()
-    await view.user.click(
-      within((await screen.findByText("每天整理待辦，活動到點提醒你")).closest<HTMLElement>(".panel")!).getByRole("button", { name: "設定" }),
-    )
-    const manage = remindersSection()
-    expect(reminders.UsePreset).not.toHaveBeenCalled()
+    const manage = await openManage(view, /今天 2 個待辦/)
 
-    await view.user.click(manage.getByRole("button", { name: "使用預設清單" }))
+    expect(manage.getByRole("radio", { name: "預設清單" })).toBeChecked()
+    expect(manage.getByText((_, el) => el?.tagName === "P" && el.textContent === "今天 08:10 更新・12 個待辦・2 個活動")).toBeVisible()
+    await view.user.click(manage.getByRole("button", { name: "立即更新" }))
+    expect(reminders.UseDefaultList).toHaveBeenCalledOnce()
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
 
-    expect(await manage.findByText("預設清單")).toBeVisible()
-    expect(manage.getByText("12/22 更新")).toBeVisible()
+  it("更新失敗時說明原因，內容照常可看，可以重試", async () => {
+    seed({ ...preset, updateError: OFFLINE })
+    const view = await renderHome()
+    const manage = await openManage(view, /今天 2 個待辦/)
+
+    expect(manage.getByRole("alert")).toHaveTextContent("清單是今天 08:10 的，這次沒更新成功")
     expect(manage.getByRole("button", { name: "接下來 7 天" })).toBeVisible()
-    expect(manage.getByText("已套用最新的預設清單")).toBeInTheDocument()
-    expect(reminders.SetChannel).not.toHaveBeenCalled()
-
-    await view.user.click(manage.getByRole("button", { name: "更新行事曆" }))
-    await waitFor(() => expect(reminders.UsePreset).toHaveBeenCalledTimes(2))
+    await view.user.click(manage.getByRole("button", { name: "重試" }))
+    expect(reminders.UseDefaultList).toHaveBeenCalledOnce()
   })
 
-  it("用自己的檔案時，更新行事曆先確認才換掉", async () => {
-    seed({ hasFile: true, channel: Channel.ChannelWindows })
-    reminders.UsePreset.mockResolvedValue(goodCheck())
+  it("停用後回到還沒有清單，提醒的選項保留", async () => {
+    seed({ ...preset, channel: Channel.ChannelWindows })
+    reminders.StopDefaultList.mockImplementation((async () =>
+      change({ hasFile: false, list: ListKind.ListNone, updatedAt: "", cardHidden: true })) as typeof RemindersService.StopDefaultList)
     const view = await renderHome()
     const manage = await openManage(view, /今天 2 個待辦/)
+    await view.user.click(manage.getByRole("button", { name: "停用" }))
 
-    await view.user.click(manage.getByRole("button", { name: "更新行事曆…" }))
-    const dialog = screen.getByRole("dialog", { name: "更新成最新的預設清單？" })
-    expect(dialog).toHaveTextContent("Discord 頻道和要標記的身分組會保留")
-    await view.user.click(within(dialog).getByRole("button", { name: "取消" }))
-    expect(reminders.UsePreset).not.toHaveBeenCalled()
-
-    await view.user.click(manage.getByRole("button", { name: "更新行事曆…" }))
-    await view.user.click(screen.getByRole("button", { name: "更新" }))
-    await waitFor(() => expect(reminders.UsePreset).toHaveBeenCalledTimes(1))
-    expect(screen.queryByRole("dialog", { name: "更新成最新的預設清單？" })).toBeNull()
+    expect(await manage.findByText("還沒有清單。")).toBeVisible()
+    expect(manage.getByRole("radio", { name: "Windows 通知" })).toBeChecked()
+    for (const name of ["關", "Windows 通知", "Discord"]) expect(manage.getByRole("radio", { name })).toBeDisabled()
+    expect(manage.queryByRole("button", { name: /測試/ })).toBeNull()
+    await waitFor(() => expect(document.getElementById("reminder-list")).toHaveFocus())
   })
 
-  it("更新行事曆失敗時說明原因，不合格時列出問題", async () => {
-    seed({ hasFile: true, channel: Channel.ChannelWindows, preset: true })
-    reminders.UsePreset.mockRejectedValueOnce(new Error("reminders: could not download the preset: status 404"))
+  it("選自訂清單：存過就直接切，沒存過就開選檔視窗，取消後留在預設清單", async () => {
+    seed({ ...preset, hasCustom: true })
     const view = await renderHome()
     const manage = await openManage(view, /今天 2 個待辦/)
+    await view.user.click(manage.getByRole("radio", { name: "自訂清單" }))
+    await waitFor(() => expect(reminders.UseCustomList).toHaveBeenCalledOnce())
+    expect(Dialogs.OpenFile).not.toHaveBeenCalled()
 
-    await view.user.click(manage.getByRole("button", { name: "更新行事曆" }))
-    expect(await manage.findByRole("alert")).toHaveTextContent("行事曆沒有更新：下載不到最新的預設清單，請確認網路後再試一次")
+    change({ hasCustom: false })
+    await emitWailsEvent("reminders:changed")
+    await manage.findByText(/再選「自訂清單」/)
+    vi.mocked(Dialogs.OpenFile).mockRejectedValue(new Error("cancelled by user"))
+    await view.user.click(manage.getByRole("radio", { name: "自訂清單" }))
+    await waitFor(() => expect(reminders.NoteDialogCancelled).toHaveBeenCalled())
+    expect(reminders.UseCustomList).toHaveBeenCalledOnce()
+    expect(manage.getByRole("radio", { name: "預設清單" })).toBeChecked()
+  })
 
-    reminders.UsePreset.mockResolvedValueOnce(new CheckResult({ errors: ["設定檔：new 不是允許的欄位"] }))
-    await view.user.click(manage.getByRole("button", { name: "更新行事曆" }))
-    expect(await manage.findByText("設定檔：new 不是允許的欄位")).toBeVisible()
-    expect(manage.getByRole("alert")).toHaveTextContent("目前仍使用原本的設定。可能是 launcher 的版本太舊")
+  it("從自訂清單換成預設清單前寫明會下載，換不成時留在自訂清單並說明", async () => {
+    seed({ hasFile: true })
+    reminders.UseDefaultList.mockRejectedValue(new Error(OFFLINE))
+    const view = await renderHome()
+    const manage = await openManage(view, /今天 2 個待辦/)
+    expect(manage.getByRole("group", { name: "清單" })).toHaveAccessibleDescription(/從 haohow123.github.io 下載/)
+
+    await view.user.click(manage.getByRole("radio", { name: "預設清單" }))
+
+    expect(await manage.findByRole("alert")).toHaveTextContent("預設清單沒有套用：連不上網路")
+    expect(manage.getByRole("radio", { name: "自訂清單" })).toBeChecked()
   })
 
   it("取消選檔不做任何事", async () => {
@@ -364,14 +454,6 @@ describe("提醒設定", () => {
     expect(manage.queryByRole("alert")).toBeNull()
   })
 
-  it("還沒選檔時說先選檔，不叫人去開不能按的開關", async () => {
-    seed({ hasFile: false, cardHidden: true })
-    const view = await renderHome()
-    const manage = await openManage(view, "設定")
-
-    expect(manage.getByText("先使用預設清單或選擇設定檔。")).toBeVisible()
-  })
-
   it("選過檔案後仍然可以開啟 reminders 網頁", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows })
     const view = await renderHome()
@@ -381,41 +463,41 @@ describe("提醒設定", () => {
     expect(reminders.OpenEditor).toHaveBeenCalledOnce()
   })
 
-  it("設定檔有問題時，提示裡可以直接開啟網頁，打不開會說明", async () => {
+  it("清單有問題時，提示裡可以直接開啟網頁，打不開會說明", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows }, { check: new CheckResult({ ok: false, errors: ["第 2 個提醒沒有名稱"] }) })
     reminders.OpenEditor.mockRejectedValue(new Error("壞了"))
     const view = await renderHome()
-    const manage = await openManage(view, /遊戲重置提醒/)
+    const manage = await openManage(view, /活動與提醒/)
     const problems = await manage.findByRole("alert")
-    expect(problems).toHaveTextContent("目前的設定檔有 1 個問題")
+    expect(problems).toHaveTextContent("目前的清單有 1 個問題")
     await view.user.click(within(problems).getByRole("button", { name: "開啟網頁修正" }))
 
     expect(await manage.findByText(/網頁沒有打開/)).toBeVisible()
   })
 
-  it("launcher 存的設定檔不見時，再打開會請使用者重新選擇，不寫 0 個問題", async () => {
+  it("launcher 存的清單不見時，再打開會請使用者重新選擇，不寫 0 個問題", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows })
     const view = await renderHome()
     await homeButton(/今天 2 個待辦/)
-    saved = Object.assign(new State(), saved, { hasFile: false })
+    saved = Object.assign(new State(), saved, { hasFile: false, hasCustom: false })
     const manage = await openManage(view, /今天 2 個待辦/)
 
-    expect(await manage.findByText("launcher 存的設定檔複本不見了，請重新選擇，或使用預設清單。")).toBeVisible()
-    expect(manage.getByRole("button", { name: "選擇設定檔…" })).toBeVisible()
-    expect(manage.getByText("重新選擇設定檔後才會發送。")).toBeVisible()
+    expect(await manage.findByText("launcher 存的自訂清單不見了，請重新選擇，或改用預設清單。")).toBeVisible()
+    expect(manage.getByRole("button", { name: "重新選擇…" })).toBeVisible()
+    expect(manage.getByText("有清單後才會發送。")).toBeVisible()
     expect(manage.queryByText(/個問題/)).toBeNull()
   })
 
-  it("launcher 存的設定檔不見時，首頁就算收起過卡片也會提示", async () => {
-    seed({ hasFile: false, channel: Channel.ChannelWindows, cardHidden: true, fileName: "reminders.json" })
+  it("launcher 存的清單不見時，首頁就算收起過卡片也會提示", async () => {
+    seed({ hasFile: false, channel: Channel.ChannelWindows, cardHidden: true, list: ListKind.ListCustom, fileName: "reminders.json" })
     const view = await renderHome()
     await view.user.click(await homeButton("重新選擇"))
 
-    expect(remindersSection().getByRole("heading", { name: "設定檔" })).toBeVisible()
+    expect(remindersSection().getByRole("heading", { name: "清單" })).toBeVisible()
   })
 
-  it("launcher 存的設定檔不見時，仍然可以關掉提醒，收起過的卡片就不再提示", async () => {
-    seed({ hasFile: false, channel: Channel.ChannelWindows, cardHidden: true, fileName: "reminders.json" })
+  it("launcher 存的清單不見時，仍然可以關掉提醒，收起過的卡片就不再提示", async () => {
+    seed({ hasFile: false, channel: Channel.ChannelWindows, cardHidden: true, list: ListKind.ListCustom, fileName: "reminders.json" })
     const view = await renderHome()
     await view.user.click(await homeButton("重新選擇"))
     await view.user.click(remindersSection().getByRole("radio", { name: "關" }))
@@ -424,19 +506,19 @@ describe("提醒設定", () => {
     await waitFor(() => expect(document.getElementById("reminder-card")).toBeNull())
   })
 
-  it("launcher 存的設定檔不見時，接下來 7 天帶到設定重新選擇", async () => {
-    seed({ hasFile: false, channel: Channel.ChannelWindows, fileName: "reminders.json" })
+  it("launcher 存的清單不見時，接下來 7 天帶到設定重新選擇", async () => {
+    seed({ hasFile: false, channel: Channel.ChannelWindows, list: ListKind.ListCustom, fileName: "reminders.json" })
     const view = await renderHome()
-    await view.user.click(await homeButton("遊戲重置提醒"))
+    await view.user.click(await homeButton("活動與提醒"))
     await view.user.click(within(screen.getByRole("dialog", { name: "接下來 7 天" })).getByRole("button", { name: "到設定重新選擇" }))
 
-    expect(remindersSection().getByRole("heading", { name: "設定檔" })).toBeVisible()
+    expect(remindersSection().getByRole("heading", { name: "清單" })).toBeVisible()
   })
 
   it("檢查沒通過但沒有列出問題時，不寫 0 個問題", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows }, { check: new CheckResult({ ok: false, errors: [] }) })
     const view = await renderHome()
-    const manage = await openManage(view, "遊戲重置提醒")
+    const manage = await openManage(view, "活動與提醒")
 
     expect(await manage.findByRole("button", { name: "重新選擇…" })).toBeVisible()
     expect(manage.queryByText(/個問題/)).toBeNull()
@@ -446,7 +528,7 @@ describe("提醒設定", () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows })
     reminders.Overview.mockRejectedValue(new Error("reminders: script gave no usable result"))
     const view = await renderHome()
-    const manage = await openManage(view, /遊戲重置提醒/)
+    const manage = await openManage(view, /活動與提醒/)
 
     await view.user.click(manage.getByRole("radio", { name: "關" }))
 
@@ -532,24 +614,28 @@ describe("只在 launcher 開著時發", () => {
 
 describe("設定頁的提醒標題列", () => {
   it("還沒讀到腳本結果時不先說正在發送", () => {
-    const state = new State({ hasFile: true, fileName: "reminders.json", channel: Channel.ChannelWindows })
+    const state = new State({ hasFile: true, list: ListKind.ListCustom, fileName: "reminders.json", channel: Channel.ChannelWindows })
 
     expect(remindersValue(state, undefined, false)).toEqual({ text: "讀取中…" })
     expect(remindersValue(state, undefined, true)).toEqual({ text: "讀不到設定", isWarning: true })
   })
 
   it.each<[string, Partial<State>, Partial<Tasks>, Partial<CheckResult>, boolean]>([
-    ["還沒設定", { hasFile: false, fileName: "" }, {}, {}, false],
-    ["設定檔不見了", { hasFile: false }, {}, {}, true],
-    ["設定檔有問題", { channel: Channel.ChannelWindows }, {}, { ok: false }, true],
+    ["還沒有清單", { hasFile: false, list: ListKind.ListUnset }, {}, {}, false],
+    ["還沒有清單", { hasFile: false, list: ListKind.ListNone, channel: Channel.ChannelWindows }, {}, {}, false],
+    ["還沒下載到清單", { hasFile: false, list: ListKind.ListDefault }, {}, {}, true],
+    ["自訂清單不見了", { hasFile: false }, {}, {}, true],
+    ["清單有問題", { channel: Channel.ChannelWindows }, {}, { ok: false }, true],
     ["還沒填 webhook", { channel: Channel.ChannelDiscord }, {}, {}, true],
     ["自訂清單・Discord", { channel: Channel.ChannelDiscord, hasWebhook: true }, {}, {}, false],
-    ["預設清單・Windows 通知", { channel: Channel.ChannelWindows, preset: true }, {}, {}, false],
+    ["預設清單・Windows 通知", { ...preset, channel: Channel.ChannelWindows }, {}, {}, false],
+    ["預設清單・不提醒", { ...preset, updatedAt: `${day(-2)} 08:10` }, {}, {}, false],
+    ["清單沒更新", { ...preset, updatedAt: `${day(-3)} 08:10` }, {}, {}, true],
     ["自訂清單・不提醒", {}, {}, {}, false],
     ["自訂清單・Windows 通知", { channel: Channel.ChannelWindows }, foreign, {}, false],
   ])("%s", (text, state, tasks, check, isWarning) => {
     const overview = new Overview({ check: goodCheck(check), tasks: new Tasks({ owner: TaskOwner.TasksNone, ...tasks }) })
-    const value = remindersValue(new State({ hasFile: true, fileName: "reminders.json", ...state }), overview, false)
+    const value = remindersValue(new State({ hasFile: true, list: ListKind.ListCustom, fileName: "reminders.json", ...state }), overview, false)
 
     expect(value).toEqual(isWarning ? { text, isWarning } : { text })
   })
