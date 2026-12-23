@@ -81,7 +81,7 @@ func TestLauncherService_SessionExpired_EndsOnlyTheSnapshotClient(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			eps := beanfun.Endpoints{LoginBase: base, PortalBase: base, NewloginBase: base}
+			eps := beanfun.Endpoints{LoginBase: base, PortalBase: base}
 			older, err := beanfun.NewBeanfunClientWithEndpoints(eps)
 			if err != nil {
 				t.Fatal(err)

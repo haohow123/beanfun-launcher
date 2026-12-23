@@ -23,7 +23,7 @@ personal data beyond what is strictly required to operate.
 - No telemetry, no analytics, no error reporting "phone home".
 - No network connections beyond the endpoints listed here. Without
   reminders they are all Gamania-owned: `tw.beanfun.com`, `login.beanfun.com`,
-  `tw.newlogin.beanfun.com`, `tw.hicdn.beanfun.com` (the home page
+  `auth.games.gamania.com`, `tw.hicdn.beanfun.com` (the home page
   banner image), and the game-server IPs `202.80.104.24:8484` and
   `202.80.104.27:8484` for the status probe. The game itself, once
   launched, connects to `tw.login.maplestory.beanfun.com:8484`.

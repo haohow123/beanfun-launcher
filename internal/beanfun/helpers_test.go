@@ -19,7 +19,7 @@ func stubEndpoints(t *testing.T, srv *httptest.Server) Endpoints {
 	if err != nil {
 		t.Fatalf("parse srv URL: %v", err)
 	}
-	return Endpoints{LoginBase: base, PortalBase: base, NewloginBase: base}
+	return Endpoints{LoginBase: base, PortalBase: base}
 }
 
 func newTestClient(t *testing.T, mux *http.ServeMux) (*BeanfunClient, *httptest.Server) {

@@ -87,7 +87,7 @@ community launcher, look at [pungin/Beanfun](https://github.com/pungin/Beanfun).
 1. **No plaintext passwords** — OS keyring only (macOS Keychain / Windows DPAPI).
    In practice this launcher uses QR-code login, so passwords are never typed.
 2. **Network connections only to the endpoints listed here.** What the launcher
-   contacts on its own is all Gamania's: `tw.beanfun.com`, `login.beanfun.com`, `tw.newlogin.beanfun.com` and
+   contacts on its own is all Gamania's: `tw.beanfun.com`, `login.beanfun.com`, `auth.games.gamania.com` and
    `tw.hicdn.beanfun.com` (the home page banner image), plus a bare TCP connect to
    MapleStory's login servers (`202.80.104.24` / `.27`, port 8484) to show whether the
    game server is up; no data is sent on that connection. The game itself, once

@@ -39,9 +39,10 @@ User-Agent: Mozilla/5.0 … Chrome/130.0.0.0 …
 ```
 
 Follow redirects. The portal returns a 302 chain that lands on
-`https://tw.newlogin.beanfun.com/checkin_step2.aspx?skey={value}&display_mode=2`
+`https://auth.games.gamania.com/checkin_step2.aspx?skey={value}&display_mode=2`
 or similar. The session-key value lives in the final URL's query
-string.
+string. No code names this host: the launcher only follows the redirect.
+Until mid-December 2026 it was `tw.newlogin.beanfun.com`.
 
 **Scrape regex:** `[sp][Ss]?[Kk]ey=([^&]+)`.
 

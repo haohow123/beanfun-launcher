@@ -31,7 +31,7 @@ These are the reason this project exists. Never violate:
     - Launcher HTTPS (Go, `internal/beanfun`, `internal/maple`):
         - `tw.beanfun.com`: the portal (session key, account list, OTP, QR finalize), plus a `HEAD /` connectivity check when every game-server probe fails.
         - `login.beanfun.com`: QR login.
-        - `tw.newlogin.beanfun.com`: reached only by following the portal's redirect.
+        - `auth.games.gamania.com`: reached only by following the portal's redirect. Until mid-December 2026 this was `tw.newlogin.beanfun.com`.
     - WebView: `tw.hicdn.beanfun.com` serves the home page banner image.
     - Game-server TCP probe: connections to `202.80.104.24` and `202.80.104.27` on port `8484` are permitted **for status detection only** (`internal/maple/status.go`). These IPs are Gamania-owned MapleStory login servers (two of the `.24-29` range the TMSBug_v2 Discord bot tracks); the launcher sends TCP SYN, on success closes immediately, no application data transmitted. Update the IP list in `gameServerHosts` if Gamania rotates them.
     - Game process, not the launcher: the launched MapleStory connects to `tw.login.maplestory.beanfun.com:8484`, which the launcher passes as a launch argument.
