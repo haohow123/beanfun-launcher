@@ -36,7 +36,6 @@ var assets embed.FS
 // upgrading to a new alpha leaves the previous run's log intact.
 var version = "dev"
 
-// appName is the Wails app name, also the AUMID toast notifications register under.
 var appName = "beanfun-launcher"
 
 var browserArgs []string
