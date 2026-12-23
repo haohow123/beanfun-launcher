@@ -43,7 +43,8 @@ With the tag, everything outside the launcher is replaced:
   only records the arguments.
 - Scheduled tasks, Discord and the browser: only the reminder script's dry run
   is really executed.
-- The clipboard is not written. The notification registration has its own name
+- The clipboard is not written: the test catches the call, so this holds only
+  under `npm run test:app`, not when the test build is opened by hand. The notification registration has its own name
   and is deleted afterwards.
 
 `internal/apptest/shipped_test.go` fails if a normal build contains any of it.

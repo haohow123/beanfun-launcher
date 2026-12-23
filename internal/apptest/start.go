@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/haohow123/beanfun-launcher/internal/launcher"
 	"github.com/haohow123/beanfun-launcher/internal/maple"
@@ -22,13 +23,14 @@ const (
 
 var BrowserArgs = []string{
 	"--remote-debugging-port=9251",
+	"--no-proxy-server",
 	`--host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE *.localhost , EXCLUDE 127.0.0.1"`,
 }
 
 func Start() {
 	dir := os.Getenv(DirEnv)
-	if !filepath.IsAbs(dir) {
-		log.Fatalf("apptest: %s must be an absolute path to an empty folder", DirEnv)
+	if !filepath.IsAbs(dir) || !strings.HasPrefix(filepath.Base(dir), "beanfun-apptest-") {
+		log.Fatalf("apptest: %s must be the absolute path of a beanfun-apptest-* folder", DirEnv)
 	}
 	for name, sub := range map[string]string{"APPDATA": "Roaming", "LOCALAPPDATA": "Local", "TEMP": "Temp", "TMP": "Temp"} {
 		path := filepath.Join(dir, sub)
