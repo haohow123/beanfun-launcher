@@ -74,12 +74,6 @@ export function pollName(channel: Channel): string {
   return channel === Channel.ChannelDiscord ? "待辦投票" : "待辦"
 }
 
-const CHANNEL_NAMES: Readonly<Record<string, string>> = {
-  [Channel.ChannelOff]: "不提醒",
-  [Channel.ChannelWindows]: "跳 Windows 通知",
-  [Channel.ChannelDiscord]: "發到 Discord",
-}
-
 const CHANNEL_VALUES: Readonly<Record<string, string>> = {
   [Channel.ChannelOff]: "不提醒",
   [Channel.ChannelWindows]: "Windows 通知",
@@ -131,17 +125,13 @@ export function remindersValue(state: State | undefined, overview: Overview | un
   return { text: `${usesDefaultList(state) ? "預設清單" : "自訂清單"}・${CHANNEL_VALUES[state.channel] ?? ""}` }
 }
 
-function dateInUse(state: State): string {
-  return usesDefaultList(state) ? state.updatedAt : state.chosenOn
-}
-
 function whenText(stamp: string, today: string): string {
   const [day = "", clock = ""] = stamp.split(" ")
   return day === today ? `今天 ${clock}`.trim() : shortDate(day)
 }
 
 function listDate(state: State, today: string): string[] {
-  const stamp = dateInUse(state)
+  const stamp = usesDefaultList(state) ? state.updatedAt : state.chosenOn
   if (!stamp) return []
   const when = whenText(stamp, today)
   return [`${when}${when === "今天" ? "" : " "}${usesDefaultList(state) ? "更新" : "選取"}`]
@@ -156,12 +146,6 @@ export function listSummary(state: State, check: CheckResult | undefined, today:
   return [...listDate(state, today), ...counts]
 }
 
-export function statusParts(state: State, today: string): string[] {
-  const channel = CHANNEL_NAMES[state.channel] ?? ""
-  if (usesDefaultList(state)) return ["預設清單", ...listDate(state, today), channel]
-  return [`自訂清單 ${state.fileName}`.trim(), ...listDate(state, today), NOT_UPDATED_TEXT, channel]
-}
-
 export function updateFailureText(state: State, today: string): string | undefined {
   if (!state.updateError) return undefined
   const reason = friendlyError(new Error(state.updateError))
@@ -169,12 +153,6 @@ export function updateFailureText(state: State, today: string): string | undefin
   const when = whenText(state.updatedAt, today)
   if (when.startsWith("今天")) return `清單是${when} 的，這次沒更新成功：${reason}。`
   return `清單是 ${when} 的，今天沒更新成功：${reason}。`
-}
-
-export function refusedText(state: State, today: string): string | undefined {
-  if (state.refused.length === 0) return undefined
-  if (!state.hasFile) return `自訂清單有 ${state.refused.length} 個問題，沒有套用`
-  return `新選的檔案有 ${state.refused.length} 個問題，仍使用 ${whenText(dateInUse(state), today)} 的清單。`
 }
 
 export function testFailureText(result: TestResult): string {

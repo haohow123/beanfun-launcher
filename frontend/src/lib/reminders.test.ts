@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { Channel, CheckResult, Counts, Event, EventDate, ListKind, PreviewEntry, PreviewKind, State, TestResult } from "@bindings/reminders"
-import { cardSummary as summarize, dayLabel, dayOf, dayTag, listSummary, refusedText, statusParts, testFailureText, updateFailureText } from "@/lib/reminders"
+import { cardSummary as summarize, dayLabel, dayOf, dayTag, listSummary, testFailureText, updateFailureText } from "@/lib/reminders"
 
 function cardSummary(result: CheckResult, at: number, channel = Channel.ChannelDiscord) {
   return summarize(result, channel, at)
@@ -94,11 +94,6 @@ describe("清單的狀態", () => {
     expect(listSummary(custom, counted, "2026-12-18").join("・")).toBe("my.json・今天選取・活動不會自動更新")
   })
 
-  it("接下來 7 天的那一行寫清單和發到哪", () => {
-    expect(statusParts(preset, today).join("・")).toBe("預設清單・今天 08:10 更新・跳 Windows 通知")
-    expect(statusParts(custom, today).join("・")).toBe("自訂清單 my.json・12/18 選取・活動不會自動更新・不提醒")
-  })
-
   it.each([
     ["2026-12-20 23:00", "reminders: could not download the preset: timeout", "清單是 12/20 的，今天沒更新成功：連不上網路，或清單的網頁暫時有問題。"],
     [
@@ -108,12 +103,6 @@ describe("清單的狀態", () => {
     ],
   ])("清單是 %s 的，更新失敗時寫原因", (updatedAt, updateError, text) => {
     expect(updateFailureText(Object.assign(new State(), preset, { updatedAt, updateError }), today)).toBe(text)
-  })
-
-  it("新選的檔案被拒絕時，寫仍使用哪一天的清單", () => {
-    expect(refusedText(Object.assign(new State(), custom, { refused: ["a", "b"] }), today)).toBe("新選的檔案有 2 個問題，仍使用 12/18 的清單。")
-    expect(refusedText(new State({ refused: ["a"] }), today)).toBe("自訂清單有 1 個問題，沒有套用")
-    expect(refusedText(custom, today)).toBeUndefined()
   })
 })
 

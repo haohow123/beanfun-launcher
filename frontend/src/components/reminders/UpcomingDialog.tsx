@@ -1,47 +1,23 @@
 import { useAtomValue } from "jotai"
-import { Bell, BellOff, Calendar, SlidersVertical, TriangleAlert } from "lucide-react"
+import { Calendar, SlidersVertical, TriangleAlert } from "lucide-react"
 import { type ReactNode, useId, useState } from "react"
 
-import {
-  Channel,
-  PreviewKind,
-  type CheckResult,
-  type Event as ReminderEvent,
-  type EventDate,
-  type PreviewEntry,
-  type State,
-  type Tasks,
-} from "@bindings/reminders"
+import { PreviewKind, type CheckResult, type Event as ReminderEvent, type EventDate, type PreviewEntry } from "@bindings/reminders"
 import { FullPageDialog } from "@/components/FullPageDialog"
 import { LoadError } from "@/components/LoadError"
 import { OpenEditorButton, OpenEditorError } from "@/components/reminders/OpenEditor"
 import { ReminderNotice } from "@/components/reminders/ReminderNotice"
-import { keepFocusAfterRender, keepFocusOn, REMINDER_CARD_ID, UPCOMING_DIALOG_ID, useReminderDialogs } from "@/components/reminders/useReminderDialogs"
+import { keepFocusOn, REMINDER_CARD_ID, UPCOMING_DIALOG_ID, useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { StaleHint } from "@/components/StaleHint"
 import { Button } from "@/components/ui/button"
-import {
-  dayLabel,
-  dayOf,
-  dayTag,
-  groupByDay,
-  isEmptyWeek,
-  isFileMissing,
-  isSending,
-  MISSING_FILE_TEXT,
-  needsWebhook,
-  refusedText,
-  statusParts,
-  updateFailureText,
-} from "@/lib/reminders"
+import { dayLabel, dayOf, dayTag, groupByDay, isEmptyWeek, isFileMissing, MISSING_FILE_TEXT } from "@/lib/reminders"
 import { cn } from "@/lib/utils"
-import { useDefaultListMutation, useOpenRemindersEditorMutation, useRemindersOverviewQuery, useRemindersStateQuery, useToday } from "@/queries/reminders"
+import { useOpenRemindersEditorMutation, useRemindersOverviewQuery, useRemindersStateQuery } from "@/queries/reminders"
 import { upcomingVisitAtom } from "@/state/reminders"
 
 const DATES_SHOWN = 3
 
-const STRIP_ID = "reminder-status"
-
-function StripLink({ children }: { children: ReactNode }) {
+function SettingsLink({ children }: { children: ReactNode }) {
   const { openManage } = useReminderDialogs()
   return (
     <Button variant="link" size="xs" className="-my-1 h-6 rounded-sm px-0 text-inherit underline" onClick={openManage}>
@@ -153,7 +129,7 @@ function EmptyWeek() {
   )
 }
 
-function Week({ check, state, today }: { check: CheckResult; state: State; today: string }) {
+function Week({ check, today }: { check: CheckResult; today: string }) {
   const eventsId = useId()
   const itemsId = useId()
   if (isEmptyWeek(check)) return <EmptyWeek />
@@ -173,18 +149,9 @@ function Week({ check, state, today }: { check: CheckResult; state: State; today
       )}
       {check.preview.length > 0 && (
         <section aria-labelledby={itemsId} className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1.5">
-            <h2 id={itemsId} className="text-xs font-semibold text-muted-foreground">
-              提醒
-            </h2>
-            {isSending(state) && (
-              <p className="text-xs text-pretty text-muted-foreground">
-                {state.channel === Channel.ChannelDiscord
-                  ? "待辦每天 00:00 合成一則投票發出，做完一項勾一項；今天的待辦整天都會列著。通知在自己的時間發。"
-                  : "待辦每天 00:00 合成一則通知；今天的待辦整天都會列著。通知在自己的時間發。"}
-              </p>
-            )}
-          </div>
+          <h2 id={itemsId} className="text-xs font-semibold text-muted-foreground">
+            提醒
+          </h2>
           {groupByDay(check.preview).map(({ day, entries }) => (
             <DayBlock key={day} day={day} entries={entries} today={today} />
           ))}
@@ -194,99 +161,13 @@ function Week({ check, state, today }: { check: CheckResult; state: State; today
   )
 }
 
-function WarningRow({ text, children }: { text: string; children?: ReactNode }) {
+function ListProblem({ text, link }: { text: string; link: string }) {
   return (
-    <div className="flex items-start gap-2">
+    <ReminderNotice className="items-start">
       <TriangleAlert className="mt-px size-3.5 shrink-0" />
       <span className="min-w-0 flex-1 text-pretty">{text}</span>
-      {children}
-    </div>
-  )
-}
-
-function StripWarning({ text, link }: { text: string; link: string }) {
-  return (
-    <ReminderNotice className="flex-col items-stretch">
-      <WarningRow text={text}>
-        <StripLink>{link}</StripLink>
-      </WarningRow>
+      <SettingsLink>{link}</SettingsLink>
     </ReminderNotice>
-  )
-}
-
-function ListWarning({ state }: { state: State }) {
-  const today = useToday()
-  const retry = useDefaultListMutation()
-  const refused = refusedText(state, today)
-  if (refused) {
-    return (
-      <WarningRow text={refused}>
-        <StripLink>到設定</StripLink>
-      </WarningRow>
-    )
-  }
-  const failure = updateFailureText(state, today)
-  if (!failure) return null
-
-  function update() {
-    void retry.mutateAsync().then(
-      () => keepFocusAfterRender(STRIP_ID),
-      () => undefined,
-    )
-  }
-
-  return (
-    <WarningRow text={failure}>
-      <Button
-        variant="outline"
-        size="xs"
-        focusableWhenDisabled
-        disabled={retry.isPending}
-        className="-my-1 shrink-0 text-foreground data-disabled:opacity-50"
-        onClick={update}
-      >
-        {retry.isPending ? "重試中…" : "重試"}
-      </Button>
-    </WarningRow>
-  )
-}
-
-function SendingWarning({ tasks }: { tasks: Tasks }) {
-  if (tasks.count > 0) {
-    return <WarningRow text="這台電腦另有提醒排程在發，launcher 不另外發。下面是 launcher 的清單，那些排程發的可能不一樣。" />
-  }
-  return (
-    <WarningRow text="還沒填 Discord 的 webhook，現在不會發。">
-      <StripLink>到設定</StripLink>
-    </WarningRow>
-  )
-}
-
-function StatusStrip({ state, tasks }: { state: State; tasks: Tasks }) {
-  const today = useToday()
-  const isBlocked = tasks.count > 0 || needsWebhook(state)
-  const hasListWarning = state.refused.length > 0 || state.updateError !== ""
-  const isOn = isSending(state)
-  const Icon = isOn ? Bell : BellOff
-  return (
-    <div id={STRIP_ID} tabIndex={-1} className="flex flex-col gap-1.5 outline-none">
-      {(isBlocked || hasListWarning) && (
-        <ReminderNotice className="flex-col items-stretch gap-1.5">
-          {isBlocked && <SendingWarning tasks={tasks} />}
-          {hasListWarning && <ListWarning state={state} />}
-        </ReminderNotice>
-      )}
-      {!isBlocked && (
-        <>
-          <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-            <Icon aria-hidden className="size-3.5 shrink-0" />
-            <span className="min-w-0 flex-1 break-words">{statusParts(state, today).join("・")}</span>
-            <StripLink>變更</StripLink>
-          </div>
-          {isOn && <p className="px-3 text-xs text-pretty text-muted-foreground">launcher 開著時才發；錯過的不補發，只有當天 00:00 的會補一次。</p>}
-        </>
-      )}
-    </div>
   )
 }
 
@@ -298,29 +179,18 @@ function UpcomingContent() {
     void overview.refetch()
   }
 
-  if (state.data && isFileMissing(state.data)) return <StripWarning text={MISSING_FILE_TEXT} link="到設定重新選擇" />
+  if (state.data && isFileMissing(state.data)) return <ListProblem text={MISSING_FILE_TEXT} link="到設定重新選擇" />
   if (state.data?.hasFile === false) return <EmptyWeek />
   if (!state.data || !overview.data) {
     if (overview.isError) return <LoadError subject="提醒設定" error={overview.error} onRetry={retry} isRetrying={overview.isFetching} />
     return <p className="text-sm text-muted-foreground">讀取提醒設定中…</p>
   }
 
-  const { check, tasks } = overview.data
+  const { check } = overview.data
   return (
     <>
       {overview.isRefetchError && <StaleHint subject="提醒設定" isFetching={overview.isFetching} onRetry={retry} />}
-      {check.ok ? (
-        <>
-          <StatusStrip state={state.data} tasks={tasks} />
-          <Week check={check} state={state.data} today={dayOf(overview.dataUpdatedAt)} />
-        </>
-      ) : (
-        <ReminderNotice>
-          <TriangleAlert className="size-3.5 shrink-0" />
-          <span className="min-w-0 flex-1">清單有問題，launcher 不會發送。</span>
-          <StripLink>到設定</StripLink>
-        </ReminderNotice>
-      )}
+      {check.ok ? <Week check={check} today={dayOf(overview.dataUpdatedAt)} /> : <ListProblem text="清單有問題，launcher 不會發送。" link="到設定" />}
     </>
   )
 }

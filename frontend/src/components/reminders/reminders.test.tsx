@@ -274,7 +274,6 @@ describe("接下來 7 天", () => {
     await user.click(await homeButton(/今天 2 個待辦/))
     const dialog = within(screen.getByRole("dialog", { name: "接下來 7 天" }))
 
-    expect(dialog.getByText("自訂清單 reminders.json・12/14 選取・活動不會自動更新・跳 Windows 通知")).toBeVisible()
     expect(dialog.getByRole("heading", { name: "Happy Day 加碼" })).toBeVisible()
     expect(dialog.getByText("待辦")).toBeVisible()
     expect(dialog.getByText("週末加碼開始")).toBeVisible()
@@ -297,31 +296,22 @@ describe("接下來 7 天", () => {
   })
 })
 
-describe("接下來 7 天的狀態", () => {
-  async function openUpcoming(state: Partial<State>, overview: Partial<Overview> = {}) {
+describe("接下來 7 天只列內容，不寫清單和發送的狀態", () => {
+  it.each<[string, Partial<State>, Partial<Overview>]>([
+    ["正常發送", { ...preset, channel: Channel.ChannelWindows }, {}],
+    ["關著", { ...preset, channel: Channel.ChannelOff }, {}],
+    ["別處的排程在發", { ...preset, channel: Channel.ChannelWindows }, { tasks: foreign }],
+    ["還沒填 webhook", { ...preset, channel: Channel.ChannelDiscord }, {}],
+    ["清單沒更新成功", { ...preset, updateError: OFFLINE }, {}],
+    ["新選的檔案有問題", { hasFile: true, refused: ["a", "b"] }, {}],
+  ])("%s", async (_, state, overview) => {
     seed(state, overview)
     const { user } = await renderHome()
     await user.click(await homeButton(/今天 2 個待辦/))
-    return { user, dialog: within(screen.getByRole("dialog", { name: "接下來 7 天" })) }
-  }
+    const dialog = within(screen.getByRole("dialog", { name: "接下來 7 天" }))
 
-  it("更新失敗時寫清單是哪一天的，重試成功後消失，發到哪照樣看得到", async () => {
-    const { user, dialog } = await openUpcoming({ ...preset, updatedAt: "2026-01-02 08:10", updateError: OFFLINE })
-    expect(dialog.getByText("清單是 1/02 的，今天沒更新成功：連不上網路，或清單的網頁暫時有問題。")).toBeVisible()
-    expect(dialog.getByText("預設清單・1/02 更新・不提醒")).toBeVisible()
-
-    reminders.UseDefaultList.mockImplementation((async () => change({ ...preset, updateError: "" })) as typeof RemindersService.UseDefaultList)
-    await user.click(dialog.getByRole("button", { name: "重試" }))
-
-    expect(await dialog.findByText("預設清單・今天 08:10 更新・不提醒")).toBeVisible()
-    expect(dialog.queryByText(/沒更新成功/)).toBeNull()
-  })
-
-  it("不會發和清單的問題同時存在時，兩個都寫", async () => {
-    const { dialog } = await openUpcoming({ hasFile: true, channel: Channel.ChannelDiscord, refused: ["a", "b"] })
-
-    expect(dialog.getByText("還沒填 Discord 的 webhook，現在不會發。")).toBeVisible()
-    expect(dialog.getByText("新選的檔案有 2 個問題，仍使用 12/14 的清單。")).toBeVisible()
+    expect(dialog.getByText("週末加碼開始")).toBeVisible()
+    expect(dialog.queryByText(/排程|webhook|launcher|更新|清單|不提醒|通知/)).toBeNull()
   })
 })
 
@@ -582,13 +572,14 @@ describe("只在 launcher 開著時發", () => {
     expect(manage.queryByRole("button", { name: /launcher 發送|移除/ })).toBeNull()
   })
 
-  it("接下來 7 天說明別處的排程可能發的不一樣", async () => {
+  it("提醒關著時，設定說明別處的排程仍會照常發，不當成警告", async () => {
     seed({ hasFile: true, channel: Channel.ChannelOff }, { tasks: foreign })
-    const { user } = await renderHome()
-    await user.click(await homeButton(/今天 2 個待辦/))
-    const dialog = within(screen.getByRole("dialog", { name: "接下來 7 天" }))
+    const manage = await openManage(await renderHome(), /今天 2 個待辦/)
 
-    expect(dialog.getByText("這台電腦另有提醒排程在發，launcher 不另外發。下面是 launcher 的清單，那些排程發的可能不一樣。")).toBeVisible()
+    const note = manage.getByText("這台電腦另有 3 個提醒排程，不受這裡影響，仍會照常發。")
+    expect(note).toBeVisible()
+    expect(note).not.toHaveClass("text-warning")
+    expect(manage.getByRole("group", { name: "提醒" })).toHaveAccessibleDescription(/仍會照常發/)
   })
 
   it.each([
@@ -716,16 +707,6 @@ describe("發送方式", () => {
     expect(await manage.findByRole("alert")).toHaveTextContent("設定檔：webhook 必須是 Discord Webhook 網址")
     expect(field).toHaveValue("https://example.com")
     expect(manage.queryByText("已儲存")).toBeNull()
-  })
-
-  it("沒填 webhook 時，接下來 7 天說明現在不會發", async () => {
-    seed(discord)
-    const { user } = await renderHome()
-    await user.click(await homeButton(/今天 2 個待辦.*目前不會發提醒/))
-    const dialog = within(screen.getByRole("dialog", { name: "接下來 7 天" }))
-
-    expect(dialog.getByText("還沒填 Discord 的 webhook，現在不會發。")).toBeVisible()
-    expect(dialog.queryByText(/合成一則/)).toBeNull()
   })
 
   it("選檔時帶入檔案裡的 webhook 會告知", async () => {
