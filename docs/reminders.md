@@ -13,8 +13,7 @@ message included (`ErrOff`). With Discord chosen but no webhook saved,
 nothing is sent either, and nothing falls back to Windows notifications
 (`ErrNoWebhook`).
 Turning reminders off works even when the scripts cannot run, and a user who
-has chosen no file and never installed tasks with 0.5.0 never starts
-PowerShell.
+has no list and never installed tasks with 0.5.0 never starts PowerShell.
 
 ## Who decides where messages go
 
@@ -50,19 +49,28 @@ At startup, once: if `discord.json` does not exist, the webhook and role move
 there from `snapshot.json`. If `enabled` is set, the choice becomes Discord
 with a webhook and Windows 通知 without one, and `enabled` is cleared.
 
+When `list` is not set, the list comes from `preset`: true means the default
+list, which counts as agreed to, and a file or a file name without it means
+the user's own. `snapshot.json` is copied to the matching file below.
+
 ## What the launcher keeps
 
-- `snapshot.json` in the scripts folder: the content of the chosen file with the
-  destination above, written by the scripts after they accept it. Editing or deleting the original
-  changes nothing until it is chosen again. A refused file leaves the
-  previous copy in use. If the copy disappears while the name in
-  `settings.json` is still there, every screen asks for the file again
-  instead of showing the setup of a first visit.
+- `default.json` and `custom.json` in the scripts folder: the default list as
+  last downloaded, and the content of the file the user chose. Neither holds a
+  webhook or role. Both are kept while the other is in use, so going back
+  needs no choosing again. Editing or deleting the chosen file changes nothing
+  until it is chosen again.
+- `snapshot.json` in the same folder: what the scripts read, built from the
+  list in use and the destination above. Every start builds it again, so a
+  switch cut short is finished then. If `custom.json` disappears, the snapshot
+  takes its place; if both do, every screen asks for the file again.
 - `discord.json` in the same folder: the webhook and role from the settings
   page, in plain text, as in `snapshot.json`. It is kept while another choice is
   in use, so going back to Discord needs no pasting. `settings.json` never holds
   them.
-- In `settings.json`, under `reminders`: the choice (`channel`), whether the default list is in use, the file's name (not its
+- In `settings.json`, under `reminders`: the choice (`channel`), which list is in use (`list`:
+  `default`, `custom`, `none` after 停用, or nothing before the first choice),
+  when the default list was last updated, the chosen file's name (not its
   path), the day it was chosen, the last day whose 00:00 was handled,
   whether the home card is hidden, and how many old tasks were removed until
   the user has read the note (`tasksRemoved`). `tasksVersion` and
@@ -72,14 +80,14 @@ with a webhook and Windows 通知 without one, and `enabled` is cleared.
 ## Sending while the launcher is open
 
 A heartbeat wakes at every minute. It reads today's times from the script
-once a day and after a new file is chosen, and starts `send.ps1`
+once a day and after the list changes, and starts `send.ps1`
 for each time that has come. Nothing is made up for the time the launcher
 was closed, with one exception: today's 00:00 (the to-dos and anything else set
 for that time) is sent once when the launcher opens later that day. 00:00
 is tried every day even when the script does not list it: asked after
 midnight, the script no longer counts an event whose last day is today.
-`send.ps1` does nothing when nothing is due. Changing the choice, saving another webhook for Discord, or choosing a new file
-while reminders are on, counts today's 00:00 as handled, so neither sends a
+`send.ps1` does nothing when nothing is due. Changing the choice, saving another webhook for Discord, or choosing another
+list while reminders are on, counts today's 00:00 as handled, so neither sends a
 surprise poll.
 
 If the computer already has scheduled tasks from the reminders scripts, the
@@ -153,18 +161,34 @@ browser does not run as administrator. The address is a constant.
 
 The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
 
-- The home card shows one state, the first that applies: the read failed, the
-  file is refused, what is left today, what comes next. It shows the same
-  whether reminders are on or off; when nothing will be sent the bell is
-  crossed out. 「還有 N 個活動」 compares the time of each event with the clock,
-  because `events[].dates` keeps today after the time has passed. The note
-  about removed tasks is shown above it until 知道了 is pressed and saved.
-- 不需要 hides the card for a user with no file. The section in the settings
-  page is the way back.
-- The reminder settings are the section 遊戲重置提醒 of the settings page, next
-  to 伺服器開機提示音. Both are collapsed when the launcher starts and keep
+- The home card shows one state, the first that applies:
+
+  | State | Card |
+  |---|---|
+  | There is a list | What is left today, or what comes next. A failed update, a refused new file and tasks from elsewhere change nothing here. |
+  | The user's own list is gone | A warning, with 重新選擇 |
+  | No list, and the chosen file was refused | How many problems it has, with 設定 |
+  | The default list is chosen but not there yet | 還沒下載到清單 and the reason, with 重試 |
+  | 不需要 or 停用 was pressed | Nothing. The settings are the way back. |
+  | First visit | Where the list comes from, with 不需要 and 顯示清單 |
+
+  It shows the same whether reminders are on or off; when nothing will be sent
+  the bell is crossed out. 「還有 N 個活動」 compares the time of each event with
+  the clock, because `events[].dates` keeps today after the time has passed. The
+  note about removed tasks is shown above it until 知道了 is pressed and saved.
+- 接下來 7 天 starts with the list in use and where reminders go. Two kinds of
+  warning can stand there, in one box: why nothing will be sent (tasks from
+  elsewhere, or no webhook), and what is wrong with the list (a refused file,
+  or else a failed update).
+- The section of the settings page is 活動與提醒, next to 伺服器開機提示音, with
+  the blocks 清單 and 提醒. Both sections are collapsed when the launcher starts and keep
   their state until it closes; 外觀 and 遊戲位置 are always open. A collapsed
-  header says the current setting, or the problem as a warning.
+  header says the current setting, or the problem as a warning. After more than
+  two days without an update it says 清單沒更新.
+- Without a list, 提醒 cannot be changed. The choice is kept, and the webhook
+  fields are hidden. While the default list is not there yet, or the user's own
+  list is gone, it can still be turned off.
+- Nothing asks for confirmation.
 - 設定 on the home card or in 接下來 7 天 closes that screen and opens the
   settings page with the section expanded and focused. When settings was
   already open underneath, it shows again where it was left. 返回 goes to the home
@@ -177,29 +201,60 @@ The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
 - The file's own problems, and those of the webhook and role, are shown as the
   script wrote them. The webhook is masked until the user presses 顯示.
 
-## The default list
+## The two lists
 
-使用預設清單 and 更新行事曆 download `preset.json`, the list the reminders web
-page publishes, so 接下來 7 天 works without making a file first (#237). It is
-downloaded only when the user presses one of them, and only from that URL:
-a redirect, any status but 200 and more than 256 KB are refused.
+The default list is `preset.json`, which the reminders web page publishes, so
+接下來 7 天 works without making a file first (#237, #244). The other is a file
+the user made on that page. Changing the list never changes where reminders
+go, and the other way round.
 
-The download replaces the to-dos, notices, events and `remind`. A `webhook` or
-`role` in it is dropped before anything else, so the published list cannot
-decide where messages go.
+### Agreeing to the download
 
-Updating asks first only when the file in use was chosen by the user, because
-their own changes are replaced. Their original file is not touched. The
-merged file is written next to the snapshot, goes through the same scripts
-as a chosen file, and is deleted afterwards; one left by a crash is deleted
-the next time the scripts are prepared. A failed download, a refused list, or
-another file applied while the download ran leaves the snapshot as it was.
+Nothing is downloaded until the user presses 顯示清單 or 顯示預設清單, or chooses
+預設清單. The setting `list` = `default` is that agreement: there is no second
+one. With their own list in use nothing is downloaded. 停用 ends the agreement,
+deletes `default.json`, and goes back to the user's own list if there is one.
+Without one there is no list, and nothing is sent.
+
+Someone who switches from their own list while offline gets the default list
+downloaded earlier, if there is one. Otherwise their own list stays, and
+nothing is downloaded later.
+
+### Updating
+
+The launcher downloads at startup, every 6 hours while it is open, and when the
+user asks. A minute heartbeat compares the clock with the last try, so sleep
+does not delay it. A failed try waits for the next turn like any other.
+
+- Only that one URL. A redirect, any status but 200 and more than 256 KB are
+  refused.
+- `webhook` and `role` are dropped before anything else, so the published list
+  cannot decide where messages go.
+- The same content runs no script and changes only the time shown.
+- New content goes through the same check as a chosen file. When the scripts
+  refuse it, or the download fails, the last one stays in use, and the screens
+  say why.
+- An update sends nothing. It does not send today's 00:00 again, and does not
+  count it as handled either.
+- If the user chooses another list or presses 停用 meanwhile, the download is
+  cancelled and its result thrown away (`choices`).
+
+At startup the update comes first, then today's 00:00, so that it goes out with
+the new list. The download gets 20 seconds; after that the old list is used.
+Reminders due during that time are sent when it ends. When there is no list at
+all, the day's 00:00 counts as handled, so a first download later that day
+sends no poll.
+
+The checked copy is written next to the snapshot and deleted afterwards; one
+left by a crash is deleted the next time the scripts are prepared.
 
 Accepted risk: whoever controls that web page controls the text and times of
-the list, so after an update those texts go to the user's own channel with
-the user's own role. Mentions inside the text do not work, and nothing
-changes until the user presses the button again. The page is published from
-the same owner's repository as the scripts this launcher embeds.
+the list, and with automatic updates those reach the user's own channel, with
+the user's own role, without anyone pressing a button. Mentions inside the text
+do not work. A reminder already sent today is sent again when an update moves it
+to a later time. The user agreed to the updates, can end them with 停用, and the
+page is published from the same owner's repository as the scripts this launcher
+embeds.
 
 ## One set of rules
 
