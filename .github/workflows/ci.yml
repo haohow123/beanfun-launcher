@@ -62,6 +62,57 @@ jobs:
           path: frontend/dist
           retention-days: 1
 
+  screens:
+    name: Screens
+    needs: frontend
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: Download frontend dist
+        uses: actions/download-artifact@v5
+        with:
+          name: frontend-dist
+          path: frontend/dist
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Screen tests
+        run: npx playwright test
+
+      - name: Upload light screens
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: frontend/e2e-results/screens-light.png
+          archive: false
+
+      - name: Upload dark screens
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: frontend/e2e-results/screens-dark.png
+          archive: false
+
+      - name: Upload traces of failed tests
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: screen-test-traces
+          path: frontend/e2e-results/traces
+
   go-lint:
     name: Go lint
     # No dependency on `frontend`: this job lints only `./internal/...`,

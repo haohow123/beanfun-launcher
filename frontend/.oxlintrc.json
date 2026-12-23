@@ -10,7 +10,7 @@
     "reportUnusedDisableDirectives": "error"
   },
   "jsPlugins": ["./oxlint-plugin.js"],
-  "ignorePatterns": ["dist", "bindings"],
+  "ignorePatterns": ["dist", "bindings", "e2e-results"],
   "rules": {
     "repo/no-iife": "error",
     "react/react-in-jsx-scope": "off",
