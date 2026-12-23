@@ -111,7 +111,7 @@ class App {
     }
     this.takeNotifications()
     this.removeToastRegistration()
-    rmSync(this.dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
+    await expect(() => rmSync(this.dir, { recursive: true, force: true })).toPass({ timeout: 30_000, intervals: [250] })
   }
 
   private removeToastRegistration() {
