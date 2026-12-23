@@ -11,7 +11,7 @@ export function SegmentedRadio<Value extends string>({ name, options, value: cur
       {options.map(({ value, label, disabled }) => (
         <label
           key={label}
-          className="cursor-pointer rounded-md py-1 text-center text-sm hover:bg-hover has-[:checked]:bg-highlight has-[:checked]:text-on-highlight has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-highlight has-[:disabled]:cursor-default has-[:disabled]:opacity-50"
+          className="cursor-pointer rounded-md py-1 text-center text-sm hover:bg-hover has-[:checked]:bg-selected has-[:checked]:text-on-selected has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-highlight has-[:disabled]:cursor-default has-[:disabled]:opacity-50"
         >
           <input type="radio" name={name} className="sr-only" checked={current === value} disabled={disabled} onChange={() => onChange(value)} />
           {label}
