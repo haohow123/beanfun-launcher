@@ -104,6 +104,8 @@ type TestResult struct {
 
 type runFunc func(ctx context.Context, exe string, args ...string) (deelevate.Result, error)
 
+var defaultRun runFunc = deelevate.Run
+
 type Client struct {
 	dir        string
 	run        runFunc
@@ -112,7 +114,7 @@ type Client struct {
 }
 
 func NewClient(dir string) *Client {
-	return &Client{dir: dir, run: deelevate.Run, powershell: powershellPath, explorer: explorerPath}
+	return &Client{dir: dir, run: defaultRun, powershell: powershellPath, explorer: explorerPath}
 }
 
 func (c *Client) logPath() string {

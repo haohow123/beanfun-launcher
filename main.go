@@ -37,7 +37,9 @@ var assets embed.FS
 var version = "dev"
 
 // appName is the Wails app name, also the AUMID toast notifications register under.
-const appName = "beanfun-launcher"
+var appName = "beanfun-launcher"
+
+var browserArgs []string
 
 func main() {
 	// Before setupLogging so the elapsed figure in a crash record
@@ -134,7 +136,8 @@ func main() {
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 		Windows: application.WindowsOptions{
-			WebviewUserDataPath: webview2data.Path(),
+			WebviewUserDataPath:   webview2data.Path(),
+			AdditionalBrowserArgs: browserArgs,
 		},
 		ErrorHandler: diag.WebviewError,
 	})

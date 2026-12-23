@@ -13,6 +13,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:screens": "vite build && playwright test",
+    "test:app": "vite build && go build -C .. -tags production,apptest -ldflags=-H=windowsgui -o bin/launcher-apptest.exe . && playwright test --config playwright.app.config.ts",
     "preview": "vite preview"
   },
   "dependencies": {
