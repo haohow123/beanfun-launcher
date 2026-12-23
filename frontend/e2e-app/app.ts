@@ -1,5 +1,5 @@
 import { type Browser, chromium, expect, type Page, test as base } from "@playwright/test"
-import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process"
+import { execFileSync, spawn, spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -13,13 +13,22 @@ const SERVER = "http://127.0.0.1:9250"
 const SHOTS = join(import.meta.dirname, "../e2e-results/app")
 
 const APP_ID = "beanfun-launcher-apptest"
+const NOTIFICATION_SETTINGS = String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\${APP_ID}`
 const SCRIPT_ARGS = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]
 
-async function runScript(name: string, args: string[]) {
-  const script = spawn("powershell.exe", [...SCRIPT_ARGS, join(import.meta.dirname, name), ...args], { stdio: ["ignore", "pipe", "inherit"] })
+function isRunning(pid: number) {
+  try {
+    return process.kill(pid, 0)
+  } catch {
+    return false
+  }
+}
+
+async function runScript(name: string, args: string[], env = process.env) {
+  const script = spawn("powershell.exe", [...SCRIPT_ARGS, join(import.meta.dirname, name), ...args], { env, stdio: ["ignore", "pipe", "inherit"] })
   let output = ""
   script.stdout.setEncoding("utf8").on("data", (text: string) => (output += text))
-  await expect.poll(() => output).toContain("ready")
+  await expect.poll(() => output).toMatch(/ready|started \d+/)
   return () => output
 }
 
@@ -33,14 +42,19 @@ class App {
   readonly dir = mkdtempSync(join(tmpdir(), "beanfun-apptest-"))
   readonly settingsPath = join(this.dir, "Roaming/beanfun-launcher/settings.json")
   readonly gamePath = join(this.dir, "MapleStory.exe")
-  private process?: ChildProcess
+  private pid?: number
+  private startOutput = () => ""
   private browser?: Browser
 
   async start(settings: object = {}): Promise<Page> {
     mkdirSync(join(this.settingsPath, ".."), { recursive: true })
     writeFileSync(this.gamePath, "")
     writeFileSync(this.settingsPath, JSON.stringify({ alertSound: { selected: { kind: "none" } }, gameExePath: this.gamePath, ...settings }))
-    this.process = spawn(EXE, { env: { ...process.env, BEANFUN_APPTEST_DIR: this.dir }, stdio: "ignore" })
+    mkdirSync(SHOTS, { recursive: true })
+    execFileSync("reg", ["add", NOTIFICATION_SETTINGS, "/v", "ShowBanner", "/t", "REG_DWORD", "/d", "0", "/f"], { stdio: "ignore" })
+    const startArgs = ["-Exe", EXE, "-Title", "Beanfun Launcher", "-Picture", join(SHOTS, "視窗.png")]
+    this.startOutput = await runScript("startHidden.ps1", startArgs, { ...process.env, BEANFUN_APPTEST_DIR: this.dir })
+    this.pid = Number(/started (\d+)/.exec(this.startOutput())?.[1])
     await expect(async () => {
       this.browser = await chromium.connectOverCDP("http://127.0.0.1:9251", { timeout: 2000 })
     }).toPass({ timeout: 40_000 })
@@ -56,13 +70,9 @@ class App {
     return page
   }
 
-  async watchWindow(picture: string) {
-    mkdirSync(SHOTS, { recursive: true })
-    const output = await runScript("watchWindow.ps1", ["-Title", "Beanfun Launcher", "-Picture", join(SHOTS, `${picture}.png`)])
-    return async (): Promise<WindowColor[]> => {
-      await expect.poll(output, { timeout: 45_000 }).toMatch(/done|no window/)
-      return [...output().matchAll(/^(\d+) ([\d,]+)\r?$/gm)].map(([, ms, rgb]) => ({ ms: Number(ms), rgb: rgb ?? "" }))
-    }
+  async firstColors(): Promise<WindowColor[]> {
+    await expect.poll(this.startOutput, { timeout: 45_000 }).toMatch(/done|no window/)
+    return [...this.startOutput().matchAll(/^(\d+) ([\d,]+)\r?$/gm)].map(([, ms, rgb]) => ({ ms: Number(ms), rgb: rgb ?? "" }))
   }
 
   async approveScan() {
@@ -74,7 +84,7 @@ class App {
   }
 
   async listenForSound(seconds: number) {
-    const output = await runScript("loudness.ps1", ["-ProcessId", String(this.process?.pid), "-Seconds", String(seconds)])
+    const output = await runScript("loudness.ps1", ["-ProcessId", String(this.pid), "-Seconds", String(seconds)])
     return async () => {
       await expect.poll(output).toContain("peak")
       return Number(/peak (\S+)/.exec(output())?.[1])
@@ -104,13 +114,14 @@ class App {
 
   async stop() {
     await this.browser?.close()
-    if (this.process?.pid && this.process.exitCode === null) {
-      const closed = new Promise((resolve) => this.process?.once("exit", resolve))
-      spawnSync("taskkill", ["/pid", String(this.process.pid), "/t", "/f"])
-      await closed
+    const { pid } = this
+    if (pid && isRunning(pid)) {
+      spawnSync("taskkill", ["/pid", String(pid), "/t", "/f"])
+      await expect.poll(() => isRunning(pid)).toBe(false)
     }
     this.takeNotifications()
     this.removeToastRegistration()
+    spawnSync("reg", ["delete", NOTIFICATION_SETTINGS, "/f"])
     await expect(() => rmSync(this.dir, { recursive: true, force: true })).toPass({ timeout: 30_000, intervals: [250] })
   }
 

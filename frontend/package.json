@@ -13,7 +13,9 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:screens": "vite build && playwright test",
-    "test:app": "vite build && go build -C .. -tags production,apptest -ldflags=-H=windowsgui -o bin/launcher-apptest.exe . && playwright test --config playwright.app.config.ts",
+    "test:app": "npm run build:app-test && playwright test --config playwright.app.config.ts --grep-invert @sound",
+    "test:app:sound": "npm run build:app-test && playwright test --config playwright.app.config.ts --grep @sound",
+    "build:app-test": "vite build && go build -C .. -tags production,apptest -ldflags=-H=windowsgui -o bin/launcher-apptest.exe .",
     "preview": "vite preview"
   },
   "dependencies": {
