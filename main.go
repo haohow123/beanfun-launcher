@@ -21,6 +21,7 @@ import (
 	"github.com/haohow123/beanfun-launcher/internal/notify"
 	"github.com/haohow123/beanfun-launcher/internal/reminders"
 	"github.com/haohow123/beanfun-launcher/internal/settings"
+	"github.com/haohow123/beanfun-launcher/internal/webview2"
 	"github.com/haohow123/beanfun-launcher/internal/webview2data"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -143,6 +144,14 @@ func main() {
 		ErrorHandler: diag.WebviewError,
 	})
 	readyApp.Store(app)
+
+	if webview2.IsRuntimeMissing(app.Env.Info().PlatformInfo) {
+		slog.Error("webview2: runtime not installed, closing")
+		if err := webview2.ExplainMissingRuntime("Beanfun Launcher"); err != nil {
+			slog.Warn("webview2: message not shown", "err", err)
+		}
+		return
+	}
 
 	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:               "Beanfun Launcher",
