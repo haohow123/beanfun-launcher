@@ -40,6 +40,8 @@ var appName = "beanfun-launcher"
 
 var browserArgs []string
 
+var assetMiddleware = settings.ColorSchemeMiddleware
+
 func main() {
 	// Before setupLogging so the elapsed figure in a crash record
 	// covers logging setup too.
@@ -129,7 +131,7 @@ func main() {
 		},
 		Assets: application.AssetOptions{
 			Handler:    application.AssetFileServerFS(assets),
-			Middleware: settings.ColorSchemeMiddleware(settingsFile),
+			Middleware: assetMiddleware(settingsFile),
 		},
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,

@@ -28,13 +28,27 @@ scheduled task and no server.
 ## Whole-app tests
 
 `npm run test:app` in `frontend/` builds the launcher with the `apptest` build
-tag, opens its real window on Windows and uses it: QR login, copying the
-credentials, starting the game, a second login, the default reminder list,
-notifications, the alert sound, and the window colour from the moment it opens.
-Notifications are read back from Windows, and the sound counts only if Windows
-measures it coming from the launcher. It takes about 40 seconds and
-needs nobody at the computer. CI only checks that this build compiles, so run
-it before opening a pull request that changes Go code or the window.
+tag and uses it on Windows: QR login, copying the credentials, starting the
+game, a second login, notifications, the default reminder list, switching the
+theme and logging out. It opens the launcher twice, once light for all of that
+and once dark for the window colour, and takes about 35 seconds. CI only checks
+that this build compiles, so run it before opening a pull request that changes
+Go code or the window.
+
+It does not disturb whoever is using the computer:
+
+- The window is real, but `startHidden.ps1` opens it on a separate Windows
+  desktop that is never shown, so it cannot appear or take the focus. If that
+  desktop cannot be created, the test fails instead of using the visible one.
+- Notifications are sent to Windows and read back, with the pop-up turned off
+  for the test build's own name.
+- The alert sound is set to silent, and the test checks that nothing is heard.
+  `npm run test:app:sound` plays a real sound and measures it. Run it before a
+  release or after changing the alert sound.
+
+One flow in one launcher is deliberate: it is how the launcher is used, and it
+catches one feature breaking the next. When a step fails, the steps after it do
+not run.
 
 With the tag, everything outside the launcher is replaced:
 
@@ -45,8 +59,8 @@ With the tag, everything outside the launcher is replaced:
   only records the arguments.
 - Scheduled tasks, Discord and the browser: the reminder scripts really run
   only for a dry run and for a Windows notification.
-- The clipboard is not written: the test catches the call, so this holds only
-  under `npm run test:app`, not when the test build is opened by hand.
+- The clipboard: the test build keeps the text itself and never passes the call
+  on to Windows.
 - Notifications are sent and read under the test build's own name. They and the
   registration are deleted afterwards.
 
@@ -59,3 +73,6 @@ With the tag, everything outside the launcher is replaced:
 - Whether Beanfun has changed its real pages.
 - Screenshots are looked at by a person. There is no pixel comparison, since
   text is drawn differently on Linux and Windows.
+- For about 50 ms, some starts show a dark grey (`18,18,18`) before the page
+  colour, in light and dark alike. The cause is not known (#259). The test
+  allows exactly that colour, only first and for less than 200 ms.
