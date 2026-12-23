@@ -234,8 +234,10 @@ export function SendingSection({ state, overview, test }: { state: State; overvi
       </fieldset>
       <div className="flex flex-col gap-1 text-xs text-pretty">
         {elsewhere > 0 ? (
-          <p id={elsewhereId} className="text-warning">
-            這台電腦另有 {elsewhere} 個提醒排程在發，launcher 不另外發，避免重複。
+          <p id={elsewhereId} className={channel === Channel.ChannelOff ? "text-muted-foreground" : "text-warning"}>
+            {channel === Channel.ChannelOff
+              ? `這台電腦另有 ${elsewhere} 個提醒排程，不受這裡影響，仍會照常發。`
+              : `這台電腦另有 ${elsewhere} 個提醒排程在發，launcher 不另外發，避免重複。`}
           </p>
         ) : (
           <SendingHint id={hintId} channel={channel} state={state} hasDraft={form.webhook.trim() !== ""} />

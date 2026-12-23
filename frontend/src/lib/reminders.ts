@@ -156,8 +156,9 @@ export function listSummary(state: State, check: CheckResult | undefined, today:
   return [...listDate(state, today), ...counts]
 }
 
-export function statusParts(state: State, today: string): string[] {
-  const channel = CHANNEL_NAMES[state.channel] ?? ""
+export function statusParts(state: State, today: string, hasOtherTasks: boolean): string[] {
+  const isLeftToOthers = hasOtherTasks && state.channel !== Channel.ChannelOff
+  const channel = isLeftToOthers ? "由其他排程提醒" : (CHANNEL_NAMES[state.channel] ?? "")
   if (usesDefaultList(state)) return ["預設清單", ...listDate(state, today), channel]
   return [`自訂清單 ${state.fileName}`.trim(), ...listDate(state, today), NOT_UPDATED_TEXT, channel]
 }

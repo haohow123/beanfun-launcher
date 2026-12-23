@@ -2,16 +2,7 @@ import { useAtomValue } from "jotai"
 import { Bell, BellOff, Calendar, SlidersVertical, TriangleAlert } from "lucide-react"
 import { type ReactNode, useId, useState } from "react"
 
-import {
-  Channel,
-  PreviewKind,
-  type CheckResult,
-  type Event as ReminderEvent,
-  type EventDate,
-  type PreviewEntry,
-  type State,
-  type Tasks,
-} from "@bindings/reminders"
+import { Channel, PreviewKind, type CheckResult, type Event as ReminderEvent, type EventDate, type PreviewEntry, type State } from "@bindings/reminders"
 import { FullPageDialog } from "@/components/FullPageDialog"
 import { LoadError } from "@/components/LoadError"
 import { OpenEditorButton, OpenEditorError } from "@/components/reminders/OpenEditor"
@@ -153,7 +144,7 @@ function EmptyWeek() {
   )
 }
 
-function Week({ check, state, today }: { check: CheckResult; state: State; today: string }) {
+function Week({ check, channel, isOn, today }: { check: CheckResult; channel: Channel; isOn: boolean; today: string }) {
   const eventsId = useId()
   const itemsId = useId()
   if (isEmptyWeek(check)) return <EmptyWeek />
@@ -177,9 +168,9 @@ function Week({ check, state, today }: { check: CheckResult; state: State; today
             <h2 id={itemsId} className="text-xs font-semibold text-muted-foreground">
               提醒
             </h2>
-            {isSending(state) && (
+            {isOn && (
               <p className="text-xs text-pretty text-muted-foreground">
-                {state.channel === Channel.ChannelDiscord
+                {channel === Channel.ChannelDiscord
                   ? "待辦每天 00:00 合成一則投票發出，做完一項勾一項；今天的待辦整天都會列著。通知在自己的時間發。"
                   : "待辦每天 00:00 合成一則通知；今天的待辦整天都會列著。通知在自己的時間發。"}
               </p>
@@ -251,10 +242,7 @@ function ListWarning({ state }: { state: State }) {
   )
 }
 
-function SendingWarning({ tasks }: { tasks: Tasks }) {
-  if (tasks.count > 0) {
-    return <WarningRow text="這台電腦另有提醒排程在發，launcher 不另外發。下面是 launcher 的清單，那些排程發的可能不一樣。" />
-  }
+function WebhookWarning() {
   return (
     <WarningRow text="還沒填 Discord 的 webhook，現在不會發。">
       <StripLink>到設定</StripLink>
@@ -262,17 +250,16 @@ function SendingWarning({ tasks }: { tasks: Tasks }) {
   )
 }
 
-function StatusStrip({ state, tasks }: { state: State; tasks: Tasks }) {
+function StatusStrip({ state, isOn, hasOtherTasks }: { state: State; isOn: boolean; hasOtherTasks: boolean }) {
   const today = useToday()
-  const isBlocked = tasks.count > 0 || needsWebhook(state)
+  const isBlocked = needsWebhook(state) && !hasOtherTasks
   const hasListWarning = state.refused.length > 0 || state.updateError !== ""
-  const isOn = isSending(state)
-  const Icon = isOn ? Bell : BellOff
+  const Icon = state.channel === Channel.ChannelOff ? BellOff : Bell
   return (
     <div id={STRIP_ID} tabIndex={-1} className="flex flex-col gap-1.5 outline-none">
       {(isBlocked || hasListWarning) && (
         <ReminderNotice className="flex-col items-stretch gap-1.5">
-          {isBlocked && <SendingWarning tasks={tasks} />}
+          {isBlocked && <WebhookWarning />}
           {hasListWarning && <ListWarning state={state} />}
         </ReminderNotice>
       )}
@@ -280,7 +267,7 @@ function StatusStrip({ state, tasks }: { state: State; tasks: Tasks }) {
         <>
           <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
             <Icon aria-hidden className="size-3.5 shrink-0" />
-            <span className="min-w-0 flex-1 break-words">{statusParts(state, today).join("・")}</span>
+            <span className="min-w-0 flex-1 break-words">{statusParts(state, today, hasOtherTasks).join("・")}</span>
             <StripLink>變更</StripLink>
           </div>
           {isOn && <p className="px-3 text-xs text-pretty text-muted-foreground">launcher 開著時才發；錯過的不補發，只有當天 00:00 的會補一次。</p>}
@@ -306,13 +293,15 @@ function UpcomingContent() {
   }
 
   const { check, tasks } = overview.data
+  const hasOtherTasks = tasks.count > 0
+  const isOn = isSending(state.data) && !hasOtherTasks
   return (
     <>
       {overview.isRefetchError && <StaleHint subject="提醒設定" isFetching={overview.isFetching} onRetry={retry} />}
       {check.ok ? (
         <>
-          <StatusStrip state={state.data} tasks={tasks} />
-          <Week check={check} state={state.data} today={dayOf(overview.dataUpdatedAt)} />
+          <StatusStrip state={state.data} isOn={isOn} hasOtherTasks={hasOtherTasks} />
+          <Week check={check} channel={state.data.channel} isOn={isOn} today={dayOf(overview.dataUpdatedAt)} />
         </>
       ) : (
         <ReminderNotice>

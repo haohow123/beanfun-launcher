@@ -582,13 +582,28 @@ describe("只在 launcher 開著時發", () => {
     expect(manage.queryByRole("button", { name: /launcher 發送|移除/ })).toBeNull()
   })
 
-  it("接下來 7 天說明別處的排程可能發的不一樣", async () => {
+  it("提醒關著時，設定說明別處的排程仍會照常發，不當成警告", async () => {
     seed({ hasFile: true, channel: Channel.ChannelOff }, { tasks: foreign })
+    const manage = await openManage(await renderHome(), /今天 2 個待辦/)
+
+    const note = manage.getByText("這台電腦另有 3 個提醒排程，不受這裡影響，仍會照常發。")
+    expect(note).toBeVisible()
+    expect(note).not.toHaveClass("text-warning")
+    expect(manage.getByRole("group", { name: "提醒" })).toHaveAccessibleDescription(/仍會照常發/)
+  })
+
+  it.each([
+    [Channel.ChannelOff, "不提醒"],
+    [Channel.ChannelWindows, "由其他排程提醒"],
+    [Channel.ChannelDiscord, "由其他排程提醒"],
+  ])("別處的排程在發、發送方式是「%s」時，接下來 7 天只在狀態列寫「%s」", async (channel, text) => {
+    seed({ hasFile: true, channel }, { tasks: foreign })
     const { user } = await renderHome()
     await user.click(await homeButton(/今天 2 個待辦/))
     const dialog = within(screen.getByRole("dialog", { name: "接下來 7 天" }))
 
-    expect(dialog.getByText("這台電腦另有提醒排程在發，launcher 不另外發。下面是 launcher 的清單，那些排程發的可能不一樣。")).toBeVisible()
+    expect(dialog.getByText(new RegExp(`・${text}$`))).toBeVisible()
+    expect(dialog.queryByText(/這台電腦另有|還沒填 Discord|launcher 開著時才發|待辦每天/)).toBeNull()
   })
 
   it.each([

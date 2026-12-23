@@ -95,8 +95,10 @@ describe("清單的狀態", () => {
   })
 
   it("接下來 7 天的那一行寫清單和發到哪", () => {
-    expect(statusParts(preset, today).join("・")).toBe("預設清單・今天 08:10 更新・跳 Windows 通知")
-    expect(statusParts(custom, today).join("・")).toBe("自訂清單 my.json・12/18 選取・活動不會自動更新・不提醒")
+    expect(statusParts(preset, today, false).join("・")).toBe("預設清單・今天 08:10 更新・跳 Windows 通知")
+    expect(statusParts(preset, today, true).join("・")).toBe("預設清單・今天 08:10 更新・由其他排程提醒")
+    expect(statusParts(custom, today, false).join("・")).toBe("自訂清單 my.json・12/18 選取・活動不會自動更新・不提醒")
+    expect(statusParts(custom, today, true).join("・")).toBe("自訂清單 my.json・12/18 選取・活動不會自動更新・不提醒")
   })
 
   it.each([

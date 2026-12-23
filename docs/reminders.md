@@ -177,9 +177,14 @@ The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
   the clock, because `events[].dates` keeps today after the time has passed. The
   note about removed tasks is shown above it until 知道了 is pressed and saved.
 - 接下來 7 天 starts with the list in use and where reminders go. Two kinds of
-  warning can stand there, in one box: why nothing will be sent (tasks from
-  elsewhere, or no webhook), and what is wrong with the list (a refused file,
-  or else a failed update).
+  warning can stand there, in one box: that nothing will be sent without a
+  webhook, and what is wrong with the list (a refused file, or else a failed
+  update). Tasks from elsewhere get no warning here, because the window is
+  small: the status line only says 由其他排程提醒 instead of the channel.
+- With tasks from elsewhere, 提醒 in the settings says how many there are. With a
+  channel chosen it is a warning, because the launcher then sends nothing. With
+  關 it is a plain note that those tasks still send, because 關 cannot stop
+  them.
 - The section of the settings page is 活動與提醒, next to 伺服器開機提示音, with
   the blocks 清單 and 提醒. Both sections are collapsed when the launcher starts and keep
   their state until it closes; 外觀 and 遊戲位置 are always open. A collapsed
