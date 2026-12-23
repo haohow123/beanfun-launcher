@@ -3,9 +3,10 @@ import { type SyntheticEvent, useId, useState } from "react"
 import { Channel, type CheckResult, type Overview, type State } from "@bindings/reminders"
 import { LoadError } from "@/components/LoadError"
 import { ReminderProblems } from "@/components/reminders/ReminderNotice"
+import { SegmentedRadio } from "@/components/SegmentedRadio"
 import { Button } from "@/components/ui/button"
 import { friendlyError } from "@/lib/errors"
-import { isFileMissing, needsWebhook, testFailureText } from "@/lib/reminders"
+import { hasNoList, needsWebhook, testFailureText } from "@/lib/reminders"
 import { cn } from "@/lib/utils"
 import { useDiscordQuery, useSaveDiscordMutation, type useSendTestReminderMutation, useSetReminderChannelMutation } from "@/queries/reminders"
 
@@ -142,8 +143,7 @@ function DiscordFields({ form, onSubmit }: { form: DiscordForm; onSubmit: () => 
 function SendingHint({ id, channel, state, hasDraft }: { id: string; channel: Channel; state: State; hasDraft: boolean }) {
   const isMissing = channel === Channel.ChannelDiscord && !state.hasWebhook
   function text(): string {
-    if (isFileMissing(state)) return "重新選擇設定檔後才會發送。"
-    if (!state.hasFile) return "先使用預設清單或選擇設定檔。"
+    if (!state.hasFile) return "有清單後才會發送。"
     if (channel === Channel.ChannelOff) return "不會發任何提醒，接下來 7 天照樣看得到。"
     if (isMissing) return hasDraft ? "按儲存後才會發送。" : "貼上 webhook 後才會發送。"
     return "launcher 開著時才發，關掉的期間不會發。"
@@ -165,9 +165,8 @@ function testOutcome(test: TestMutation): { text: string; className: string } {
 }
 
 function testHint(state: State, check: CheckResult | undefined, isDirty: boolean): string {
-  if (!state.hasFile) return "先使用預設清單或選擇設定檔"
   if (!check) return ""
-  if (!check.ok) return "設定檔沒有問題後才能測試"
+  if (!check.ok) return "清單沒有問題後才能測試"
   if (state.channel === Channel.ChannelWindows) return "在這台電腦跳 Windows 通知"
   if (needsWebhook(state)) return "先儲存 webhook"
   return isDirty ? "會發到頻道，用已儲存的設定" : "會發到頻道"
@@ -182,7 +181,7 @@ interface TestRowProps {
 }
 
 function TestRow({ state, check, isDirty, isSwitching, test }: TestRowProps) {
-  const isReady = state.hasFile && check?.ok === true && !needsWebhook(state) && !isSwitching
+  const isReady = check?.ok === true && !needsWebhook(state) && !isSwitching
   const outcome = testOutcome(test)
   const idleLabel = state.channel === Channel.ChannelWindows ? "跳一則測試通知" : "發送測試訊息"
   return (
@@ -210,7 +209,8 @@ function TestRow({ state, check, isDirty, isSwitching, test }: TestRowProps) {
 export function SendingSection({ state, overview, test }: { state: State; overview: Overview | undefined; test: TestMutation }) {
   const setChannel = useSetReminderChannelMutation()
   const channel = setChannel.isPending ? setChannel.variables : state.channel
-  const form = useDiscordForm(channel === Channel.ChannelDiscord)
+  const isDiscordShown = state.hasFile && channel === Channel.ChannelDiscord
+  const form = useDiscordForm(isDiscordShown)
   const headingId = useId()
   const hintId = useId()
   const elsewhereId = useId()
@@ -222,27 +222,15 @@ export function SendingSection({ state, overview, test }: { state: State; overvi
         提醒
       </h3>
       <fieldset aria-labelledby={headingId} aria-describedby={elsewhere > 0 ? elsewhereId : hintId}>
-        <div className="grid grid-cols-3 gap-1 rounded-lg border border-rim bg-slot p-1">
-          {CHANNELS.map(({ value, label }) => (
-            <label
-              key={label}
-              className="cursor-pointer rounded-md py-1 text-center text-sm hover:bg-hover has-[:checked]:bg-highlight has-[:checked]:text-on-highlight has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-0 has-[:focus-visible]:outline-highlight has-[:disabled]:cursor-default has-[:disabled]:opacity-50"
-            >
-              <input
-                type="radio"
-                name="reminder-channel"
-                className="sr-only"
-                checked={channel === value}
-                disabled={!state.hasFile && value !== Channel.ChannelOff}
-                onChange={() => {
-                  test.reset()
-                  setChannel.mutate(value)
-                }}
-              />
-              {label}
-            </label>
-          ))}
-        </div>
+        <SegmentedRadio
+          name="reminder-channel"
+          options={CHANNELS.map((option) => ({ ...option, disabled: hasNoList(state) || (!state.hasFile && option.value !== Channel.ChannelOff) }))}
+          value={channel}
+          onChange={(value) => {
+            test.reset()
+            setChannel.mutate(value)
+          }}
+        />
       </fieldset>
       <div className="flex flex-col gap-1 text-xs text-pretty">
         {elsewhere > 0 ? (
@@ -258,7 +246,7 @@ export function SendingSection({ state, overview, test }: { state: State; overvi
           </p>
         )}
       </div>
-      {channel === Channel.ChannelDiscord && (
+      {isDiscordShown && (
         <DiscordFields
           form={form}
           onSubmit={() => {
@@ -267,7 +255,7 @@ export function SendingSection({ state, overview, test }: { state: State; overvi
           }}
         />
       )}
-      {channel !== Channel.ChannelOff && (
+      {state.hasFile && channel !== Channel.ChannelOff && (
         <TestRow state={state} check={overview?.check} isDirty={form.isDirty} isSwitching={setChannel.isPending} test={test} />
       )}
     </section>

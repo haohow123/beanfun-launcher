@@ -7,6 +7,16 @@ import { openSettingsSectionAtom } from "@/state/settings"
 
 export const UPCOMING_DIALOG_ID = "reminders-upcoming"
 
+export const REMINDER_CARD_ID = "reminder-card"
+
+export function keepFocusOn(id: string) {
+  if (document.activeElement === document.body) document.getElementById(id)?.focus()
+}
+
+export function keepFocusAfterRender(id: string) {
+  requestAnimationFrame(() => keepFocusOn(id))
+}
+
 function findDialog(id: string): HTMLDialogElement | null {
   return document.querySelector<HTMLDialogElement>(`dialog#${id}`)
 }

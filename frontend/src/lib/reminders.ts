@@ -1,5 +1,6 @@
 import {
   Channel,
+  ListKind,
   PreviewKind,
   type CheckResult,
   type Event as ReminderEvent,
@@ -9,6 +10,7 @@ import {
   type TestResult,
 } from "@bindings/reminders"
 
+import { friendlyError } from "@/lib/errors"
 import { type SectionValue, warning } from "@/lib/sectionValue"
 
 const TEST_FAILURES: Readonly<Record<string, string>> = {
@@ -92,41 +94,87 @@ export function isSending(state: State): boolean {
   return state.channel !== Channel.ChannelOff && !needsWebhook(state)
 }
 
-export const MISSING_FILE_TEXT = "launcher 存的設定檔複本不見了，請重新選擇，或使用預設清單。"
+export const MISSING_FILE_TEXT = "launcher 存的自訂清單不見了，請重新選擇，或改用預設清單。"
+
+export const NOT_DOWNLOADED_TEXT = "還沒下載到清單"
+
+export function usesDefaultList(state: State): boolean {
+  return state.list === ListKind.ListDefault
+}
 
 export function isFileMissing(state: State): boolean {
-  return !state.hasFile && state.fileName !== ""
+  return !state.hasFile && state.list === ListKind.ListCustom
 }
 
-function sendingValue(state: State, overview: Overview | undefined, hasFailed: boolean): SectionValue {
+export function hasNoList(state: State): boolean {
+  return !state.hasFile && !usesDefaultList(state) && !isFileMissing(state)
+}
+
+const STALE_AFTER_DAYS = 2
+
+function isOutOfDate(state: State, at: number): boolean {
+  if (!usesDefaultList(state)) return false
+  const oldest = new Date(at)
+  oldest.setDate(oldest.getDate() - STALE_AFTER_DAYS)
+  return state.updatedAt.slice(0, 10) < dayOf(oldest.getTime())
+}
+
+export function remindersValue(state: State | undefined, overview: Overview | undefined, hasFailed: boolean, at = Date.now()): SectionValue {
+  if (!state) return hasFailed ? warning("讀不到設定") : { text: "讀取中…" }
+  if (isFileMissing(state)) return warning("自訂清單不見了")
+  if (hasNoList(state)) return { text: "還沒有清單" }
+  if (!state.hasFile) return warning(NOT_DOWNLOADED_TEXT)
+  if (overview?.check.ok === false) return warning("清單有問題")
   if (!overview) return hasFailed ? warning("讀不到設定") : { text: "讀取中…" }
   if (needsWebhook(state)) return warning("還沒填 webhook")
-  return { text: `${state.preset ? "預設清單" : "自訂清單"}・${CHANNEL_VALUES[state.channel] ?? ""}` }
+  if (isOutOfDate(state, at)) return warning("清單沒更新")
+  return { text: `${usesDefaultList(state) ? "預設清單" : "自訂清單"}・${CHANNEL_VALUES[state.channel] ?? ""}` }
 }
 
-export function remindersValue(state: State | undefined, overview: Overview | undefined, hasFailed: boolean): SectionValue {
-  if (!state) return hasFailed ? warning("讀不到設定") : { text: "讀取中…" }
-  if (isFileMissing(state)) return warning("設定檔不見了")
-  if (!state.hasFile) return { text: "還沒設定" }
-  if (overview?.check.ok === false) return warning("設定檔有問題")
-  return sendingValue(state, overview, hasFailed)
+function dateInUse(state: State): string {
+  return usesDefaultList(state) ? state.updatedAt : state.chosenOn
 }
 
-export function listName(state: State): string {
-  return state.preset ? "預設清單" : state.fileName || "reminders.json"
+function whenText(stamp: string, today: string): string {
+  const [day = "", clock = ""] = stamp.split(" ")
+  return day === today ? `今天 ${clock}`.trim() : shortDate(day)
 }
 
-function listDate(state: State): string[] {
-  return state.chosenOn ? [`${shortDate(state.chosenOn)} ${state.preset ? "更新" : "選取"}`] : []
+function listDate(state: State, today: string): string[] {
+  const stamp = dateInUse(state)
+  if (!stamp) return []
+  const when = whenText(stamp, today)
+  return [`${when}${when === "今天" ? "" : " "}${usesDefaultList(state) ? "更新" : "選取"}`]
 }
 
-export function fileSummary(state: State, check: CheckResult | undefined): string[] {
-  const counts = check?.ok && check.counts ? [`${check.counts.items} 個提醒`, `${check.counts.events} 個活動`] : []
-  return [...counts, ...listDate(state)]
+const NOT_UPDATED_TEXT = "活動不會自動更新"
+
+export function listSummary(state: State, check: CheckResult | undefined, today: string): string[] {
+  if (!usesDefaultList(state)) return [state.fileName || "reminders.json", ...listDate(state, today), NOT_UPDATED_TEXT]
+  if (!state.hasFile) return [NOT_DOWNLOADED_TEXT]
+  const counts = check?.ok && check.counts ? [`${check.counts.items} 個待辦`, `${check.counts.events} 個活動`] : []
+  return [...listDate(state, today), ...counts]
 }
 
-export function statusParts(state: State): string[] {
-  return [listName(state), ...listDate(state), CHANNEL_NAMES[state.channel] ?? ""]
+export function statusParts(state: State, today: string): string[] {
+  const channel = CHANNEL_NAMES[state.channel] ?? ""
+  if (usesDefaultList(state)) return ["預設清單", ...listDate(state, today), channel]
+  return [`自訂清單 ${state.fileName}`.trim(), ...listDate(state, today), NOT_UPDATED_TEXT, channel]
+}
+
+export function updateFailureText(state: State, today: string): string | undefined {
+  if (!state.updateError) return undefined
+  const reason = friendlyError(new Error(state.updateError))
+  if (!state.hasFile || !state.updatedAt) return `沒有下載成功：${reason}。`
+  const when = whenText(state.updatedAt, today)
+  if (when.startsWith("今天")) return `清單是${when} 的，這次沒更新成功：${reason}。`
+  return `清單是 ${when} 的，今天沒更新成功：${reason}。`
+}
+
+export function refusedText(state: State, today: string): string | undefined {
+  if (state.refused.length === 0) return undefined
+  if (!state.hasFile) return `自訂清單有 ${state.refused.length} 個問題，沒有套用`
+  return `新選的檔案有 ${state.refused.length} 個問題，仍使用 ${whenText(dateInUse(state), today)} 的清單。`
 }
 
 export function testFailureText(result: TestResult): string {

@@ -7,7 +7,8 @@ import { flushSync } from "react-dom"
 import { type Option, type Sound } from "@bindings/alertsound"
 import { AppShell } from "@/components/layout/AppShell"
 import { LoadError } from "@/components/LoadError"
-import { REMINDER_CARD_ID } from "@/components/reminders/ReminderCard"
+import { SegmentedRadio } from "@/components/SegmentedRadio"
+import { REMINDER_CARD_ID } from "@/components/reminders/useReminderDialogs"
 import { RemindersSettings } from "@/components/reminders/RemindersSettings"
 import { SettingsSection } from "@/components/settings/SettingsSection"
 import { StaleHint } from "@/components/StaleHint"
@@ -363,29 +364,17 @@ export function SettingsPage() {
 
       <section className="flex flex-col gap-2 border-b p-4">
         <h2 className="text-sm font-semibold">外觀</h2>
-        <fieldset>
+        <fieldset disabled={appearance.isPending}>
           <legend className="sr-only">外觀</legend>
-          <div className="grid grid-cols-3 gap-1 rounded-lg border border-rim bg-slot p-1">
-            {APPEARANCES.map(({ value, label }) => (
-              <label
-                key={label}
-                className="cursor-pointer rounded-md py-1 text-center text-sm hover:bg-hover has-[:checked]:bg-highlight has-[:checked]:text-on-highlight has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-0 has-[:focus-visible]:outline-highlight has-[:disabled]:cursor-default has-[:disabled]:opacity-50"
-              >
-                <input
-                  type="radio"
-                  name="appearance"
-                  className="sr-only"
-                  checked={appearance.data === value}
-                  disabled={appearance.isPending}
-                  onChange={() => {
-                    setAppearanceError(undefined)
-                    setAppearanceMutation.mutate(value)
-                  }}
-                />
-                {label}
-              </label>
-            ))}
-          </div>
+          <SegmentedRadio
+            name="appearance"
+            options={APPEARANCES}
+            value={appearance.data}
+            onChange={(value) => {
+              setAppearanceError(undefined)
+              setAppearanceMutation.mutate(value)
+            }}
+          />
         </fieldset>
         {appearanceError && <p className="text-xs text-destructive">{appearanceError}</p>}
       </section>

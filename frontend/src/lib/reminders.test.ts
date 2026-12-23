@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { Channel, CheckResult, Counts, Event, EventDate, PreviewEntry, PreviewKind, State, TestResult } from "@bindings/reminders"
-import { cardSummary as summarize, dayLabel, dayOf, dayTag, fileSummary, testFailureText } from "@/lib/reminders"
+import { Channel, CheckResult, Counts, Event, EventDate, ListKind, PreviewEntry, PreviewKind, State, TestResult } from "@bindings/reminders"
+import { cardSummary as summarize, dayLabel, dayOf, dayTag, listSummary, refusedText, statusParts, testFailureText, updateFailureText } from "@/lib/reminders"
 
 function cardSummary(result: CheckResult, at: number, channel = Channel.ChannelDiscord) {
   return summarize(result, channel, at)
@@ -78,15 +78,42 @@ describe("首頁卡片的文字", () => {
   })
 })
 
-describe("設定檔摘要", () => {
-  const state = new State({ hasFile: true, chosenOn: "2026-12-14" })
+describe("清單的狀態", () => {
+  const today = "2026-12-22"
+  const preset = new State({ hasFile: true, list: ListKind.ListDefault, updatedAt: "2026-12-22 08:10", channel: Channel.ChannelWindows })
+  const custom = new State({ hasFile: true, list: ListKind.ListCustom, fileName: "my.json", chosenOn: "2026-12-18" })
+  const counted = check({ counts: new Counts({ items: 21, events: 3 }) })
 
-  it("有總數和選取日期", () => {
-    expect(fileSummary(state, check({ counts: new Counts({ items: 12, events: 2 }) })).join("・")).toBe("12 個提醒・2 個活動・12/14 選取")
+  it("預設清單寫更新時間和總數", () => {
+    expect(listSummary(preset, counted, today).join("・")).toBe("今天 08:10 更新・21 個待辦・3 個活動")
+    expect(listSummary(preset, undefined, "2026-12-23").join("・")).toBe("12/22 更新")
   })
 
-  it("還沒讀到檢查結果時只寫選取日期", () => {
-    expect(fileSummary(state, undefined).join("・")).toBe("12/14 選取")
+  it("自訂清單寫檔名，並說明活動不會自動更新", () => {
+    expect(listSummary(custom, counted, today).join("・")).toBe("my.json・12/18 選取・活動不會自動更新")
+    expect(listSummary(custom, counted, "2026-12-18").join("・")).toBe("my.json・今天選取・活動不會自動更新")
+  })
+
+  it("接下來 7 天的那一行寫清單和發到哪", () => {
+    expect(statusParts(preset, today).join("・")).toBe("預設清單・今天 08:10 更新・跳 Windows 通知")
+    expect(statusParts(custom, today).join("・")).toBe("自訂清單 my.json・12/18 選取・活動不會自動更新・不提醒")
+  })
+
+  it.each([
+    ["2026-12-20 23:00", "reminders: could not download the preset: timeout", "清單是 12/20 的，今天沒更新成功：連不上網路，或清單的網頁暫時有問題。"],
+    [
+      "2026-12-22 08:10",
+      "reminders: the scripts refuse the new default list",
+      "清單是今天 08:10 的，這次沒更新成功：新的清單這一版 launcher 用不了，更新 launcher 後再試。",
+    ],
+  ])("清單是 %s 的，更新失敗時寫原因", (updatedAt, updateError, text) => {
+    expect(updateFailureText(Object.assign(new State(), preset, { updatedAt, updateError }), today)).toBe(text)
+  })
+
+  it("新選的檔案被拒絕時，寫仍使用哪一天的清單", () => {
+    expect(refusedText(Object.assign(new State(), custom, { refused: ["a", "b"] }), today)).toBe("新選的檔案有 2 個問題，仍使用 12/18 的清單。")
+    expect(refusedText(new State({ refused: ["a"] }), today)).toBe("自訂清單有 1 個問題，沒有套用")
+    expect(refusedText(custom, today)).toBeUndefined()
   })
 })
 

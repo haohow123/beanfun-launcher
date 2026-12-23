@@ -1,18 +1,23 @@
-import { Bell, BellOff, ChevronRight } from "lucide-react"
+import { Bell, BellOff, ChevronRight, TriangleAlert } from "lucide-react"
 import { type ReactNode } from "react"
 
 import { type State } from "@bindings/reminders"
 import { ReminderNotice } from "@/components/reminders/ReminderNotice"
-import { useReminderDialogs } from "@/components/reminders/useReminderDialogs"
+import { keepFocusAfterRender, REMINDER_CARD_ID, useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { Button } from "@/components/ui/button"
 import { friendlyError, isNoDesktopUser } from "@/lib/errors"
-import { cardSummary, isFileMissing, isSending, MISSING_FILE_TEXT } from "@/lib/reminders"
+import { cardSummary, isFileMissing, isSending, MISSING_FILE_TEXT, NOT_DOWNLOADED_TEXT, refusedText, usesDefaultList } from "@/lib/reminders"
 import { cn } from "@/lib/utils"
-import { useDismissTasksRemovedMutation, useHideReminderCardMutation, useRemindersOverviewQuery, useRemindersStateQuery } from "@/queries/reminders"
+import {
+  useDefaultListMutation,
+  useDismissTasksRemovedMutation,
+  useHideReminderCardMutation,
+  useRemindersOverviewQuery,
+  useRemindersStateQuery,
+  useToday,
+} from "@/queries/reminders"
 
-const NAME = "遊戲重置提醒"
-
-export const REMINDER_CARD_ID = "reminder-card"
+const NAME = "活動與提醒"
 
 interface RowProps {
   title: string
@@ -65,30 +70,86 @@ function MissingFileCard() {
   )
 }
 
-function SetupCard() {
-  const { openManage } = useReminderDialogs()
-  const hide = useHideReminderCardMutation()
+interface ActionCardProps {
+  title: string
+  detail?: string
+  error?: string
+  isWarning?: boolean
+  children: ReactNode
+}
+
+function ActionCard({ title, detail, error, isWarning = false, children }: ActionCardProps) {
   return (
-    <div className="panel flex flex-col gap-1 px-3 py-2.5">
-      <div className="flex items-center gap-2">
-        <Bell className="mr-1 size-4 shrink-0" />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="text-sm font-semibold">{NAME}</span>
-          <span className="text-xs text-muted-foreground">每天整理待辦，活動到點提醒你</span>
+    <div className="panel flex flex-col gap-1.5 px-3 py-2.5">
+      <div className="flex items-center gap-3">
+        {isWarning ? <TriangleAlert className="size-4 shrink-0 text-warning" /> : <Bell className="size-4 shrink-0" />}
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-sm font-semibold">{title}</span>
+          {detail && <span className="text-xs text-pretty text-muted-foreground">{detail}</span>}
         </div>
-        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => hide.mutate()}>
-          不需要
-        </Button>
-        <Button variant="outline" size="sm" onClick={openManage}>
-          設定
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">{children}</div>
       </div>
-      {hide.isError && (
-        <p role="alert" className="text-xs text-destructive">
-          {friendlyError(hide.error)}
+      {error && (
+        <p role="alert" className="pl-7 text-xs text-destructive">
+          {error}
         </p>
       )}
     </div>
+  )
+}
+
+function DownloadCard({ state }: { state: State }) {
+  const download = useDefaultListMutation()
+  const hide = useHideReminderCardMutation()
+  const isAgreed = usesDefaultList(state)
+  const isBusy = download.isPending || hide.isPending
+  const failure = download.error ?? hide.error ?? (state.updateError ? new Error(state.updateError) : undefined)
+
+  function start() {
+    void download.mutateAsync().then(
+      () => keepFocusAfterRender(REMINDER_CARD_ID),
+      () => undefined,
+    )
+  }
+
+  function label(): string {
+    if (download.isPending) return "下載中…"
+    return isAgreed ? "重試" : "顯示清單"
+  }
+
+  return (
+    <ActionCard
+      title={isAgreed ? NOT_DOWNLOADED_TEXT : "接下來 7 天的活動和待辦"}
+      detail={isAgreed ? undefined : "從 haohow123.github.io 下載清單，之後每天自動更新，不會送出你的任何資料。"}
+      error={failure && !isBusy ? friendlyError(failure) : undefined}
+    >
+      {!isAgreed && (
+        <Button
+          variant="ghost"
+          size="sm"
+          focusableWhenDisabled
+          disabled={isBusy}
+          className="text-muted-foreground data-disabled:opacity-50"
+          onClick={() => hide.mutate()}
+        >
+          不需要
+        </Button>
+      )}
+      <Button id={REMINDER_CARD_ID} variant="outline" size="sm" focusableWhenDisabled disabled={isBusy} className="data-disabled:opacity-50" onClick={start}>
+        {label()}
+      </Button>
+    </ActionCard>
+  )
+}
+
+function RefusedCard({ text }: { text: string }) {
+  const { openManage } = useReminderDialogs()
+  return (
+    <ActionCard isWarning title={text}>
+      <Button id={REMINDER_CARD_ID} variant="outline" size="sm" onClick={openManage}>
+        設定
+      </Button>
+    </ActionCard>
   )
 }
 
@@ -104,7 +165,7 @@ function ConfiguredCard({ state }: { state: State }) {
     return <CardRow className="panel" title={NAME} detail="讀取中…" />
   }
   const { check } = overview.data
-  if (!check.ok) return <ProblemCard>設定檔有問題，提醒不會發送。點開後到設定重新選擇。</ProblemCard>
+  if (!check.ok) return <ProblemCard>清單有問題，提醒不會發送。點開後到設定看是哪裡。</ProblemCard>
   return <CardRow className="panel" off={!isSending(state)} {...cardSummary(check, state.channel, overview.dataUpdatedAt)} />
 }
 
@@ -128,10 +189,12 @@ function TasksRemovedNote({ count }: { count: number }) {
 }
 
 function CurrentCard({ state }: { state: State }) {
+  const refused = refusedText(state, useToday())
   if (state.hasFile) return <ConfiguredCard state={state} />
   if (isFileMissing(state) && (isSending(state) || !state.cardHidden)) return <MissingFileCard />
-  if (state.cardHidden) return null
-  return <SetupCard />
+  if (refused && !usesDefaultList(state)) return <RefusedCard text={refused} />
+  if (state.cardHidden && !usesDefaultList(state)) return null
+  return <DownloadCard state={state} />
 }
 
 export function ReminderCard() {
