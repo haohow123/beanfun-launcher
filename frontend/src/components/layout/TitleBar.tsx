@@ -23,7 +23,13 @@ export function TitleBar({ className }: { className?: string }) {
         <img src={appIcon} alt="" draggable={false} className="ml-4 size-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate pl-2 text-xs font-medium text-dim select-none">{APP_TITLE}</span>
         <fieldset aria-label="視窗控制" className="flex">
-          <button type="button" aria-label="最小化" title="最小化" onClick={minimiseWindow} className={cn(windowButton, "hover:bg-hover active:bg-slot")}>
+          <button
+            type="button"
+            aria-label="最小化"
+            title="最小化"
+            onClick={minimiseWindow}
+            className={cn(windowButton, "hover:bg-hover active:bg-secondary-hover")}
+          >
             <Minus className="size-3.5" />
           </button>
           <button
