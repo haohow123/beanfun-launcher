@@ -322,7 +322,7 @@ export function HomePage() {
     <AppShell mainClassName="flex-col">
       <Hero
         action={
-          <Button variant="outline" size="sm" className="bg-background/80 backdrop-blur" onClick={logout} disabled={logoutAll.isPending}>
+          <Button variant="outline" size="sm" className="bg-background/80 backdrop-blur hover:bg-background" onClick={logout} disabled={logoutAll.isPending}>
             全部登出
           </Button>
         }

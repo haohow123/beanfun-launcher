@@ -9,17 +9,7 @@ import { useMapleStatusQuery } from "@/queries/mapleStatus"
 import { settingsOpenAtom } from "@/state/settings"
 
 const BANNER_URL = "https://tw.hicdn.beanfun.com/beanfun/WebImage/20261130054042.png"
-const BANNER_FALLBACK_GRADIENT = "linear-gradient(to bottom right, #fb923c, #f59e0b, #ef4444)"
 
-/**
- * Hero is the banner-led top section shared by every page: game
- * branding on the left, optional action slot (e.g. 登出) on the right.
- *
- * The same component is rendered on LoginPage (no action — user
- * isn't logged in yet) and HomePage (action = 登出 button) so the
- * visual continuity from login → home doesn't break across the
- * boundary.
- */
 // statusVisual maps the cached MapleService.ServerStatus() outcome
 // to a (dot colour, label text) pair. Three states only — green
 // "伺服器開啟", red "伺服器關閉中", grey "檢查中…" (covers initial
@@ -44,7 +34,6 @@ function settingsWarningTitle(soundMissing: boolean, gamePathMissing: boolean): 
   return reasons.join("、")
 }
 
-// Rendered by Hero itself rather than via `action`, so LoginPage gets it too.
 function SettingsButton() {
   const setSettingsOpen = useSetAtom(settingsOpenAtom)
   const selected = useAlertSoundSelectedQuery()
@@ -57,7 +46,7 @@ function SettingsButton() {
       <Button
         variant="outline"
         size="icon-sm"
-        className="bg-background/80 backdrop-blur"
+        className="bg-background/80 backdrop-blur hover:bg-background"
         aria-label={warningTitle ? `設定（${warningTitle}）` : "設定"}
         title={warningTitle ?? "設定"}
         onClick={() => setSettingsOpen(true)}
@@ -74,15 +63,9 @@ export function Hero({ action }: { action?: ReactNode }) {
   const visual = statusVisualFor(status.isPending, status.isError, status.data?.online)
 
   return (
-    <section
-      className="relative min-h-[150px] overflow-hidden px-4 pt-5 pb-14"
-      style={{
-        backgroundImage: `url('${BANNER_URL}'), ${BANNER_FALLBACK_GRADIENT}`,
-        backgroundSize: "cover, cover",
-        backgroundPosition: "left center, center",
-      }}
-    >
+    <section className="relative min-h-[150px] overflow-hidden px-4 pt-5 pb-14">
       <div data-testid="hero-on-image" className="text-foreground scheme-dark">
+        <div className="absolute inset-0 bg-panel bg-cover bg-left" style={{ backgroundImage: `url('${BANNER_URL}')` }} />
         <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-page/70 via-page/45 to-transparent" />
         <div className="relative z-10 flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">

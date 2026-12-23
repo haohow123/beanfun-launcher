@@ -109,7 +109,7 @@ function DayBlock({ day, entries, today }: { day: string; entries: PreviewEntry[
   return (
     <div className="flex flex-col gap-1">
       <h3 className="flex items-baseline gap-1.5 text-xs font-semibold">
-        {tag && <span className="rounded-full bg-highlight px-1.5 leading-[18px] text-on-highlight">{tag}</span>}
+        {tag && <span className="rounded-full border border-info/40 bg-info/15 px-1.5 leading-[18px] text-info">{tag}</span>}
         <span className="font-display tabular-nums">{dayLabel(day)}</span>
       </h3>
       {entries.map((entry) => (
@@ -278,7 +278,7 @@ function StatusStrip({ state, tasks }: { state: State; tasks: Tasks }) {
       )}
       {!isBlocked && (
         <>
-          <div className="flex items-center gap-2 rounded-md bg-slot px-3 py-2 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
             <Icon aria-hidden className="size-3.5 shrink-0" />
             <span className="min-w-0 flex-1 break-words">{statusParts(state, today).join("・")}</span>
             <StripLink>變更</StripLink>
