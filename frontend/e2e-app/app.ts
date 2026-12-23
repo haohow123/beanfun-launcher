@@ -12,6 +12,17 @@ const TOAST_KEY = String.raw`${CLASSES}\AppUserModelId\beanfun-launcher-apptest`
 const SERVER = "http://127.0.0.1:9250"
 const SHOTS = join(import.meta.dirname, "../e2e-results/app")
 
+const APP_ID = "beanfun-launcher-apptest"
+const SCRIPT_ARGS = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]
+
+async function runScript(name: string, args: string[]) {
+  const script = spawn("powershell.exe", [...SCRIPT_ARGS, join(import.meta.dirname, name), ...args], { stdio: ["ignore", "pipe", "inherit"] })
+  let output = ""
+  script.stdout.setEncoding("utf8").on("data", (text: string) => (output += text))
+  await expect.poll(() => output).toContain("ready")
+  return () => output
+}
+
 export interface WindowColor {
   ms: number
   rgb: string
@@ -28,7 +39,7 @@ class App {
   async start(settings: object = {}): Promise<Page> {
     mkdirSync(join(this.settingsPath, ".."), { recursive: true })
     writeFileSync(this.gamePath, "")
-    writeFileSync(this.settingsPath, JSON.stringify({ alertSound: { kind: "none" }, gameExePath: this.gamePath, ...settings }))
+    writeFileSync(this.settingsPath, JSON.stringify({ alertSound: { selected: { kind: "none" } }, gameExePath: this.gamePath, ...settings }))
     this.process = spawn(EXE, { env: { ...process.env, BEANFUN_APPTEST_DIR: this.dir }, stdio: "ignore" })
     await expect(async () => {
       this.browser = await chromium.connectOverCDP("http://127.0.0.1:9251", { timeout: 2000 })
@@ -47,20 +58,32 @@ class App {
 
   async watchWindow(picture: string) {
     mkdirSync(SHOTS, { recursive: true })
-    const script = join(import.meta.dirname, "watchWindow.ps1")
-    const args = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Title", "Beanfun Launcher", "-Picture", join(SHOTS, `${picture}.png`)]
-    const watcher = spawn("powershell.exe", args, { stdio: ["ignore", "pipe", "inherit"] })
-    let output = ""
-    watcher.stdout.setEncoding("utf8").on("data", (text: string) => (output += text))
-    await expect.poll(() => output).toContain("ready")
+    const output = await runScript("watchWindow.ps1", ["-Title", "Beanfun Launcher", "-Picture", join(SHOTS, `${picture}.png`)])
     return async (): Promise<WindowColor[]> => {
-      await expect.poll(() => output, { timeout: 45_000 }).toMatch(/done|no window/)
-      return [...output.matchAll(/^(\d+) ([\d,]+)\r?$/gm)].map(([, ms, rgb]) => ({ ms: Number(ms), rgb: rgb ?? "" }))
+      await expect.poll(output, { timeout: 45_000 }).toMatch(/done|no window/)
+      return [...output().matchAll(/^(\d+) ([\d,]+)\r?$/gm)].map(([, ms, rgb]) => ({ ms: Number(ms), rgb: rgb ?? "" }))
     }
   }
 
   async approveScan() {
     await fetch(`${SERVER}/approve`, { method: "POST" })
+  }
+
+  async setGameServer(state: "open" | "close") {
+    await fetch(`${SERVER}/game/${state}`, { method: "POST" })
+  }
+
+  async listenForSound(seconds: number) {
+    const output = await runScript("loudness.ps1", ["-ProcessId", String(this.process?.pid), "-Seconds", String(seconds)])
+    return async () => {
+      await expect.poll(output).toContain("peak")
+      return Number(/peak (\S+)/.exec(output())?.[1])
+    }
+  }
+
+  takeNotifications(): string[] {
+    const args = [...SCRIPT_ARGS, join(import.meta.dirname, "toasts.ps1"), "-AppId", APP_ID]
+    return execFileSync("powershell.exe", args, { encoding: "utf8" }).split(/\r?\n/).filter(Boolean)
   }
 
   async startedGame(): Promise<unknown> {
@@ -86,6 +109,7 @@ class App {
       spawnSync("taskkill", ["/pid", String(this.process.pid), "/t", "/f"])
       await closed
     }
+    this.takeNotifications()
     this.removeToastRegistration()
     rmSync(this.dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
   }

@@ -3,7 +3,6 @@
 package apptest
 
 import (
-	"context"
 	"log"
 	"net"
 	"net/http"
@@ -51,6 +50,6 @@ func Start() {
 
 	http.DefaultTransport = &http.Transport{DialContext: s.dial, DialTLSContext: s.dial}
 	launcher.Isolate(s.report, s.recordStart)
-	reminders.Isolate(s.report)
-	maple.ReplaceDialer(func(context.Context, string) error { return nil })
+	reminders.Isolate(AppName, s.report)
+	maple.Isolate(s.dialGame)
 }

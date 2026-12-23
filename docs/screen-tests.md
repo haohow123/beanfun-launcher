@@ -29,8 +29,10 @@ scheduled task and no server.
 
 `npm run test:app` in `frontend/` builds the launcher with the `apptest` build
 tag, opens its real window on Windows and uses it: QR login, copying the
-credentials, starting the game, a second login, the default reminder list, and
-the window colour from the moment it opens. It takes about half a minute and
+credentials, starting the game, a second login, the default reminder list,
+notifications, the alert sound, and the window colour from the moment it opens.
+Notifications are read back from Windows, and the sound counts only if Windows
+measures it coming from the launcher. It takes about 40 seconds and
 needs nobody at the computer. CI only checks that this build compiles, so run
 it before opening a pull request that changes Go code or the window.
 
@@ -41,17 +43,18 @@ With the tag, everything outside the launcher is replaced:
 - Files: settings, logs and WebView2 data go to a temporary folder.
 - The game: the registry and open game windows are not read, and starting it
   only records the arguments.
-- Scheduled tasks, Discord and the browser: only the reminder script's dry run
-  is really executed.
+- Scheduled tasks, Discord and the browser: the reminder scripts really run
+  only for a dry run and for a Windows notification.
 - The clipboard is not written: the test catches the call, so this holds only
-  under `npm run test:app`, not when the test build is opened by hand. The notification registration has its own name
-  and is deleted afterwards.
+  under `npm run test:app`, not when the test build is opened by hand.
+- Notifications are sent and read under the test build's own name. They and the
+  registration are deleted afterwards.
 
 `internal/apptest/shipped_test.go` fails if a normal build contains any of it.
 
 ## What they do not cover
 
-- Notifications, sound, and typing into a game that is already open.
+- Clicking a notification, its icon, and typing into a game that is already open.
 - The administrator prompt: the test build runs as the normal user.
 - Whether Beanfun has changed its real pages.
 - Screenshots are looked at by a person. There is no pixel comparison, since

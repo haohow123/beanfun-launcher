@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/png"
@@ -45,6 +46,24 @@ type server struct {
 	returns    int
 	unexpected []string
 	started    []string
+	gameClosed bool
+}
+
+func (s *server) dialGame(context.Context, string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.gameClosed {
+		return errors.New("apptest: the game server is closed")
+	}
+	return nil
+}
+
+func (s *server) setGameClosed(closed bool) http.HandlerFunc {
+	return func(http.ResponseWriter, *http.Request) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.gameClosed = closed
+	}
 }
 
 func (s *server) recordStart(path string, args []string) {
@@ -133,6 +152,10 @@ var m_objData = {"region": "TW;Production", "sn": "FAKEKEY", "data": "%s"};
 		write(w, "application/json", reminderList)
 	})
 
+	mux.HandleFunc("HEAD tw.beanfun.com/{$}", func(http.ResponseWriter, *http.Request) {})
+
+	mux.HandleFunc("POST 127.0.0.1/game/close", s.setGameClosed(true))
+	mux.HandleFunc("POST 127.0.0.1/game/open", s.setGameClosed(false))
 	mux.HandleFunc("POST 127.0.0.1/approve", func(http.ResponseWriter, *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()

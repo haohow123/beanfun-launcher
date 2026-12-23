@@ -20,7 +20,7 @@ const statusHeartbeatName = "maple-server-status"
 // makes the UI marginally more responsive to a real outage; longer
 // is fine since the Hero indicator is informational only, not
 // blocking the user.
-const statusInterval = 2 * time.Minute
+var statusInterval = 2 * time.Minute
 
 const StatusChangedEvent = "maple:status-changed"
 

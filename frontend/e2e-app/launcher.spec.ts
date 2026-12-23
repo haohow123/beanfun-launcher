@@ -41,8 +41,40 @@ test("下載預設清單後，看得到接下來 7 天，設定也有存檔", as
   await shot(page, "接下來7天")
   await page.getByRole("dialog").getByRole("button", { name: "返回" }).click()
 
-  await page.getByRole("radio", { name: "深色" }).check({ force: true })
+  await page.getByRole("radio", { name: "深色" }).click({ force: true })
+  await expect(page.getByRole("radio", { name: "深色" })).toBeChecked()
   await expect.poll(() => app.savedSettings()).toContain('"dark"')
+})
+
+for (const { name, selected, isHeard } of [
+  { name: "播放選的提示音", selected: { kind: "builtin", name: "Windows Notify.wav" }, isHeard: true },
+  { name: "選無聲就沒有聲音", selected: { kind: "none" }, isHeard: false },
+]) {
+  test(`伺服器開機時跳出 Windows 通知，${name}`, async ({ app }) => {
+    const page = await app.start({ alertSound: { selected } })
+    await expect(page.getByText("伺服器開啟")).toBeVisible()
+    await app.setGameServer("close")
+    await expect(page.getByText("伺服器關閉中")).toBeVisible()
+    expect(app.takeNotifications()).toEqual([])
+
+    const loudness = await app.listenForSound(4)
+    await app.setGameServer("open")
+    expect((await loudness()) > 0.001).toBe(isHeard)
+    expect(app.takeNotifications()).toEqual(["新楓之谷 MapleStory | 伺服器已開啟"])
+    expect(app.log()).not.toContain("resetting it to defaults")
+  })
+}
+
+test("選 Windows 通知時，測試提醒真的會跳出來", async ({ app }) => {
+  const page = await app.start()
+  await page.getByRole("button", { name: /^設定/ }).click()
+  await page.locator("summary", { hasText: "活動與提醒" }).click()
+  await page.getByRole("button", { name: "顯示預設清單" }).click()
+  await expect(page.getByText(/今天 .* 更新/).first()).toBeVisible({ timeout: 60_000 })
+  await page.getByRole("radio", { name: "Windows 通知" }).click({ force: true })
+  await expect(page.getByRole("radio", { name: "Windows 通知" })).toBeChecked()
+  await page.getByRole("button", { name: "跳一則測試通知" }).click()
+  await expect.poll(() => app.takeNotifications(), { timeout: 30_000 }).toEqual(["reminders | 【測試】reminders 通知正常"])
 })
 
 for (const [appearance, name] of [

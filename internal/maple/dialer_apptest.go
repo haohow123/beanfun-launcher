@@ -2,6 +2,13 @@
 
 package maple
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
-func ReplaceDialer(dial func(ctx context.Context, addr string) error) { dialerFn = dial }
+func Isolate(dial func(ctx context.Context, addr string) error) {
+	dialerFn = dial
+	statusInterval = 500 * time.Millisecond
+	offlineConfirmDelay = 100 * time.Millisecond
+}
