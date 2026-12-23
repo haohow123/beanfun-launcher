@@ -49,6 +49,7 @@ test("設定檔讀不到", async ({ launcher, page }) => {
 test("鍵盤焦點和已選取分得開", async ({ launcher, page }) => {
   await launcher.open()
   await launcher.openSettings()
+  await expect(page.getByRole("radio", { name: "系統" })).toBeChecked()
   await page.keyboard.press("Tab")
   await expect(page.getByRole("radio", { name: "系統" })).toBeFocused()
   await launcher.shot("設定-鍵盤焦點")
