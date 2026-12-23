@@ -13,14 +13,7 @@ import (
 // service construction, stopped via bgtask.StopAll() at shutdown.
 const statusHeartbeatName = "maple-server-status"
 
-// statusInterval is how often the heartbeat re-probes game
-// servers. 2 minutes is conservative: server up/down state changes
-// rarely (usually aligned with announced maintenance windows), and
-// we want minimal network footprint on Gamania's edge. Shorter
-// makes the UI marginally more responsive to a real outage; longer
-// is fine since the Hero indicator is informational only, not
-// blocking the user.
-const statusInterval = 2 * time.Minute
+var statusInterval = 2 * time.Minute
 
 const StatusChangedEvent = "maple:status-changed"
 

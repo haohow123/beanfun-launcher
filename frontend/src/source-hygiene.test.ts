@@ -35,7 +35,7 @@ describe("原始碼裡沒有看不見的字元", () => {
 
 describe("跳過 lint 的指令", () => {
   const allowed: string[] = []
-  const files = ["src", "e2e"].flatMap((folder) => sourceFiles(join(root, folder)))
+  const files = ["src", "e2e", "e2e-app"].flatMap((folder) => sourceFiles(join(root, folder)))
   it("只用 next-line、附原因，而且規則在允許清單裡", () => {
     const bad = files.flatMap((file) =>
       [...readFileSync(file, "utf8").matchAll(/(?:oxlint|eslint)-disable(\S*)\s+(\S+)(\s+--\s+\S)?/g)]

@@ -27,5 +27,5 @@
       "@bindings/*": ["./bindings/github.com/haohow123/beanfun-launcher/internal/*"]
     }
   },
-  "include": ["src", "bindings", "e2e", "playwright.config.ts"]
+  "include": ["src", "bindings", "e2e", "e2e-app", "playwright.config.ts", "playwright.app.config.ts"]
 }
