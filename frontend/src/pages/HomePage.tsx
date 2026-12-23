@@ -365,15 +365,17 @@ export function HomePage() {
 
         {logins.isRefetchError && <StaleHint subject="登入狀態" isFetching={logins.isFetching} onRetry={retryLogins} />}
 
-        {loginList.map((login) => (
-          <LoginGroup
-            key={login.id}
-            login={login}
-            logoutPending={logoutLogin.isPending || logoutAll.isPending}
-            onLogout={logoutOne}
-            renderCard={renderAccountCard}
-          />
-        ))}
+        <div className="flex flex-col gap-3 *:not-first:border-t *:not-first:pt-3">
+          {loginList.map((login) => (
+            <LoginGroup
+              key={login.id}
+              login={login}
+              logoutPending={logoutLogin.isPending || logoutAll.isPending}
+              onLogout={logoutOne}
+              renderCard={renderAccountCard}
+            />
+          ))}
+        </div>
 
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" disabled={loginList.length >= MAX_LOGINS} onClick={addLogin}>
