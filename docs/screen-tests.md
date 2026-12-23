@@ -59,8 +59,8 @@ With the tag, everything outside the launcher is replaced:
   only records the arguments.
 - Scheduled tasks, Discord and the browser: the reminder scripts really run
   only for a dry run and for a Windows notification.
-- The clipboard is not written: the test catches the call, so this holds only
-  under `npm run test:app`, not when the test build is opened by hand.
+- The clipboard: the test build keeps the text itself and never passes the call
+  on to Windows.
 - Notifications are sent and read under the test build's own name. They and the
   registration are deleted afterwards.
 

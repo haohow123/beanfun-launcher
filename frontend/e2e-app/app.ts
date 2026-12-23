@@ -38,7 +38,6 @@ export interface WindowColor {
 }
 
 class App {
-  clipboard = ""
   readonly dir = mkdtempSync(join(tmpdir(), "beanfun-apptest-"))
   readonly settingsPath = join(this.dir, "Roaming/beanfun-launcher/settings.json")
   readonly gamePath = join(this.dir, "MapleStory.exe")
@@ -60,13 +59,6 @@ class App {
     }).toPass({ timeout: 40_000 })
     const page = this.browser?.contexts()[0]?.pages()[0]
     if (!page) throw new Error("the launcher window has no page")
-    await page.route("**/wails/runtime", async (route) => {
-      const { object, method, args } = route.request().postDataJSON()
-      if (object !== 1) return route.fallback()
-      if (method !== 0) return route.abort()
-      this.clipboard = args.text
-      return route.fulfill({ json: true })
-    })
     return page
   }
 
@@ -94,6 +86,10 @@ class App {
   takeNotifications(): string[] {
     const args = [...SCRIPT_ARGS, join(import.meta.dirname, "toasts.ps1"), "-AppId", APP_ID]
     return execFileSync("powershell.exe", args, { encoding: "utf8" }).split(/\r?\n/).filter(Boolean)
+  }
+
+  async clipboard(): Promise<string> {
+    return (await fetch(`${SERVER}/clipboard`)).text()
   }
 
   async startedGame(): Promise<unknown> {

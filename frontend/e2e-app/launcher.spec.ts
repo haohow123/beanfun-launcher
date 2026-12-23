@@ -37,7 +37,7 @@ test("從打開到全部登出，一路用完整個 launcher", async ({ app }) =
 
   await test.step("複製帳密", async () => {
     await page.getByRole("button", { name: "複製帳密" }).nth(1).click()
-    await expect.poll(() => app.clipboard).toBe("T9test0000000002\n0000000000")
+    await expect.poll(() => app.clipboard()).toBe("T9test0000000002\n0000000000")
   })
 
   await test.step("進入遊戲", async () => {

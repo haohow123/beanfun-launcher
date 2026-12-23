@@ -47,6 +47,7 @@ type server struct {
 	unexpected []string
 	started    []string
 	gameClosed bool
+	clipboard  string
 }
 
 func (s *server) dialGame(context.Context, string) error {
@@ -165,6 +166,11 @@ var m_objData = {"region": "TW;Production", "sn": "FAKEKEY", "data": "%s"};
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		writeJSON(w, append([]string{}, s.started...))
+	})
+	mux.HandleFunc("GET 127.0.0.1/clipboard", func(w http.ResponseWriter, _ *http.Request) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		_, _ = io.WriteString(w, s.clipboard)
 	})
 	mux.HandleFunc("GET 127.0.0.1/unexpected", func(w http.ResponseWriter, _ *http.Request) {
 		s.mu.Lock()

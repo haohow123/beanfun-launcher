@@ -26,7 +26,7 @@ var BrowserArgs = []string{
 	`--host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE *.localhost , EXCLUDE 127.0.0.1"`,
 }
 
-func Start() {
+func Start() func(http.Handler) http.Handler {
 	dir := os.Getenv(DirEnv)
 	if !filepath.IsAbs(dir) || !strings.HasPrefix(filepath.Base(dir), "beanfun-apptest-") {
 		log.Fatalf("apptest: %s must be the absolute path of a beanfun-apptest-* folder", DirEnv)
@@ -52,4 +52,5 @@ func Start() {
 	launcher.Isolate(s.report, s.recordStart)
 	reminders.Isolate(AppName, s.report)
 	maple.Isolate(s.dialGame)
+	return s.keepClipboard
 }
