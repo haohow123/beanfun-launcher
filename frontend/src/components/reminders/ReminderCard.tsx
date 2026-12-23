@@ -6,7 +6,7 @@ import { ReminderNotice } from "@/components/reminders/ReminderNotice"
 import { keepFocusAfterRender, REMINDER_CARD_ID, useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { Button } from "@/components/ui/button"
 import { friendlyError, isNoDesktopUser } from "@/lib/errors"
-import { cardSummary, isFileMissing, isSending, MISSING_FILE_TEXT, NOT_DOWNLOADED_TEXT, refusedText, usesDefaultList } from "@/lib/reminders"
+import { cardSummary, isFileMissing, isSending, MISSING_FILE_TEXT, NOT_DOWNLOADED_TEXT, usesDefaultList } from "@/lib/reminders"
 import { cn } from "@/lib/utils"
 import {
   useDefaultListMutation,
@@ -14,7 +14,6 @@ import {
   useHideReminderCardMutation,
   useRemindersOverviewQuery,
   useRemindersStateQuery,
-  useToday,
 } from "@/queries/reminders"
 
 const NAME = "活動與提醒"
@@ -142,10 +141,10 @@ function DownloadCard({ state }: { state: State }) {
   )
 }
 
-function RefusedCard({ text }: { text: string }) {
+function RefusedCard({ count }: { count: number }) {
   const { openManage } = useReminderDialogs()
   return (
-    <ActionCard isWarning title={text}>
+    <ActionCard isWarning title={`自訂清單有 ${count} 個問題，沒有套用`}>
       <Button id={REMINDER_CARD_ID} variant="outline" size="sm" onClick={openManage}>
         設定
       </Button>
@@ -189,10 +188,9 @@ function TasksRemovedNote({ count }: { count: number }) {
 }
 
 function CurrentCard({ state }: { state: State }) {
-  const refused = refusedText(state, useToday())
   if (state.hasFile) return <ConfiguredCard state={state} />
   if (isFileMissing(state) && (isSending(state) || !state.cardHidden)) return <MissingFileCard />
-  if (refused && !usesDefaultList(state)) return <RefusedCard text={refused} />
+  if (state.refused.length > 0 && !usesDefaultList(state)) return <RefusedCard count={state.refused.length} />
   if (state.cardHidden && !usesDefaultList(state)) return null
   return <DownloadCard state={state} />
 }

@@ -98,34 +98,15 @@ test("Discord 設定預設不顯示 webhook", async ({ launcher, page }) => {
   await launcher.shot("提醒-設定Discord")
 })
 
-const otherTasks = () => overview({ tasks: new Tasks({ owner: TaskOwner.TasksOther, count: 3, times: ["00:00"] }) })
-
-test("提醒關著但有其他排程時，只在設定用灰字說明", async ({ launcher, page }) => {
+test("提醒關著但有其他排程時，在設定用灰字說明", async ({ launcher, page }) => {
   await launcher.open({
     backend: {
       "reminders.State": () => new State({ ...defaultList, channel: Channel.ChannelOff }),
-      "reminders.Overview": otherTasks,
+      "reminders.Overview": () => overview({ tasks: new Tasks({ owner: TaskOwner.TasksOther, count: 3, times: ["00:00"] }) }),
     },
   })
-  await page.getByRole("button", { name: /今天 3 個待辦/ }).click()
-  await expect(page.getByText(/・不提醒$/)).toBeVisible()
-  await expect(page.getByText("這台電腦另有")).toBeHidden()
-  await launcher.shot("提醒-7天有其他排程")
-  await page.getByRole("dialog", { name: "接下來 7 天" }).getByRole("button", { name: "設定" }).click()
+  await launcher.openSettings("活動與提醒")
   await expect(page.getByText("仍會照常發")).toBeVisible()
   await page.getByText("仍會照常發").scrollIntoViewIfNeeded()
   await launcher.shot("提醒-關著但有其他排程")
-})
-
-test("其他排程在發，而且清單沒更新成功", async ({ launcher, page }) => {
-  await launcher.open({
-    backend: {
-      "reminders.State": () => new State({ ...defaultList, channel: Channel.ChannelWindows, updateError: OFFLINE }),
-      "reminders.Overview": otherTasks,
-    },
-  })
-  await page.getByRole("button", { name: /今天 3 個待辦/ }).click()
-  await expect(page.getByText(/・由其他排程提醒$/)).toBeVisible()
-  await expect(page.getByRole("button", { name: "重試" })).toBeVisible()
-  await launcher.shot("提醒-7天清單沒更新")
 })

@@ -93,7 +93,7 @@ surprise poll.
 If the computer already has scheduled tasks from the reminders scripts, the
 launcher sends nothing, so nothing arrives twice. It asks again before every
 send. When the question itself fails it sends anyway: a duplicate is better
-than a missed reminder. The settings and 接下來 7 天 say so in one line each,
+than a missed reminder. The settings say so in one line,
 without a button: whoever wants those tasks gone removes them the way they
 were installed. The home card shows its normal content.
 
@@ -176,11 +176,12 @@ The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
   the bell is crossed out. 「還有 N 個活動」 compares the time of each event with
   the clock, because `events[].dates` keeps today after the time has passed. The
   note about removed tasks is shown above it until 知道了 is pressed and saved.
-- 接下來 7 天 starts with the list in use and where reminders go. Two kinds of
-  warning can stand there, in one box: that nothing will be sent without a
-  webhook, and what is wrong with the list (a refused file, or else a failed
-  update). Tasks from elsewhere get no warning here, because the window is
-  small: the status line only says 由其他排程提醒 instead of the channel.
+- 接下來 7 天 shows only the events and reminders, so that as many as possible fit
+  in a small window. It has no text about which list is in use, how reminders
+  are sent, a failed update, a refused file, a missing webhook or tasks from
+  elsewhere; the settings say all of that. A message appears only when there is
+  nothing to list, when the list cannot be used, or when it could not be read
+  again.
 - With tasks from elsewhere, 提醒 in the settings says how many there are. With a
   channel chosen it is a warning, because the launcher then sends nothing. With
   關 it is a plain note that those tasks still send, because 關 cannot stop
