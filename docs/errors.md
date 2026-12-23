@@ -26,8 +26,8 @@ refresh the login list. The backend has already removed that login.
 Changing an error's text can silently break a needle, and nothing in the
 type system notices. Two tests hold the contract:
 
-- `TestFrontendErrorNeedles` checks that `ErrIPBlocked` and
-  `ErrLoginRequired` (`internal/beanfun`) and `errGameAlreadyRunning`
+- `TestFrontendErrorNeedles` checks that `ErrIPBlocked`,
+  `ErrLoginRequired` and a refused redirect (`internal/beanfun`) and `errGameAlreadyRunning`
   (`internal/launcher`) still contain their needles.
 - The vitest `每個對應的關鍵字都還出現在 Go 原始碼裡` in
   `frontend/src/lib/errors.test.ts` checks that every needle in

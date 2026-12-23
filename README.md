@@ -94,8 +94,9 @@ community launcher, look at [pungin/Beanfun](https://github.com/pungin/Beanfun).
    In practice this launcher uses QR-code login, so passwords are never typed.
 2. **Network connections only to the endpoints listed here.** What the launcher
    contacts on its own is all Gamania's: `tw.beanfun.com`, `login.beanfun.com`, `auth.games.gamania.com` and
-   `tw.hicdn.beanfun.com` (the home page banner image), plus a bare TCP connect to
-   MapleStory's login servers (`202.80.104.24` / `.27`, port 8484) to show whether the
+   `tw.hicdn.beanfun.com` (the home page banner image). When Beanfun redirects the login, the
+   launcher follows only over HTTPS and only to hosts of `beanfun.com` and `gamania.com`. It also makes
+   a bare TCP connect to MapleStory's login servers (`202.80.104.24` / `.27`, port 8484) to show whether the
    game server is up; no data is sent on that connection. The game itself, once
    launched, connects to `tw.login.maplestory.beanfun.com:8484`. Account credentials,
    tokens and OTPs only ever go to Gamania.

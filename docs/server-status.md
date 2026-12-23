@@ -24,7 +24,8 @@ blocks nothing, so a late change does no harm.
 2. If none connects, send `HEAD https://tw.beanfun.com/` (the canary) with
    a 3-second timeout. `main.go` passes no client, and `NewChecker` then
    makes a private one instead of using `http.DefaultClient`, so the
-   canary never carries cookies that other code set there. If
+   canary never carries cookies that other code set there. It follows no
+   redirect: any answer below HTTP 500 shows that the network works. If
    the canary fails (no response, or HTTP 500 or above), the launcher's
    own network is the likely problem: the cycle keeps the last status and
    does not update `LastChecked`. A last known status is better than a

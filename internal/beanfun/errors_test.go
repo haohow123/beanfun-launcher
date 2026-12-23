@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -159,6 +161,7 @@ func TestFrontendErrorNeedles(t *testing.T) {
 	}{
 		{"ip temporarily blocked", "frontend/src/lib/errors.ts", ErrIPBlocked()},
 		{"login required", "frontend/src/pages/HomePage.tsx", ErrLoginRequired()},
+		{"redirect outside Gamania refused", "frontend/src/lib/errors.ts", DefaultEndpoints().checkRedirect(httptest.NewRequest(http.MethodGet, "https://example.com/", nil), nil)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.needle, func(t *testing.T) {

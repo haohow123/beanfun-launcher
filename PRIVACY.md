@@ -27,6 +27,9 @@ personal data beyond what is strictly required to operate.
   banner image), and the game-server IPs `202.80.104.24:8484` and
   `202.80.104.27:8484` for the status probe. The game itself, once
   launched, connects to `tw.login.maplestory.beanfun.com:8484`.
+  Beanfun may redirect the login to another of its hosts. The launcher
+  follows only over HTTPS and only to hosts of `beanfun.com` and
+  `gamania.com`.
 - Discord reminders, only while you have 提醒 set to Discord with a webhook
   saved and the launcher is open: the messages built from your list (text,
   role mentions, the link to the latest poll) go to that webhook

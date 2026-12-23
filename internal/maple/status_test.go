@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -220,6 +221,23 @@ func TestCheckStatus_OnServerOnline_NotFiredOnOnlineToOffline(t *testing.T) {
 
 	if called {
 		t.Errorf("OnServerOnline fired on online → offline; want only on offline → online")
+	}
+}
+
+func TestCanaryClient_DoesNotFollowRedirects(t *testing.T) {
+	var reached atomic.Int32
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached.Add(1) }))
+	t.Cleanup(other.Close)
+	first := httptest.NewServer(http.RedirectHandler(other.URL, http.StatusFound))
+	t.Cleanup(first.Close)
+
+	resp, err := NewChecker(nil).httpClient.Head(first.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusFound || reached.Load() != 0 {
+		t.Errorf("status = %d, requests to the other server = %d, want 302 and 0", resp.StatusCode, reached.Load())
 	}
 }
 
