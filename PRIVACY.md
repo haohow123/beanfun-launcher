@@ -13,7 +13,7 @@ personal data beyond what is strictly required to operate.
   machine and makes no network connection.
 - Probes Gamania game-server IPs to display server-up status
   (TCP SYN + close, no application data sent).
-- Optionally, shows the events and to-dos of the next 7 days from the
+- Optionally, shows upcoming events and to-dos from the
   default list or a list you made, and sends reminders from it to a
   Discord channel or as Windows notifications. Both are off until you
   turn them on.

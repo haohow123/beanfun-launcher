@@ -6,7 +6,7 @@ import { ReminderNotice } from "@/components/reminders/ReminderNotice"
 import { keepFocusAfterRender, REMINDER_CARD_ID, useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { Button } from "@/components/ui/button"
 import { friendlyError, isNoDesktopUser } from "@/lib/errors"
-import { cardSummary, isFileMissing, isSending, MISSING_FILE_TEXT, NOT_DOWNLOADED_TEXT, usesDefaultList } from "@/lib/reminders"
+import { cardSummary, dayOf, isFileMissing, isSending, MISSING_FILE_TEXT, NOT_DOWNLOADED_TEXT, usesDefaultList } from "@/lib/reminders"
 import { cn } from "@/lib/utils"
 import {
   useDefaultListMutation,
@@ -38,9 +38,9 @@ function CardRow({ title, detail, off = false, className }: RowProps) {
       )}
     >
       {off ? <BellOff className="size-4 shrink-0 text-dim" /> : <Bell className="size-4 shrink-0" />}
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-sm font-semibold">{title}</span>
-        {detail && <span className="truncate text-xs text-muted-foreground">{detail}</span>}
+        {detail && <span className="overflow-hidden text-xs/4.5 text-ellipsis whitespace-pre text-muted-foreground">{detail}</span>}
         {off && <span className="sr-only">目前不會發提醒</span>}
       </span>
       <ChevronRight className="size-4 shrink-0 text-dim" />
@@ -165,7 +165,8 @@ function ConfiguredCard({ state }: { state: State }) {
   }
   const { check } = overview.data
   if (!check.ok) return <ProblemCard>清單有問題，提醒不會發送。點開後到設定看是哪裡。</ProblemCard>
-  return <CardRow className="panel" off={!isSending(state)} {...cardSummary(check, state.channel, overview.dataUpdatedAt)} />
+  const { title, lines } = cardSummary(check, dayOf(overview.dataUpdatedAt))
+  return <CardRow className="panel" off={!isSending(state)} title={title} detail={lines.join("\n")} />
 }
 
 function TasksRemovedNote({ count }: { count: number }) {

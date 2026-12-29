@@ -47,7 +47,7 @@ function goodCheck(source: Partial<CheckResult> = {}) {
       new ReminderEvent({
         name: "Happy Day 加碼",
         time: "20:00",
-        dates: [1, 8, 15, 22, 29].map((offset) => new EventDate({ date: day(offset), note: `第 ${offset} 天` })),
+        dates: [new EventDate({ date: day(1), note: "加倍" })],
       }),
     ],
     ...source,
@@ -177,13 +177,6 @@ describe("首頁提醒卡片", () => {
     expect(screen.queryByText(/沒更新成功|個問題/)).toBeNull()
   })
 
-  it("開著時寫今天的待辦", async () => {
-    seed({ hasFile: true, channel: Channel.ChannelWindows })
-    await renderHome()
-
-    expect(await homeButton(/今天 2 個待辦/)).toHaveTextContent("每日任務・每週 Boss")
-  })
-
   it("清單不合格時優先提示", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows }, { check: new CheckResult({ errors: ["壞了"] }) })
     await renderHome()
@@ -268,23 +261,6 @@ describe("排程在 launcher 外面變動", () => {
 })
 
 describe("近期提醒", () => {
-  it("分活動和提醒，超過三個日期先收起來", async () => {
-    seed({ hasFile: true, channel: Channel.ChannelWindows })
-    const { user } = await renderHome()
-    await user.click(await homeButton(/今天 2 個待辦/))
-    const dialog = within(screen.getByRole("dialog", { name: "近期提醒" }))
-
-    expect(dialog.getByRole("heading", { name: "Happy Day 加碼" })).toBeVisible()
-    expect(dialog.getByText("待辦")).toBeVisible()
-    expect(dialog.getByText("週末加碼開始")).toBeVisible()
-    expect(dialog.getByText("第 22 天").closest("[inert]")).not.toBeNull()
-
-    await user.click(dialog.getByRole("button", { name: "再顯示 2 個日期" }))
-
-    expect(dialog.getByText("第 22 天").closest("[inert]")).toBeNull()
-    expect(dialog.getByRole("button", { name: "收起" })).toHaveAttribute("aria-expanded", "true")
-  })
-
   it("設定和近期提醒互相打開時不會一直疊上去", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows })
     const view = await renderHome()
@@ -637,7 +613,7 @@ describe("發送方式", () => {
 
   it("關著時首頁照常顯示內容，沒有測試按鈕", async () => {
     seed({ hasFile: true, channel: Channel.ChannelOff })
-    const manage = await openManage(await renderHome(), /今天 2 個待辦.*目前不會發提醒/)
+    const manage = await openManage(await renderHome(), /今天 2 個待辦.*目前不會發提醒/s)
 
     expect(manage.queryByRole("button", { name: /測試/ })).toBeNull()
     expect(reminders.Discord).not.toHaveBeenCalled()

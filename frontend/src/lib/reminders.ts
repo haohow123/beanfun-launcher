@@ -1,14 +1,4 @@
-import {
-  Channel,
-  ListKind,
-  PreviewKind,
-  type CheckResult,
-  type Event as ReminderEvent,
-  type PreviewEntry,
-  type Overview,
-  type State,
-  type TestResult,
-} from "@bindings/reminders"
+import { Channel, ListKind, PreviewKind, type CheckResult, type Overview, type State, type TestResult } from "@bindings/reminders"
 
 import { friendlyError } from "@/lib/errors"
 import { type SectionValue, warning } from "@/lib/sectionValue"
@@ -39,9 +29,10 @@ export function dayOf(at: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
-function clockOf(at: number): string {
-  const d = new Date(at)
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
+function addDays(day: string, count: number): string {
+  const d = parseDay(day)
+  d.setDate(d.getDate() + count)
+  return dayOf(d.getTime())
 }
 
 function shortDate(day: string): string {
@@ -55,23 +46,16 @@ export function dayLabel(day: string): string {
 
 export function dayTag(day: string, today: string): "今天" | "明天" | undefined {
   if (day === today) return "今天"
-  const next = parseDay(today)
-  next.setDate(next.getDate() + 1)
-  if (day === dayOf(next.getTime())) return "明天"
+  if (day === addDays(today, 1)) return "明天"
   return undefined
 }
 
-export function isEmptyWeek(check: CheckResult): boolean {
+function dayName(day: string, today: string): string {
+  return dayTag(day, today) ?? dayLabel(day)
+}
+
+export function hasNothingUpcoming(check: CheckResult): boolean {
   return check.preview.length === 0 && check.events.length === 0
-}
-
-export function groupByDay(preview: PreviewEntry[]): { day: string; entries: PreviewEntry[] }[] {
-  const days = [...new Set(preview.map((entry) => entry.date))]
-  return days.map((day) => ({ day, entries: preview.filter((entry) => entry.date === day) }))
-}
-
-export function pollName(channel: Channel): string {
-  return channel === Channel.ChannelDiscord ? "待辦投票" : "待辦"
 }
 
 const CHANNEL_VALUES: Readonly<Record<string, string>> = {
@@ -91,6 +75,8 @@ export function isSending(state: State): boolean {
 export const MISSING_FILE_TEXT = "launcher 存的自訂清單不見了，請重新選擇，或改用預設清單。"
 
 export const NOT_DOWNLOADED_TEXT = "還沒下載到清單"
+
+export const NOTHING_UPCOMING_TEXT = "近期沒有提醒"
 
 export function usesDefaultList(state: State): boolean {
   return state.list === ListKind.ListDefault
@@ -161,54 +147,111 @@ export function testFailureText(result: TestResult): string {
   return `沒有送出：${known}`
 }
 
-interface Upcoming {
-  day: string
-  time: string
-  text: string
+export function tasksOn(check: CheckResult, day: string): string[] {
+  return check.preview.filter((entry) => entry.kind === PreviewKind.PreviewTasks && entry.date === day).flatMap((entry) => entry.names)
 }
 
-function upcomingEvents(events: ReminderEvent[], today: string, clock: string): Upcoming[] {
-  return events.flatMap((event) =>
-    event.dates.filter(({ date }) => date > today || event.time > clock).map(({ date }) => ({ day: date, time: event.time, text: event.name })),
+export interface TaskDay {
+  day: string
+  label: string
+  names: string[]
+}
+
+export function laterTasks(check: CheckResult, today: string): TaskDay[] {
+  const days = [...new Set(check.preview.map((entry) => entry.date))].filter((day) => day > today)
+  return days
+    .map((day) => {
+      const dayBefore = new Set(tasksOn(check, addDays(day, -1)))
+      return { day, label: dayName(day, today), names: tasksOn(check, day).filter((name) => !dayBefore.has(name)) }
+    })
+    .filter(({ names }) => names.length > 0)
+}
+
+interface Activity {
+  day: string
+  time: string
+  name: string
+  note: string
+}
+
+function noticeActivities(check: CheckResult): Activity[] {
+  return check.preview
+    .filter((entry) => entry.kind === PreviewKind.PreviewNotices)
+    .flatMap((entry) => entry.names.map((name) => ({ day: entry.date, time: entry.time, name, note: "" })))
+}
+
+function activitiesFrom(check: CheckResult, today: string): Activity[] {
+  const events = check.events.flatMap(({ name, time, dates }) => dates.map(({ date, note }) => ({ day: date, time, name, note })))
+  return [...events, ...noticeActivities(check)].filter(({ day }) => day >= today).toSorted((a, b) => `${a.day} ${a.time}`.localeCompare(`${b.day} ${b.time}`))
+}
+
+function joinNames(activities: Activity[]): string {
+  return activities.map(({ name }) => name).join("、")
+}
+
+export interface ActivityLine {
+  time: string
+  names: string
+  note: string
+}
+
+function mergeLines(activities: Activity[]): ActivityLine[] {
+  return [...Map.groupBy(activities, ({ time, note }) => `${time} ${note}`).values()].flatMap((group) =>
+    group.slice(0, 1).map(({ time, note }) => ({ time: time === "00:00" ? "" : time, names: joinNames(group), note })),
   )
 }
 
-function byTime(a: Upcoming, b: Upcoming): number {
-  return `${a.day} ${a.time}`.localeCompare(`${b.day} ${b.time}`)
+export interface ActivityDay {
+  day: string
+  label: string
+  isToday: boolean
+  lines: ActivityLine[]
 }
 
-function todayTitle(tasks: number, events: number, notices: number): string {
-  const rest: string[] = []
-  if (events > 0) rest.push(`${events} 個活動`)
-  if (notices > 0) rest.push(`${notices} 個通知`)
-  if (tasks === 0) return `今天還有 ${rest.join("、")}`
-  if (rest.length === 0) return `今天 ${tasks} 個待辦`
-  return `今天 ${tasks} 個待辦・還有 ${rest.join("、")}`
+const LAST_DAY_OFFSET = 13
+
+function isWithinTwoWeeks(day: string, today: string): boolean {
+  return day <= addDays(today, LAST_DAY_OFFSET)
 }
 
-export function cardSummary(check: CheckResult, channel: Channel, at: number): { title: string; detail: string } {
-  const today = dayOf(at)
-  const isTasks = (entry: PreviewEntry) => entry.kind === PreviewKind.PreviewTasks
-  const events = upcomingEvents(check.events, today, clockOf(at))
-  const notices = check.preview
-    .filter((entry) => !isTasks(entry))
-    .flatMap((entry) => entry.names.map((name) => ({ day: entry.date, time: entry.time, text: name })))
-  const taskNames = check.preview.filter((entry) => isTasks(entry) && entry.date === today).flatMap((entry) => entry.names)
-  const eventsToday = events.filter(({ day }) => day === today)
-  const noticesToday = notices.filter(({ day }) => day === today)
-
-  if (taskNames.length + eventsToday.length + noticesToday.length > 0) {
-    const timed = [...eventsToday, ...noticesToday].toSorted(byTime).map(({ time, text }) => `${time} ${text}`)
-    return {
-      title: todayTitle(taskNames.length, eventsToday.length, noticesToday.length),
-      detail: [...taskNames, ...timed].join("・"),
-    }
+export function activityDays(check: CheckResult, today: string): { within: ActivityDay[]; beyond: ActivityDay[] } {
+  const days = [...Map.groupBy(activitiesFrom(check, today), ({ day }) => day)].map(([day, activities]) => ({
+    day,
+    label: dayName(day, today),
+    isToday: day === today,
+    lines: mergeLines(activities),
+  }))
+  return {
+    within: days.filter(({ day }) => isWithinTwoWeeks(day, today)),
+    beyond: days.filter(({ day }) => !isWithinTwoWeeks(day, today)),
   }
+}
 
-  const polls = check.preview
-    .filter((entry) => isTasks(entry))
-    .map((entry) => ({ day: entry.date, time: entry.time, text: `${pollName(channel)}（${entry.names.length} 項）` }))
-  const next = [...polls, ...events, ...notices].toSorted(byTime)[0]
-  if (!next) return { title: "近期沒有提醒", detail: "點開看怎麼新增" }
-  return { title: "今天沒有提醒了", detail: `下一個：${dayTag(next.day, today) ?? dayLabel(next.day)} ${next.time} ${next.text}` }
+const CARD_ACTIVITY_LINES = 3
+
+function cardTitle(activityCount: number, taskCount: number): string {
+  const counts: string[] = []
+  if (activityCount > 0) counts.push(`${activityCount} 個活動`)
+  if (taskCount > 0) counts.push(`${taskCount} 個待辦`)
+  return counts.length > 0 ? `今天 ${counts.join("、")}` : "今天沒有活動和待辦"
+}
+
+function nextActivityLine(activities: Activity[], today: string): string[] {
+  const next = activities[0]
+  if (!next || next.day === today || !isWithinTwoWeeks(next.day, today)) return []
+  return [`${dayName(next.day, today)} ${joinNames(activities.filter(({ day }) => day === next.day))}`]
+}
+
+export function cardSummary(check: CheckResult, today: string): { title: string; lines: string[] } {
+  if (hasNothingUpcoming(check)) return { title: NOTHING_UPCOMING_TEXT, lines: ["點開看怎麼新增"] }
+  const tasks = tasksOn(check, today)
+  const activities = activitiesFrom(check, today)
+  const activitiesToday = activities.filter(({ day }) => day === today)
+  const activityLines = mergeLines(activitiesToday)
+    .slice(0, CARD_ACTIVITY_LINES)
+    .map(({ time, names, note }) => [time, names, note].filter(Boolean).join(" "))
+  return {
+    title: cardTitle(activitiesToday.length, tasks.length),
+    lines: [...activityLines, ...(tasks.length > 0 ? [tasks.join("・")] : []), ...nextActivityLine(activities, today)],
+  }
 }

@@ -235,7 +235,7 @@ flowchart TB
 
 ## Discord reminders (#144)
 
-The mockup is the canvas 「launcher：接下來 7 天」 linked in #144, not this
+The screens 近期提醒 and the home card are drawn in #268 and #269, not in this
 file. What each screen says and when is in [reminders.md](reminders.md).
 On the home screen the reminder card sits between 啟動(可切換帳號) and the
 login groups.
