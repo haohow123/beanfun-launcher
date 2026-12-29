@@ -41,13 +41,9 @@ function SettingsLink({ children }: { children: ReactNode }) {
   )
 }
 
-function columnsOf(count: number) {
-  return count > ONE_COLUMN_TASKS && "columns-2 gap-x-3"
-}
-
 function TaskList({ names }: { names: string[] }) {
   return (
-    <ul className={cn("list-disc pl-4 text-sm leading-[22px] marker:text-dim", columnsOf(names.length))}>
+    <ul className={cn("list-disc pl-4 text-sm leading-[22px] marker:text-dim", names.length > ONE_COLUMN_TASKS && "columns-2 gap-x-3")}>
       {names.map((name, index) => (
         <li key={`${index} ${name}`} className="break-inside-avoid text-balance break-words">
           {name}
@@ -66,7 +62,13 @@ function TodayTasks({ check, state, today }: { check: CheckResult; state: State;
     <section aria-labelledby={titleId} className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-2">
         <h2 id={titleId} className="text-sm font-semibold">
-          今天的待辦{tasks.length > 0 && ` ${progressText(progress)}`}
+          今天的待辦
+          {tasks.length > 0 && (
+            <>
+              {" "}
+              <span className="font-display tabular-nums">{progressText(progress)}</span>
+            </>
+          )}
         </h2>
         <span className="text-xs text-dim">{dayLabel(today)}</span>
       </div>
@@ -76,10 +78,10 @@ function TodayTasks({ check, state, today }: { check: CheckResult; state: State;
         </p>
       )}
       {tasks.length > 0 ? (
-        <ul className={cn("px-1.5 text-sm leading-[22px]", columnsOf(tasks.length))}>
+        <ul className={cn("px-1.5 text-sm leading-[22px]", tasks.length > ONE_COLUMN_TASKS && "columns-2 gap-x-1")}>
           {tasks.map(({ name, isDone }, index) => (
             <li key={`${index} ${name}`} className="break-inside-avoid">
-              <label className="flex items-start gap-2 rounded-md px-1.5 py-[3px] hover:bg-hover">
+              <label className="flex cursor-pointer items-start gap-2 rounded-md px-1.5 py-[3px] hover:bg-hover">
                 <input
                   type="checkbox"
                   checked={isDone}

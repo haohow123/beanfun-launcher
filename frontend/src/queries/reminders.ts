@@ -152,8 +152,11 @@ function useSetTaskDoneMutation() {
       await qc.cancelQueries({ queryKey: remindersStateQueryKey })
       show(tick)
     },
+    onSuccess: (_saved, tick) => show(tick),
     onError: (_error, tick) => show({ ...tick, isDone: !tick.isDone }),
-    onSettled: () => (qc.isMutating({ mutationKey: taskDoneMutationKey }) === 1 ? refreshState(qc) : undefined),
+    onSettled: () => {
+      if (qc.isMutating({ mutationKey: taskDoneMutationKey }) === 1) void refreshState(qc)
+    },
   })
 }
 
@@ -161,12 +164,12 @@ export function useTaskTicks(day: string) {
   const { mutateAsync } = useSetTaskDoneMutation()
   const clicks = useRef(0)
   const [failure, setFailure] = useState<{ error: unknown; lastClick: number }>()
-  const [unsaved, setUnsaved] = useState<ReadonlyMap<string, { isDone: boolean; click: number }>>(new Map())
+  const [unsaved, setUnsaved] = useState<ReadonlyMap<string, { day: string; isDone: boolean; click: number }>>(new Map())
 
   function setDone(name: string, isDone: boolean) {
     clicks.current += 1
     const click = clicks.current
-    setUnsaved((current) => new Map(current).set(name, { isDone, click }))
+    setUnsaved((current) => new Map(current).set(name, { day, isDone, click }))
     void mutateAsync({ day, name, isDone })
       .then(
         () => setFailure((current) => (current && click > current.lastClick ? undefined : current)),
@@ -176,7 +179,7 @@ export function useTaskTicks(day: string) {
   }
 
   function withUnsaved(state: State): State {
-    return [...unsaved].reduce((shown, [name, { isDone }]) => withTaskDone(shown, day, name, isDone), state)
+    return [...unsaved].filter(([, tick]) => tick.day === day).reduce((shown, [name, { isDone }]) => withTaskDone(shown, day, name, isDone), state)
   }
 
   return { setDone, withUnsaved, error: failure?.error }

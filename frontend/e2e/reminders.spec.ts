@@ -106,10 +106,10 @@ test("1/12 勾了 1 個：首頁寫 3 個活動、待辦 1/2", async ({ launcher
 
 test("勾選存不進去時還原那一項，標題下面寫原因", async ({ launcher, page }) => {
   const day = reminderDay("2026-12-30 10:00", FIVE_DONE)
-  await launcher.open({ ...day, backend: { ...day.backend, "reminders.SetTaskDone": failWith("settings: could not write the file") } })
+  await launcher.open({ ...day, backend: { ...day.backend, "reminders.SetTaskDone": failWith("settings: not saved: disk full") } })
   const dialog = await openUpcoming(page)
   await dialog.getByText("師徒商店").click()
-  await expect(dialog.getByRole("region", { name: /^今天的待辦/ }).getByRole("alert")).toBeVisible()
+  await expect(dialog.getByRole("region", { name: /^今天的待辦/ }).getByRole("alert")).toHaveText("設定沒有存成功，請再試一次")
   await expect(dialog.getByRole("checkbox", { name: "師徒商店" })).not.toBeChecked()
   await expect(dialog.getByRole("heading", { name: "今天的待辦 5/11" })).toBeVisible()
   await launcher.shot("提醒-近期提醒勾選存不進去")

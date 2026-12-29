@@ -1,4 +1,4 @@
-import { onlineManager } from "@tanstack/react-query"
+import { onlineManager, type QueryClient } from "@tanstack/react-query"
 import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { CancellablePromise } from "@wailsio/runtime"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -18,16 +18,19 @@ function Opener() {
   return <button onClick={openUpcoming}>打開</button>
 }
 
+let queryClient: QueryClient
+
 async function openWith(source: object, ticks: Partial<State> = {}) {
   const check = CheckResult.createFrom({ ok: true, ...source })
   vi.mocked(RemindersService.State).mockResolvedValue(new State({ hasFile: true, ...ticks }))
   vi.mocked(RemindersService.Overview).mockResolvedValue(new Overview({ check }))
-  const { user } = renderWithProviders(
+  const { user, ...view } = renderWithProviders(
     <>
       <Opener />
       <UpcomingDialog />
     </>,
   )
+  queryClient = view.queryClient
   await user.click(screen.getByText("打開"))
   return user
 }
@@ -287,6 +290,40 @@ describe("今天的待辦打勾", () => {
     releases[2]?.save()
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument())
     expect([box("一").checked, box("二").checked, box("三").checked]).toEqual([false, true, true])
+  })
+
+  it("存到一半重讀設定，已經存好的勾不會閃掉", async () => {
+    const user = await openWith(THREE)
+    const { releases } = heldSaves()
+    await user.click(await screen.findByRole("checkbox", { name: "一" }))
+    await user.click(box("二"))
+    await waitFor(() => expect(RemindersService.SetTaskDone).toHaveBeenCalledTimes(1))
+
+    await queryClient.invalidateQueries({ queryKey: ["reminders", "state"] })
+    releases[0]?.save()
+    await waitFor(() => expect(RemindersService.SetTaskDone).toHaveBeenCalledTimes(2))
+
+    expect([box("一").checked, box("二").checked]).toEqual([true, true])
+    releases[1]?.save()
+    await waitFor(() => expect(screen.getByRole("heading", { name: "今天的待辦 2/3" })).toBeVisible())
+  })
+
+  it("失敗後重讀設定還沒回來時點的那一次存成功，原因就消失", async () => {
+    const user = await openWith(THREE)
+    const { releases } = heldSaves()
+    await user.click(await screen.findByRole("checkbox", { name: "一" }))
+    await waitFor(() => expect(RemindersService.SetTaskDone).toHaveBeenCalledTimes(1))
+    vi.mocked(RemindersService.State).mockReturnValueOnce(CancellablePromise.withResolvers<State>().promise)
+
+    releases[0]?.fail(new Error("settings: not saved: disk full"))
+    expect(await screen.findByRole("alert")).toHaveTextContent("設定沒有存成功，請再試一次")
+    expect(box("一")).not.toBeChecked()
+
+    await user.click(box("二"))
+    await waitFor(() => expect(RemindersService.SetTaskDone).toHaveBeenCalledTimes(2))
+    releases[1]?.save()
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument())
+    expect(box("二")).toBeChecked()
   })
 
   it("沒有網路時也存得進去", async () => {
