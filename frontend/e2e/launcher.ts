@@ -12,6 +12,7 @@ const BANNER = `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="420
 interface OpenOptions {
   backend?: Backend
   banner?: "loads" | "fails"
+  now?: Date
 }
 
 class Launcher {
@@ -23,10 +24,10 @@ class Launcher {
     private readonly theme: string,
   ) {}
 
-  async open({ backend = {}, banner = "loads" }: OpenOptions = {}) {
+  async open({ backend = {}, banner = "loads", now = NOW }: OpenOptions = {}) {
     const { page, problems } = this
     page.on("pageerror", (error) => problems.push(`頁面錯誤：${error.message}`))
-    await page.clock.setFixedTime(NOW)
+    await page.clock.setFixedTime(now)
     await page.addInitScript(() => Object.defineProperty(navigator, "platform", { value: "Win32" }))
     await page.route(
       (url) => url.hostname !== "127.0.0.1" && url.protocol.startsWith("http"),
