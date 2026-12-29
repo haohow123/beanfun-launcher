@@ -25,6 +25,7 @@ A new animation uses these properties, not its own numbers.
 | Case | Opening | Closing |
 |---|---|---|
 | Account group body (`LoginGroup`) | Height grows from 0, 200ms | Height shrinks to 0, 150ms |
+| 看全部 in 近期提醒 (`UpcomingDialog`) | Height grows from 0, 200ms | Height shrinks to 0, 150ms |
 | Settings section (`SettingsSection`) | Height grows from 0, 200ms | Height shrinks to 0, 150ms |
 | Settings page and the page under it (`App`) | The entering page fades in and rises 16px, 200ms | The leaving page disappears at once |
 | Confirm dialog (`ConfirmDialog`) | Fades in, 200ms | Fades out, 150ms |

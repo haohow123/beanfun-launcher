@@ -1,13 +1,15 @@
+import { type Page } from "@playwright/test"
+
 import { Channel, Chosen, Discord, ListKind, State, TaskOwner, Tasks, TestResult } from "@bindings/reminders"
 
-import { check, customList, defaultList, failWith, overview } from "./fakeBackend"
+import { check, customList, defaultList, failWith, overview, reminderDay } from "./fakeBackend"
 import { expect, test } from "./launcher"
 
 const OFFLINE = "reminders: could not download the preset: timeout"
 const PROBLEM = "第 1 項：bogus 不是允許的欄位"
 const FAKE_WEBHOOK = "https://discord.com/api/webhooks/1/fake"
 
-test("第一次按顯示清單才下載，然後看到接下來 7 天", async ({ launcher, page }) => {
+test("第一次按顯示清單才下載，然後看到近期提醒", async ({ launcher, page }) => {
   let state = new State()
   await launcher.open({
     backend: {
@@ -25,8 +27,70 @@ test("第一次按顯示清單才下載，然後看到接下來 7 天", async ({
 
   await show.click()
   await page.getByRole("button", { name: /今天 3 個待辦/ }).click()
-  await expect(page.getByRole("dialog", { name: "接下來 7 天" })).toBeVisible()
-  await launcher.shot("提醒-接下來7天")
+  await expect(page.getByRole("dialog", { name: "近期提醒" })).toBeVisible()
+  await launcher.shot("提醒-近期提醒")
+})
+
+async function openUpcoming(page: Page) {
+  await page.locator("#reminder-card").click()
+  return page.getByRole("dialog", { name: "近期提醒" })
+}
+
+function widthOutsideTheWindow(page: Page) {
+  return page.getByRole("dialog").evaluate((dialog) => {
+    const rights = [...dialog.querySelectorAll("*")].map((element) => element.getBoundingClientRect().right)
+    const scrollers = [...dialog.children].map((element) => element.scrollWidth - element.clientWidth)
+    return Math.max(...scrollers, ...rights.map((right) => right - dialog.clientWidth), 0)
+  })
+}
+
+test("近期提醒先看到今天的待辦，兩個星期天都在兩週內，看全部才有更遠的", async ({ launcher, page }) => {
+  await launcher.open(reminderDay("2026-12-30 10:00"))
+  const dialog = await openUpcoming(page)
+  await expect(dialog.getByRole("region", { name: "今天的待辦" }).getByRole("listitem")).toHaveCount(11)
+  expect(await widthOutsideTheWindow(page)).toBe(0)
+  await launcher.shot("提醒-近期提醒1230")
+
+  const secondSunday = dialog.getByText("1/10（日）")
+  await expect(dialog.getByText("星期天楓之谷")).toHaveCount(2)
+  await secondSunday.evaluate((label) => label.scrollIntoView({ block: "center" }))
+  await expect(secondSunday).toBeInViewport()
+  await launcher.shot("提醒-近期提醒1230第二個星期天")
+
+  await expect(dialog.getByText("4/06（二）")).toBeHidden()
+  await dialog.getByRole("button", { name: "看全部" }).click()
+  await expect(dialog.getByRole("heading", { name: "全部活動" })).toBeVisible()
+  await expect(dialog.getByText("4/06（二）")).toBeVisible()
+  expect(await widthOutsideTheWindow(page)).toBe(0)
+  await page.setViewportSize({ width: 480, height: 1240 })
+  await launcher.shot("提醒-近期提醒1230看全部")
+})
+
+test("首頁放不下的待辦在同一行截斷", async ({ launcher, page }) => {
+  await launcher.open(reminderDay("2026-12-30 10:00"))
+  await expect(page.getByText("今天 1 個活動、11 個待辦")).toBeVisible()
+  await launcher.shot("提醒-首頁1230")
+})
+
+test("首頁一行一件事：1/12 有三個活動和兩個待辦", async ({ launcher, page }) => {
+  await launcher.open(reminderDay("2027-01-12 10:00"))
+  await expect(page.getByText("今天 3 個活動、2 個待辦")).toBeVisible()
+  await launcher.shot("提醒-首頁0112")
+})
+
+test("首頁今天沒有活動時，寫下一個有活動的日子", async ({ launcher, page }) => {
+  await launcher.open(reminderDay("2027-01-02 10:00"))
+  await expect(page.getByText("今天 2 個待辦")).toBeVisible()
+  await expect(page.getByText("明天 星期天楓之谷")).toBeVisible()
+  await launcher.shot("提醒-首頁0102")
+})
+
+test("近期沒有提醒時說明怎麼新增", async ({ launcher, page }) => {
+  await launcher.open({ backend: { "reminders.Overview": () => overview({ check: check({ preview: [], events: [] }) }) } })
+  await expect(page.getByText("點開看怎麼新增")).toBeVisible()
+  await launcher.shot("提醒-首頁近期沒有提醒")
+  await expect((await openUpcoming(page)).getByText("近期沒有提醒")).toBeVisible()
+  await launcher.shot("提醒-近期沒有提醒")
 })
 
 test("下載失敗時說明原因，可以重試", async ({ launcher, page }) => {

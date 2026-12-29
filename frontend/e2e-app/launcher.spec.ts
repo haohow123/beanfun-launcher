@@ -63,15 +63,15 @@ test("從打開到全部登出，一路用完整個 launcher", async ({ app }) =
     expect(app.takeNotifications()).toEqual(["新楓之谷 MapleStory | 伺服器已開啟"])
   })
 
-  await test.step("下載預設清單，看得到接下來 7 天", async () => {
+  await test.step("下載預設清單，看得到近期提醒", async () => {
     await page.getByRole("button", { name: /^設定/ }).click()
     await page.locator("summary", { hasText: "活動與提醒" }).click()
     await page.getByRole("button", { name: "顯示預設清單" }).click()
     await expect(page.getByText(/今天 .* 更新/).first()).toBeVisible({ timeout: 60_000 })
     await shot(page, "設定-預設清單")
-    await page.getByRole("button", { name: /接下來 7 天/ }).click()
+    await page.getByRole("button", { name: /近期提醒/ }).click()
     await expect(page.getByRole("dialog").getByText("每日任務").first()).toBeVisible()
-    await shot(page, "接下來7天")
+    await shot(page, "近期提醒")
     await page.getByRole("dialog").getByRole("button", { name: "返回" }).click()
   })
 

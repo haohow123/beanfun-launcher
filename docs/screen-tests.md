@@ -20,7 +20,10 @@ scheduled task and no server.
   host. The banner image is replaced by a drawing.
 - The answers use the generated binding classes, so a change in the Go types
   fails the type check.
-- The clock is fixed at `NOW`, so dates do not change the screenshots.
+- The clock is fixed, so dates do not change the screenshots: at `NOW`, or at
+  the `now` a test passes to `launcher.open`. Data for another date has to come
+  with its own `now`. `reminderDay` gives both for each of the five days in
+  `src/test/reminderDays.json`, which the vitest tests also use.
 - Accounts, passwords and webhooks in the tests are made up. Never copy one
   from a real run.
 - A new or changed screen state gets a test here with a `shot`.

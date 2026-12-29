@@ -188,13 +188,13 @@ browser does not run as administrator. The address is a constant.
 
 ## Screens
 
-The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
+The layout follows #268 and #269, not the canvas linked in #144.
 
 - The home card shows one state, the first that applies:
 
   | State | Card |
   |---|---|
-  | There is a list | What is left today, or what comes next. A failed update, a refused new file and tasks from elsewhere change nothing here. |
+  | There is a list | Today's events and to-dos, or what comes next. A failed update, a refused new file and tasks from elsewhere change nothing here. |
   | The user's own list is gone | A warning, with 重新選擇 |
   | No list, and the chosen file was refused | How many problems it has, with 設定 |
   | The default list is chosen but not there yet | 還沒下載到清單 and the reason, with 重試 |
@@ -202,10 +202,28 @@ The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
   | First visit | Where the list comes from, with 不需要 and 顯示清單 |
 
   It shows the same whether reminders are on or off; when nothing will be sent
-  the bell is crossed out. 「還有 N 個活動」 compares the time of each event with
-  the clock, because `events[].dates` keeps today after the time has passed. The
-  note about removed tasks is shown above it until 知道了 is pressed and saved.
-- 接下來 7 天 shows only the events and reminders, so that as many as possible fit
+  the bell is crossed out. The note about removed tasks is shown above it until
+  知道了 is pressed and saved.
+- With a list, the card's title counts today's events and to-dos, each event on
+  its own and a notice as one event. Below it, one line each and cut off when
+  too long: up to three lines of today's events, today's to-dos, and, when there
+  is no event today, the next day within two weeks that has one.
+- 近期提醒 has three parts, from top to bottom: 今天的待辦, 兩週內的活動 and 之後的待辦.
+  It is one page that scrolls down and never sideways.
+- `events[].time` is when the message is sent, not when the event starts, so it
+  is never compared with the clock: an event today counts for the whole day.
+  When it starts is in `note`. A time other than 00:00 is shown before the name.
+- Events on the same day are sorted by `time`, then by their order in `events`.
+  Those with the same `time` and `note` share one line. The `notices` in
+  `preview` count as events without a note.
+- 兩週內的活動 covers today and the 13 days after it. 看全部 adds the later ones and
+  is there only when there are any; every visit starts at two weeks again.
+  Without any event or notice the whole part is left out.
+- 之後的待辦 covers tomorrow to the seventh day. A to-do that is also there the day
+  before is not listed again, and a day with nothing left is left out.
+- 近期沒有提醒 appears without a list, or when there is no to-do or notice in the 7
+  days and no event at all.
+- 近期提醒 shows only the events and to-dos, so that as many as possible fit
   in a small window. It has no text about which list is in use, how reminders
   are sent, a failed update, a refused file, a missing webhook or tasks from
   elsewhere; the settings say all of that. A message appears only when there is
@@ -224,7 +242,7 @@ The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
   fields are hidden. While the default list is not there yet, or the user's own
   list is gone, it can still be turned off.
 - Nothing asks for confirmation.
-- 設定 on the home card or in 接下來 7 天 closes that screen and opens the
+- 設定 on the home card or in 近期提醒 closes that screen and opens the
   settings page with the section expanded and focused. When settings was
   already open underneath, it shows again where it was left. 返回 goes to the home
   page.
@@ -239,7 +257,7 @@ The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
 ## The two lists
 
 The default list is `preset.json`, which the reminders web page publishes, so
-接下來 7 天 works without making a file first (#237, #244). The other is a file
+近期提醒 works without making a file first (#237, #244). The other is a file
 the user made on that page. Changing the list never changes where reminders
 go, and the other way round.
 
