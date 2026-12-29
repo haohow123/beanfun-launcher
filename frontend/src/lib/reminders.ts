@@ -209,6 +209,6 @@ export function cardSummary(check: CheckResult, channel: Channel, at: number): {
     .filter((entry) => isTasks(entry))
     .map((entry) => ({ day: entry.date, time: entry.time, text: `${pollName(channel)}（${entry.names.length} 項）` }))
   const next = [...polls, ...events, ...notices].toSorted(byTime)[0]
-  if (!next) return { title: "接下來 7 天沒有提醒", detail: "點開看怎麼新增" }
+  if (!next) return { title: "近期沒有提醒", detail: "點開看怎麼新增" }
   return { title: "今天沒有提醒了", detail: `下一個：${dayTag(next.day, today) ?? dayLabel(next.day)} ${next.time} ${next.text}` }
 }

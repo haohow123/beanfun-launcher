@@ -74,7 +74,7 @@ describe("首頁卡片的文字", () => {
   })
 
   it("這週都沒有", () => {
-    expect(cardSummary(check({}), noon).title).toBe("接下來 7 天沒有提醒")
+    expect(cardSummary(check({}), noon).title).toBe("近期沒有提醒")
   })
 })
 

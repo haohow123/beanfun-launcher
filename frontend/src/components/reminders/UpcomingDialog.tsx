@@ -114,7 +114,7 @@ function EmptyWeek() {
   return (
     <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
       <Calendar className="size-6 text-dim" />
-      <p className="text-sm font-semibold">接下來 7 天沒有提醒</p>
+      <p className="text-sm font-semibold">近期沒有提醒</p>
       <p className="max-w-[300px] text-xs text-pretty text-muted-foreground">
         到 reminders 網頁新增提醒或活動並下載，再到設定的「自訂清單」選擇那個檔案。也可能是提醒的開始日或結束日不在這 7 天內。
       </p>
@@ -201,7 +201,7 @@ export function UpcomingDialog() {
   return (
     <FullPageDialog
       id={UPCOMING_DIALOG_ID}
-      title="接下來 7 天"
+      title="近期提醒"
       onClose={() => keepFocusOn(REMINDER_CARD_ID)}
       action={
         <Button variant="outline" size="sm" onClick={openManage}>

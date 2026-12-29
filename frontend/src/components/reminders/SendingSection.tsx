@@ -144,7 +144,7 @@ function SendingHint({ id, channel, state, hasDraft }: { id: string; channel: Ch
   const isMissing = channel === Channel.ChannelDiscord && !state.hasWebhook
   function text(): string {
     if (!state.hasFile) return "有清單後才會發送。"
-    if (channel === Channel.ChannelOff) return "不會發任何提醒，接下來 7 天照樣看得到。"
+    if (channel === Channel.ChannelOff) return "不會發任何提醒，近期提醒照樣看得到。"
     if (isMissing) return hasDraft ? "按儲存後才會發送。" : "貼上 webhook 後才會發送。"
     return "launcher 開著時才發，關掉的期間不會發。"
   }

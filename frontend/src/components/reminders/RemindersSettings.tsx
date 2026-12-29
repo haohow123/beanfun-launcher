@@ -38,7 +38,7 @@ function RemindersContent() {
           onClick={openUpcoming}
           className="-mx-4 -mb-3 flex items-center gap-2 border-t px-4 py-3.5 text-left text-sm font-medium outline-highlight -outline-offset-2 hover:bg-hover focus-visible:outline-2"
         >
-          <span className="flex-1">接下來 7 天</span>
+          <span className="flex-1">近期提醒</span>
           <ChevronRight className="size-4 text-dim" />
         </button>
       )}

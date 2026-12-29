@@ -6,7 +6,7 @@ import { stubPlatform } from "@/test/platform"
 
 function renderDialog() {
   render(
-    <FullPageDialog title="接下來 7 天">
+    <FullPageDialog title="近期提醒">
       <p>內容</p>
     </FullPageDialog>,
   )
@@ -26,7 +26,7 @@ describe("整頁跳窗", () => {
 
     expect(dialog.tagName).toBe("DIALOG")
     const heading = within(dialog).getByRole("heading", { level: 1, hidden: true })
-    expect(heading).toHaveTextContent("接下來 7 天")
+    expect(heading).toHaveTextContent("近期提醒")
     expect(dialog).toHaveAttribute("aria-labelledby", heading.id)
     expect(dialog).not.toHaveAttribute("role")
     expect(dialog).not.toHaveAttribute("aria-modal")

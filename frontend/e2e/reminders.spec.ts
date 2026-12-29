@@ -7,7 +7,7 @@ const OFFLINE = "reminders: could not download the preset: timeout"
 const PROBLEM = "第 1 項：bogus 不是允許的欄位"
 const FAKE_WEBHOOK = "https://discord.com/api/webhooks/1/fake"
 
-test("第一次按顯示清單才下載，然後看到接下來 7 天", async ({ launcher, page }) => {
+test("第一次按顯示清單才下載，然後看到近期提醒", async ({ launcher, page }) => {
   let state = new State()
   await launcher.open({
     backend: {
@@ -25,8 +25,8 @@ test("第一次按顯示清單才下載，然後看到接下來 7 天", async ({
 
   await show.click()
   await page.getByRole("button", { name: /今天 3 個待辦/ }).click()
-  await expect(page.getByRole("dialog", { name: "接下來 7 天" })).toBeVisible()
-  await launcher.shot("提醒-接下來7天")
+  await expect(page.getByRole("dialog", { name: "近期提醒" })).toBeVisible()
+  await launcher.shot("提醒-近期提醒")
 })
 
 test("下載失敗時說明原因，可以重試", async ({ launcher, page }) => {

@@ -87,7 +87,7 @@ function remindersSection() {
 
 async function openManage(view: Awaited<ReturnType<typeof renderHome>>, opener: string | RegExp) {
   await view.user.click(await screen.findByRole("button", { name: opener }))
-  const upcoming = screen.queryByRole("dialog", { name: "接下來 7 天" })
+  const upcoming = screen.queryByRole("dialog", { name: "近期提醒" })
   if (upcoming) await view.user.click(within(upcoming).getByRole("button", { name: "設定" }))
   await screen.findByRole("heading", { name: "設定" })
   const section = remindersSection()
@@ -119,7 +119,7 @@ describe("首頁提醒卡片", () => {
     reminders.UseDefaultList.mockImplementation((async () => change(preset)) as typeof RemindersService.UseDefaultList)
     const { user } = await renderHome()
 
-    expect(await screen.findByText("接下來 7 天的活動和待辦")).toBeVisible()
+    expect(await screen.findByText("近期的活動和待辦")).toBeVisible()
     expect(screen.getByText("從 haohow123.github.io 下載清單，之後每天自動更新，不會送出你的任何資料。")).toBeVisible()
     expect(reminders.Overview).not.toHaveBeenCalled()
     expect(reminders.UseDefaultList).not.toHaveBeenCalled()
@@ -153,7 +153,7 @@ describe("首頁提醒卡片", () => {
 
     await user.click(await screen.findByRole("button", { name: "不需要" }))
 
-    await waitFor(() => expect(screen.queryByText("接下來 7 天的活動和待辦")).toBeNull())
+    await waitFor(() => expect(screen.queryByText("近期的活動和待辦")).toBeNull())
     expect(reminders.SetCardHidden).toHaveBeenCalledWith(true)
     await user.click(screen.getByRole("button", { name: "設定" }))
     await user.click(await screen.findByRole("heading", { name: "活動與提醒" }))
@@ -219,7 +219,7 @@ describe("首頁提醒卡片", () => {
     reminders.Overview.mockResolvedValue(new Overview({ check: goodCheck({ preview: [], events: [] }) }))
     await emitWailsEvent("reminders:changed")
 
-    expect(await homeButton(/接下來 7 天沒有提醒/)).toBeVisible()
+    expect(await homeButton(/近期沒有提醒/)).toBeVisible()
   })
 })
 
@@ -245,7 +245,7 @@ describe("排程在 launcher 外面變動", () => {
 
     await waitFor(() => expect(manage.queryByText(/另有 3 個提醒排程在發/)).toBeNull())
     await view.user.click(screen.getByRole("button", { name: "返回" }))
-    expect(await homeButton(/接下來 7 天沒有提醒/)).toBeVisible()
+    expect(await homeButton(/近期沒有提醒/)).toBeVisible()
   })
 
   it("剛讀過就切回視窗，不重跑腳本", async () => {
@@ -267,12 +267,12 @@ describe("排程在 launcher 外面變動", () => {
   })
 })
 
-describe("接下來 7 天", () => {
+describe("近期提醒", () => {
   it("分活動和提醒，超過三個日期先收起來", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows })
     const { user } = await renderHome()
     await user.click(await homeButton(/今天 2 個待辦/))
-    const dialog = within(screen.getByRole("dialog", { name: "接下來 7 天" }))
+    const dialog = within(screen.getByRole("dialog", { name: "近期提醒" }))
 
     expect(dialog.getByRole("heading", { name: "Happy Day 加碼" })).toBeVisible()
     expect(dialog.getByText("待辦")).toBeVisible()
@@ -285,18 +285,18 @@ describe("接下來 7 天", () => {
     expect(dialog.getByRole("button", { name: "收起" })).toHaveAttribute("aria-expanded", "true")
   })
 
-  it("設定和接下來 7 天互相打開時不會一直疊上去", async () => {
+  it("設定和近期提醒互相打開時不會一直疊上去", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows })
     const view = await renderHome()
     const manage = await openManage(view, /今天 2 個待辦/)
 
-    await view.user.click(manage.getByRole("button", { name: "接下來 7 天" }))
+    await view.user.click(manage.getByRole("button", { name: "近期提醒" }))
 
-    expect(screen.getByRole("dialog", { name: "接下來 7 天" })).toBeVisible()
+    expect(screen.getByRole("dialog", { name: "近期提醒" })).toBeVisible()
   })
 })
 
-describe("接下來 7 天只列內容，不寫清單和發送的狀態", () => {
+describe("近期提醒只列內容，不寫清單和發送的狀態", () => {
   it.each<[string, Partial<State>, Partial<Overview>]>([
     ["正常發送", { ...preset, channel: Channel.ChannelWindows }, {}],
     ["關著", { ...preset, channel: Channel.ChannelOff }, {}],
@@ -308,7 +308,7 @@ describe("接下來 7 天只列內容，不寫清單和發送的狀態", () => {
     seed(state, overview)
     const { user } = await renderHome()
     await user.click(await homeButton(/今天 2 個待辦/))
-    const dialog = within(screen.getByRole("dialog", { name: "接下來 7 天" }))
+    const dialog = within(screen.getByRole("dialog", { name: "近期提醒" }))
 
     expect(dialog.getByText("週末加碼開始")).toBeVisible()
     expect(dialog.queryByText(/排程|webhook|launcher|更新|清單|不提醒|通知/)).toBeNull()
@@ -380,7 +380,7 @@ describe("清單設定", () => {
     const manage = await openManage(view, /今天 2 個待辦/)
 
     expect(manage.getByRole("alert")).toHaveTextContent("清單是今天 08:10 的，這次沒更新成功")
-    expect(manage.getByRole("button", { name: "接下來 7 天" })).toBeVisible()
+    expect(manage.getByRole("button", { name: "近期提醒" })).toBeVisible()
     await view.user.click(manage.getByRole("button", { name: "重試" }))
     expect(reminders.UseDefaultList).toHaveBeenCalledOnce()
   })
@@ -496,11 +496,11 @@ describe("清單設定", () => {
     await waitFor(() => expect(document.getElementById("reminder-card")).toBeNull())
   })
 
-  it("launcher 存的清單不見時，接下來 7 天帶到設定重新選擇", async () => {
+  it("launcher 存的清單不見時，近期提醒帶到設定重新選擇", async () => {
     seed({ hasFile: false, channel: Channel.ChannelWindows, list: ListKind.ListCustom, fileName: "reminders.json" })
     const view = await renderHome()
     await view.user.click(await homeButton("活動與提醒"))
-    await view.user.click(within(screen.getByRole("dialog", { name: "接下來 7 天" })).getByRole("button", { name: "到設定重新選擇" }))
+    await view.user.click(within(screen.getByRole("dialog", { name: "近期提醒" })).getByRole("button", { name: "到設定重新選擇" }))
 
     expect(remindersSection().getByRole("heading", { name: "清單" })).toBeVisible()
   })
@@ -583,7 +583,7 @@ describe("只在 launcher 開著時發", () => {
   })
 
   it.each([
-    [Channel.ChannelOff, false, "關", "不會發任何提醒，接下來 7 天照樣看得到。"],
+    [Channel.ChannelOff, false, "關", "不會發任何提醒，近期提醒照樣看得到。"],
     [Channel.ChannelWindows, false, "Windows 通知", "launcher 開著時才發，關掉的期間不會發。"],
     [Channel.ChannelDiscord, true, "Discord", "launcher 開著時才發，關掉的期間不會發。"],
     [Channel.ChannelDiscord, false, "Discord", "貼上 webhook 後才會發送。"],

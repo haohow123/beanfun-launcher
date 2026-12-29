@@ -176,7 +176,7 @@ The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
   the bell is crossed out. 「還有 N 個活動」 compares the time of each event with
   the clock, because `events[].dates` keeps today after the time has passed. The
   note about removed tasks is shown above it until 知道了 is pressed and saved.
-- 接下來 7 天 shows only the events and reminders, so that as many as possible fit
+- 近期提醒 shows only the events and reminders, so that as many as possible fit
   in a small window. It has no text about which list is in use, how reminders
   are sent, a failed update, a refused file, a missing webhook or tasks from
   elsewhere; the settings say all of that. A message appears only when there is
@@ -195,7 +195,7 @@ The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
   fields are hidden. While the default list is not there yet, or the user's own
   list is gone, it can still be turned off.
 - Nothing asks for confirmation.
-- 設定 on the home card or in 接下來 7 天 closes that screen and opens the
+- 設定 on the home card or in 近期提醒 closes that screen and opens the
   settings page with the section expanded and focused. When settings was
   already open underneath, it shows again where it was left. 返回 goes to the home
   page.
@@ -210,7 +210,7 @@ The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
 ## The two lists
 
 The default list is `preset.json`, which the reminders web page publishes, so
-接下來 7 天 works without making a file first (#237, #244). The other is a file
+近期提醒 works without making a file first (#237, #244). The other is a file
 the user made on that page. Changing the list never changes where reminders
 go, and the other way round.
 
