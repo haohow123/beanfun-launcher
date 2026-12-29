@@ -1,4 +1,4 @@
-import { Channel, ListKind, PreviewKind, type CheckResult, type Overview, type State, type TestResult } from "@bindings/reminders"
+import { Channel, ListKind, PreviewKind, State, type CheckResult, type Overview, type TestResult } from "@bindings/reminders"
 
 import { friendlyError } from "@/lib/errors"
 import { type SectionValue, warning } from "@/lib/sectionValue"
@@ -151,6 +151,28 @@ export function tasksOn(check: CheckResult, day: string): string[] {
   return check.preview.filter((entry) => entry.kind === PreviewKind.PreviewTasks && entry.date === day).flatMap((entry) => entry.names)
 }
 
+export interface TaskProgress {
+  tasks: { name: string; isDone: boolean }[]
+  left: string[]
+  doneCount: number
+}
+
+export function taskProgress(check: CheckResult, ticks: Pick<State, "doneOn" | "done"> | undefined, today: string): TaskProgress {
+  const done = new Set(ticks?.doneOn === today ? ticks.done : [])
+  const tasks = tasksOn(check, today).map((name) => ({ name, isDone: done.has(name) }))
+  const left = tasks.filter(({ isDone }) => !isDone).map(({ name }) => name)
+  return { tasks, left, doneCount: tasks.length - left.length }
+}
+
+export function progressText({ tasks, doneCount }: TaskProgress): string {
+  return `${doneCount}/${tasks.length}`
+}
+
+export function withTaskDone(state: State, day: string, name: string, isDone: boolean): State {
+  const others = (state.doneOn === day ? state.done : []).filter((other) => other !== name)
+  return Object.assign(new State(state), { doneOn: day, done: isDone ? [...others, name] : others })
+}
+
 export interface TaskDay {
   day: string
   label: string
@@ -229,11 +251,11 @@ export function activityDays(check: CheckResult, today: string): { within: Activ
 
 const CARD_ACTIVITY_LINES = 3
 
-function cardTitle(activityCount: number, taskCount: number): string {
-  const counts: string[] = []
-  if (activityCount > 0) counts.push(`${activityCount} 個活動`)
-  if (taskCount > 0) counts.push(`${taskCount} 個待辦`)
-  return counts.length > 0 ? `今天 ${counts.join("、")}` : "今天沒有活動和待辦"
+function cardTitle(activityCount: number, progress: TaskProgress): string {
+  const hasTasks = progress.tasks.length > 0
+  const tasksText = progress.left.length > 0 ? `待辦 ${progressText(progress)}` : "待辦都完成了"
+  if (activityCount > 0) return `今天 ${activityCount} 個活動${hasTasks ? `、${tasksText}` : ""}`
+  return hasTasks ? `今天的${tasksText}` : "今天沒有活動和待辦"
 }
 
 function nextActivityLine(activities: Activity[], today: string): string[] {
@@ -242,16 +264,16 @@ function nextActivityLine(activities: Activity[], today: string): string[] {
   return [`${dayName(next.day, today)} ${joinNames(activities.filter(({ day }) => day === next.day))}`]
 }
 
-export function cardSummary(check: CheckResult, today: string): { title: string; lines: string[] } {
+export function cardSummary(check: CheckResult, ticks: Pick<State, "doneOn" | "done"> | undefined, today: string): { title: string; lines: string[] } {
   if (hasNothingUpcoming(check)) return { title: NOTHING_UPCOMING_TEXT, lines: ["點開看怎麼新增"] }
-  const tasks = tasksOn(check, today)
+  const progress = taskProgress(check, ticks, today)
   const activities = activitiesFrom(check, today)
   const activitiesToday = activities.filter(({ day }) => day === today)
   const activityLines = mergeLines(activitiesToday)
     .slice(0, CARD_ACTIVITY_LINES)
     .map(({ time, names, note }) => [time, names, note].filter(Boolean).join(" "))
   return {
-    title: cardTitle(activitiesToday.length, tasks.length),
-    lines: [...activityLines, ...(tasks.length > 0 ? [tasks.join("・")] : []), ...nextActivityLine(activities, today)],
+    title: cardTitle(activitiesToday.length, progress),
+    lines: [...activityLines, ...(progress.left.length > 0 ? [progress.left.join("・")] : []), ...nextActivityLine(activities, today)],
   }
 }

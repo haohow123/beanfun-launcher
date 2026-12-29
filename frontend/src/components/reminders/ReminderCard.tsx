@@ -165,7 +165,7 @@ function ConfiguredCard({ state }: { state: State }) {
   }
   const { check } = overview.data
   if (!check.ok) return <ProblemCard>清單有問題，提醒不會發送。點開後到設定看是哪裡。</ProblemCard>
-  const { title, lines } = cardSummary(check, dayOf(overview.dataUpdatedAt))
+  const { title, lines } = cardSummary(check, state, dayOf(overview.dataUpdatedAt))
   return <CardRow className="panel" off={!isSending(state)} title={title} detail={lines.join("\n")} />
 }
 

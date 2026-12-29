@@ -125,7 +125,7 @@ describe("首頁提醒卡片", () => {
     expect(reminders.UseDefaultList).not.toHaveBeenCalled()
     await user.click(screen.getByRole("button", { name: "顯示清單" }))
 
-    const card = await homeButton(/今天 2 個待辦/)
+    const card = await homeButton(/今天的待辦 0\/2/)
     expect(reminders.UseDefaultList).toHaveBeenCalledOnce()
     await waitFor(() => expect(card).toHaveFocus())
   })
@@ -143,7 +143,7 @@ describe("首頁提醒卡片", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("連不上網路，或清單的網頁暫時有問題")
     reminders.UseDefaultList.mockImplementation((async () => change({ ...preset, updateError: "" })) as typeof RemindersService.UseDefaultList)
     await user.click(screen.getByRole("button", { name: "重試" }))
-    expect(await homeButton(/今天 2 個待辦/)).toBeVisible()
+    expect(await homeButton(/今天的待辦 0\/2/)).toBeVisible()
   })
 
   it("按不需要會記住並收起卡片，之後可以從設定頁打開", async () => {
@@ -173,7 +173,7 @@ describe("首頁提醒卡片", () => {
     seed({ ...preset, updateError: OFFLINE, refused: ["壞了"] })
     await renderHome()
 
-    expect(await homeButton(/今天 2 個待辦/)).toBeVisible()
+    expect(await homeButton(/今天的待辦 0\/2/)).toBeVisible()
     expect(screen.queryByText(/沒更新成功|個問題/)).toBeNull()
   })
 
@@ -182,14 +182,14 @@ describe("首頁提醒卡片", () => {
     await renderHome()
 
     expect(await screen.findByText(/清單有問題，提醒不會發送/)).toBeVisible()
-    expect(screen.queryByText(/今天 2 個待辦/)).toBeNull()
+    expect(screen.queryByText(/今天的待辦 0\/2/)).toBeNull()
   })
 
   it("別的地方裝的排程在發時，首頁照常顯示，不跳警告", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows }, { tasks: foreign })
     await renderHome()
 
-    expect(await homeButton(/今天 2 個待辦/)).toBeVisible()
+    expect(await homeButton(/今天的待辦 0\/2/)).toBeVisible()
     expect(screen.queryByText(/另有/)).toBeNull()
   })
 
@@ -207,7 +207,7 @@ describe("首頁提醒卡片", () => {
   it("後端說提醒有變時重新讀取", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows })
     await renderHome()
-    await homeButton(/今天 2 個待辦/)
+    await homeButton(/今天的待辦 0\/2/)
 
     reminders.Overview.mockResolvedValue(new Overview({ check: goodCheck({ preview: [], events: [] }) }))
     await emitWailsEvent("reminders:changed")
@@ -229,7 +229,7 @@ describe("排程在 launcher 外面變動", () => {
   it("切回視窗時，首頁和設定頁都改成目前的狀態", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows }, { tasks: foreign })
     const view = await renderHome()
-    const manage = await openManage(view, /今天 2 個待辦/)
+    const manage = await openManage(view, /今天的待辦 0\/2/)
     expect(await manage.findByText(/另有 3 個提醒排程在發/)).toBeVisible()
 
     reminders.Overview.mockResolvedValue(new Overview({ check: goodCheck({ preview: [], events: [] }), tasks: new Tasks({ owner: TaskOwner.TasksNone }) }))
@@ -244,7 +244,7 @@ describe("排程在 launcher 外面變動", () => {
   it("剛讀過就切回視窗，不重跑腳本", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows })
     await renderHome()
-    await homeButton(/今天 2 個待辦/)
+    await homeButton(/今天的待辦 0\/2/)
     const runs = reminders.Overview.mock.calls.length
 
     await emitWailsEvent("common:WindowFocus")
@@ -264,7 +264,7 @@ describe("近期提醒", () => {
   it("設定和近期提醒互相打開時不會一直疊上去", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows })
     const view = await renderHome()
-    const manage = await openManage(view, /今天 2 個待辦/)
+    const manage = await openManage(view, /今天的待辦 0\/2/)
 
     await view.user.click(manage.getByRole("button", { name: "近期提醒" }))
 
@@ -283,7 +283,7 @@ describe("近期提醒只列內容，不寫清單和發送的狀態", () => {
   ])("%s", async (_, state, overview) => {
     seed(state, overview)
     const { user } = await renderHome()
-    await user.click(await homeButton(/今天 2 個待辦/))
+    await user.click(await homeButton(/今天的待辦 0\/2/))
     const dialog = within(screen.getByRole("dialog", { name: "近期提醒" }))
 
     expect(dialog.getByText("週末加碼開始")).toBeVisible()
@@ -324,7 +324,7 @@ describe("清單設定", () => {
       return new Chosen({ check: new CheckResult({ errors }) })
     }) as unknown as typeof RemindersService.Choose)
     const view = await renderHome()
-    const manage = await openManage(view, /今天 2 個待辦/)
+    const manage = await openManage(view, /今天的待辦 0\/2/)
 
     await view.user.click(manage.getByRole("button", { name: "重新選擇…" }))
 
@@ -341,7 +341,7 @@ describe("清單設定", () => {
   it("預設清單寫更新時間，可以立即更新，不用確認", async () => {
     seed(preset)
     const view = await renderHome()
-    const manage = await openManage(view, /今天 2 個待辦/)
+    const manage = await openManage(view, /今天的待辦 0\/2/)
 
     expect(manage.getByRole("radio", { name: "預設清單" })).toBeChecked()
     expect(manage.getByText((_, el) => el?.tagName === "P" && el.textContent === "今天 08:10 更新・12 個待辦・2 個活動")).toBeVisible()
@@ -353,7 +353,7 @@ describe("清單設定", () => {
   it("更新失敗時說明原因，內容照常可看，可以重試", async () => {
     seed({ ...preset, updateError: OFFLINE })
     const view = await renderHome()
-    const manage = await openManage(view, /今天 2 個待辦/)
+    const manage = await openManage(view, /今天的待辦 0\/2/)
 
     expect(manage.getByRole("alert")).toHaveTextContent("清單是今天 08:10 的，這次沒更新成功")
     expect(manage.getByRole("button", { name: "近期提醒" })).toBeVisible()
@@ -366,7 +366,7 @@ describe("清單設定", () => {
     reminders.StopDefaultList.mockImplementation((async () =>
       change({ hasFile: false, list: ListKind.ListNone, updatedAt: "", cardHidden: true })) as typeof RemindersService.StopDefaultList)
     const view = await renderHome()
-    const manage = await openManage(view, /今天 2 個待辦/)
+    const manage = await openManage(view, /今天的待辦 0\/2/)
     await view.user.click(manage.getByRole("button", { name: "停用" }))
 
     expect(await manage.findByText("還沒有清單。")).toBeVisible()
@@ -379,7 +379,7 @@ describe("清單設定", () => {
   it("選自訂清單：存過就直接切，沒存過就開選檔視窗，取消後留在預設清單", async () => {
     seed({ ...preset, hasCustom: true })
     const view = await renderHome()
-    const manage = await openManage(view, /今天 2 個待辦/)
+    const manage = await openManage(view, /今天的待辦 0\/2/)
     await view.user.click(manage.getByRole("radio", { name: "自訂清單" }))
     await waitFor(() => expect(reminders.UseCustomList).toHaveBeenCalledOnce())
     expect(Dialogs.OpenFile).not.toHaveBeenCalled()
@@ -398,7 +398,7 @@ describe("清單設定", () => {
     seed({ hasFile: true })
     reminders.UseDefaultList.mockRejectedValue(new Error(OFFLINE))
     const view = await renderHome()
-    const manage = await openManage(view, /今天 2 個待辦/)
+    const manage = await openManage(view, /今天的待辦 0\/2/)
     expect(manage.getByRole("group", { name: "清單" })).toHaveAccessibleDescription(/從 haohow123.github.io 下載/)
 
     await view.user.click(manage.getByRole("radio", { name: "預設清單" }))
@@ -411,7 +411,7 @@ describe("清單設定", () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows })
     vi.mocked(Dialogs.OpenFile).mockRejectedValue(new Error("cancelled by user"))
     const view = await renderHome()
-    const manage = await openManage(view, /今天 2 個待辦/)
+    const manage = await openManage(view, /今天的待辦 0\/2/)
 
     await view.user.click(manage.getByRole("button", { name: "重新選擇…" }))
 
@@ -423,7 +423,7 @@ describe("清單設定", () => {
   it("選過檔案後仍然可以開啟 reminders 網頁", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows })
     const view = await renderHome()
-    const manage = await openManage(view, /今天 2 個待辦/)
+    const manage = await openManage(view, /今天的待辦 0\/2/)
     await view.user.click(await manage.findByRole("button", { name: "開啟 reminders 網頁" }))
 
     expect(reminders.OpenEditor).toHaveBeenCalledOnce()
@@ -444,9 +444,9 @@ describe("清單設定", () => {
   it("launcher 存的清單不見時，再打開會請使用者重新選擇，不寫 0 個問題", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows })
     const view = await renderHome()
-    await homeButton(/今天 2 個待辦/)
+    await homeButton(/今天的待辦 0\/2/)
     saved = Object.assign(new State(), saved, { hasFile: false, hasCustom: false })
-    const manage = await openManage(view, /今天 2 個待辦/)
+    const manage = await openManage(view, /今天的待辦 0\/2/)
 
     expect(await manage.findByText("launcher 存的自訂清單不見了，請重新選擇，或改用預設清單。")).toBeVisible()
     expect(manage.getByRole("button", { name: "重新選擇…" })).toBeVisible()
@@ -518,7 +518,7 @@ describe("只在 launcher 開著時發", () => {
 
     expect(reminders.DismissTasksRemoved).toHaveBeenCalledOnce()
     await waitFor(() => expect(screen.queryByText(removedText)).toBeNull())
-    expect(await homeButton(/今天 2 個待辦/)).toBeVisible()
+    expect(await homeButton(/今天的待辦 0\/2/)).toBeVisible()
   })
 
   it("知道了存不成功時，說明留著並顯示錯誤", async () => {
@@ -541,7 +541,7 @@ describe("只在 launcher 開著時發", () => {
 
   it("別的地方裝的排程在發時，設定只寫一行，沒有按鈕", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows }, { tasks: foreign })
-    const manage = await openManage(await renderHome(), /今天 2 個待辦/)
+    const manage = await openManage(await renderHome(), /今天的待辦 0\/2/)
 
     expect(manage.getByText("這台電腦另有 3 個提醒排程在發，launcher 不另外發，避免重複。")).toBeVisible()
     expect(manage.getByRole("group", { name: "提醒" })).toHaveAccessibleDescription(/另有 3 個提醒排程在發/)
@@ -550,7 +550,7 @@ describe("只在 launcher 開著時發", () => {
 
   it("提醒關著時，設定說明別處的排程仍會照常發，不當成警告", async () => {
     seed({ hasFile: true, channel: Channel.ChannelOff }, { tasks: foreign })
-    const manage = await openManage(await renderHome(), /今天 2 個待辦/)
+    const manage = await openManage(await renderHome(), /今天的待辦 0\/2/)
 
     const note = manage.getByText("這台電腦另有 3 個提醒排程，不受這裡影響，仍會照常發。")
     expect(note).toBeVisible()
@@ -565,7 +565,7 @@ describe("只在 launcher 開著時發", () => {
     [Channel.ChannelDiscord, false, "Discord", "貼上 webhook 後才會發送。"],
   ])("發送方式是「%s」、有 webhook 是 %s 時說明會怎麼樣", async (channel, hasWebhook, label, text) => {
     seed({ hasFile: true, channel, hasWebhook })
-    const manage = await openManage(await renderHome(), /今天 2 個待辦/)
+    const manage = await openManage(await renderHome(), /今天的待辦 0\/2/)
 
     expect(manage.getByRole("radio", { name: label })).toBeChecked()
     expect(manage.getByRole("group", { name: "提醒" })).toHaveAccessibleDescription(text)
@@ -573,7 +573,7 @@ describe("只在 launcher 開著時發", () => {
 
   it("整個畫面找不到 Windows 排程的選項", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows })
-    const manage = await openManage(await renderHome(), /今天 2 個待辦/)
+    const manage = await openManage(await renderHome(), /今天的待辦 0\/2/)
 
     expect(manage.queryByText(/安裝到 Windows|Windows 排程/)).toBeNull()
   })
@@ -613,7 +613,7 @@ describe("發送方式", () => {
 
   it("關著時首頁照常顯示內容，沒有測試按鈕", async () => {
     seed({ hasFile: true, channel: Channel.ChannelOff })
-    const manage = await openManage(await renderHome(), /今天 2 個待辦.*目前不會發提醒/s)
+    const manage = await openManage(await renderHome(), /今天的待辦 0\/2.*目前不會發提醒/s)
 
     expect(manage.queryByRole("button", { name: /測試/ })).toBeNull()
     expect(reminders.Discord).not.toHaveBeenCalled()
@@ -628,7 +628,7 @@ describe("發送方式", () => {
     }) as unknown as typeof RemindersService.SaveDiscord)
     reminders.SendTest.mockResolvedValue(new TestResult({ ok: true, channel: Channel.ChannelDiscord }))
     const { user, ...view } = await renderHome()
-    const manage = await openManage({ user, ...view }, /今天 2 個待辦/)
+    const manage = await openManage({ user, ...view }, /今天的待辦 0\/2/)
 
     await user.click(manage.getByRole("radio", { name: "Discord" }))
     const field = await manage.findByLabelText("Webhook 網址")
@@ -650,7 +650,7 @@ describe("發送方式", () => {
   it("存好的 webhook 預設遮住，按顯示才看得到", async () => {
     seed({ ...discord, hasWebhook: true })
     const view = await renderHome()
-    const manage = await openManage(view, /今天 2 個待辦/)
+    const manage = await openManage(view, /今天的待辦 0\/2/)
     const field = await manage.findByLabelText("Webhook 網址")
 
     expect(field).toHaveAttribute("type", "password")
@@ -663,7 +663,7 @@ describe("發送方式", () => {
   it("讀不到存好的 Discord 設定時不顯示空白欄位，免得存下去蓋掉", async () => {
     seed({ ...discord, hasWebhook: true })
     reminders.Discord.mockRejectedValue(new Error("reminders: read the Discord settings: busy"))
-    const manage = await openManage(await renderHome(), /今天 2 個待辦/)
+    const manage = await openManage(await renderHome(), /今天的待辦 0\/2/)
 
     expect(await manage.findByText(/讀不到存好的 Discord 設定/)).toBeVisible()
     expect(manage.queryByLabelText("Webhook 網址")).toBeNull()
@@ -674,7 +674,7 @@ describe("發送方式", () => {
     seed({ ...discord, hasWebhook: true })
     reminders.SaveDiscord.mockResolvedValue(["設定檔：webhook 必須是 Discord Webhook 網址"])
     const view = await renderHome()
-    const manage = await openManage(view, /今天 2 個待辦/)
+    const manage = await openManage(view, /今天的待辦 0\/2/)
     const field = await manage.findByLabelText("Webhook 網址")
     await view.user.clear(field)
     await view.user.type(field, "https://example.com")
@@ -690,7 +690,7 @@ describe("發送方式", () => {
     vi.mocked(Dialogs.OpenFile).mockResolvedValue("C:\\r\\mine.json")
     reminders.Choose.mockResolvedValue(new Chosen({ check: goodCheck(), webhookTaken: true }))
     const view = await renderHome()
-    const manage = await openManage(view, /今天 2 個待辦/)
+    const manage = await openManage(view, /今天的待辦 0\/2/)
     await view.user.click(manage.getByRole("button", { name: "重新選擇…" }))
 
     expect(await manage.findByText("檔案裡的 webhook 已填入 Discord 設定")).toBeVisible()
@@ -701,7 +701,7 @@ describe("發送方式", () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows })
     reminders.SendTest.mockResolvedValue(new TestResult({ ok: false, channel: Channel.ChannelWindows, reason: "toast_failed" }))
     const view = await renderHome()
-    const manage = await openManage(view, /今天 2 個待辦/)
+    const manage = await openManage(view, /今天的待辦 0\/2/)
     await view.user.click(manage.getByRole("button", { name: "跳一則測試通知" }))
 
     expect(await manage.findByText("沒有送出：Windows 通知跳不出來，檢查 Windows 的通知設定。")).toBeVisible()
@@ -711,7 +711,7 @@ describe("發送方式", () => {
     seed({ hasFile: true, channel: Channel.ChannelOff })
     reminders.SetChannel.mockRejectedValue(new Error("settings: not saved: disk full"))
     const view = await renderHome()
-    const manage = await openManage(view, /今天 2 個待辦/)
+    const manage = await openManage(view, /今天的待辦 0\/2/)
     await view.user.click(manage.getByRole("radio", { name: "Windows 通知" }))
 
     expect(await manage.findByText("設定沒有存成功，請再試一次")).toBeVisible()

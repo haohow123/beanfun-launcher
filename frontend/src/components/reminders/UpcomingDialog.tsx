@@ -2,7 +2,7 @@ import { useAtomValue } from "jotai"
 import { Calendar, SlidersVertical, TriangleAlert } from "lucide-react"
 import { type ReactNode, useId, useState } from "react"
 
-import { type CheckResult } from "@bindings/reminders"
+import { type CheckResult, type State } from "@bindings/reminders"
 import { FullPageDialog } from "@/components/FullPageDialog"
 import { LoadError } from "@/components/LoadError"
 import { OpenEditorButton, OpenEditorError } from "@/components/reminders/OpenEditor"
@@ -20,10 +20,12 @@ import {
   laterTasks,
   MISSING_FILE_TEXT,
   NOTHING_UPCOMING_TEXT,
-  tasksOn,
+  progressText,
+  taskProgress,
 } from "@/lib/reminders"
+import { friendlyError } from "@/lib/errors"
 import { cn } from "@/lib/utils"
-import { useOpenRemindersEditorMutation, useRemindersOverviewQuery, useRemindersStateQuery } from "@/queries/reminders"
+import { useOpenRemindersEditorMutation, useRemindersOverviewQuery, useRemindersStateQuery, useTaskTicks } from "@/queries/reminders"
 import { upcomingVisitAtom } from "@/state/reminders"
 
 const ONE_COLUMN_TASKS = 3
@@ -51,18 +53,49 @@ function TaskList({ names }: { names: string[] }) {
   )
 }
 
-function TodayTasks({ check, today }: { check: CheckResult; today: string }) {
+function TodayTasks({ check, state, today }: { check: CheckResult; state: State; today: string }) {
   const titleId = useId()
-  const names = tasksOn(check, today)
+  const ticks = useTaskTicks(today)
+  const progress = taskProgress(check, ticks.withUnsaved(state), today)
+  const { tasks } = progress
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-2">
         <h2 id={titleId} className="text-sm font-semibold">
           今天的待辦
+          {tasks.length > 0 && (
+            <>
+              {" "}
+              <span className="font-display tabular-nums">{progressText(progress)}</span>
+            </>
+          )}
         </h2>
         <span className="text-xs text-dim">{dayLabel(today)}</span>
       </div>
-      <div className="px-3">{names.length > 0 ? <TaskList names={names} /> : <p className="text-sm text-dim">今天沒有待辦</p>}</div>
+      {ticks.error !== undefined && (
+        <p role="alert" className="px-3 text-xs text-pretty text-destructive">
+          {friendlyError(ticks.error)}
+        </p>
+      )}
+      {tasks.length > 0 ? (
+        <ul className={cn("px-1.5 text-sm leading-[22px]", tasks.length > ONE_COLUMN_TASKS && "columns-2 gap-x-1")}>
+          {tasks.map(({ name, isDone }, index) => (
+            <li key={`${index} ${name}`} className="break-inside-avoid">
+              <label className="flex cursor-pointer items-start gap-2 rounded-md px-1.5 py-[3px] hover:bg-hover">
+                <input
+                  type="checkbox"
+                  checked={isDone}
+                  onChange={(event) => ticks.setDone(name, event.target.checked)}
+                  className="peer mt-[3px] size-4 shrink-0 rounded-sm outline-offset-2 outline-highlight focus-visible:outline-2"
+                />
+                <span className="min-w-0 text-balance break-words peer-checked:text-dim peer-checked:line-through">{name}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="px-3 text-sm text-dim">今天沒有待辦</p>
+      )}
     </section>
   )
 }
@@ -173,11 +206,11 @@ function NothingUpcoming() {
   )
 }
 
-function Upcoming({ check, today }: { check: CheckResult; today: string }) {
+function Upcoming({ check, state, today }: { check: CheckResult; state: State; today: string }) {
   if (hasNothingUpcoming(check)) return <NothingUpcoming />
   return (
     <>
-      <TodayTasks check={check} today={today} />
+      <TodayTasks check={check} state={state} today={today} />
       <Activities check={check} today={today} />
       <LaterTasks check={check} today={today} />
     </>
@@ -213,7 +246,11 @@ function UpcomingContent() {
   return (
     <>
       {overview.isRefetchError && <StaleHint subject="提醒設定" isFetching={overview.isFetching} onRetry={retry} />}
-      {check.ok ? <Upcoming check={check} today={dayOf(overview.dataUpdatedAt)} /> : <ListProblem text="清單有問題，launcher 不會發送。" link="到設定" />}
+      {check.ok ? (
+        <Upcoming check={check} state={state.data} today={dayOf(overview.dataUpdatedAt)} />
+      ) : (
+        <ListProblem text="清單有問題，launcher 不會發送。" link="到設定" />
+      )}
     </>
   )
 }

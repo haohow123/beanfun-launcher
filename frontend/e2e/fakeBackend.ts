@@ -94,11 +94,17 @@ export const customList: Partial<State> = {
   chosenOn: "2026-12-18",
 }
 
-export function reminderDay(at: keyof typeof reminderDays): { now: Date; backend: Backend } {
+export function reminderDay(at: keyof typeof reminderDays, ticked: string[] = []): { now: Date; backend: Backend } {
+  const day = at.slice(0, 10)
+  const done = new Set(ticked)
   return {
     now: new Date(`${at.replace(" ", "T")}:00+08:00`),
     backend: {
-      "reminders.State": () => new State({ ...defaultList, updatedAt: `${at.slice(0, 10)} 08:10` }),
+      "reminders.State": () => new State({ ...defaultList, updatedAt: `${day} 08:10`, doneOn: day, done: [...done] }),
+      "reminders.SetTaskDone": (_day, name, isDone) => {
+        if (isDone) done.add(String(name))
+        else done.delete(String(name))
+      },
       "reminders.Overview": () => overview({ check: CheckResult.createFrom({ ok: true, ...reminderDays[at] }) }),
     },
   }

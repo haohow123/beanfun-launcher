@@ -26,7 +26,7 @@ test("第一次按顯示清單才下載，然後看到近期提醒", async ({ la
   expect(launcher.calls).not.toContain("reminders.Overview")
 
   await show.click()
-  await page.getByRole("button", { name: /今天 3 個待辦/ }).click()
+  await page.getByRole("button", { name: /今天的待辦 0\/3/ }).click()
   await expect(page.getByRole("dialog", { name: "近期提醒" })).toBeVisible()
   await launcher.shot("提醒-近期提醒")
 })
@@ -47,7 +47,7 @@ function widthOutsideTheWindow(page: Page) {
 test("近期提醒先看到今天的待辦，兩個星期天都在兩週內，看全部才有更遠的", async ({ launcher, page }) => {
   await launcher.open(reminderDay("2026-12-30 10:00"))
   const dialog = await openUpcoming(page)
-  await expect(dialog.getByRole("region", { name: "今天的待辦" }).getByRole("listitem")).toHaveCount(11)
+  await expect(dialog.getByRole("region", { name: /^今天的待辦/ }).getByRole("checkbox")).toHaveCount(11)
   expect(await widthOutsideTheWindow(page)).toBe(0)
   await launcher.shot("提醒-近期提醒1230")
 
@@ -68,19 +68,62 @@ test("近期提醒先看到今天的待辦，兩個星期天都在兩週內，�
 
 test("首頁放不下的待辦在同一行截斷", async ({ launcher, page }) => {
   await launcher.open(reminderDay("2026-12-30 10:00"))
-  await expect(page.getByText("今天 1 個活動、11 個待辦")).toBeVisible()
+  await expect(page.getByText("今天 1 個活動、待辦 0/11")).toBeVisible()
   await launcher.shot("提醒-首頁1230")
+})
+
+const FIVE_DONE = ["每日/怪公/Happy Day簽到", "週王", "賣結晶石", "神祕氣息", "史詩副本"]
+
+test("12/30 勾了 5 個：近期提醒和首頁都寫 5/11，再勾一個馬上變", async ({ launcher, page }) => {
+  await launcher.open(reminderDay("2026-12-30 10:00", FIVE_DONE))
+  await expect(page.getByText("今天 1 個活動、待辦 5/11")).toBeVisible()
+  await launcher.shot("提醒-首頁1230勾5個")
+
+  const dialog = await openUpcoming(page)
+  await expect(dialog.getByRole("heading", { name: "今天的待辦 5/11" })).toBeVisible()
+  await expect(dialog.getByRole("checkbox", { checked: true })).toHaveCount(5)
+  expect(await widthOutsideTheWindow(page)).toBe(0)
+  await launcher.shot("提醒-近期提醒1230勾5個")
+
+  await dialog.getByText("師徒商店").click()
+  await expect(dialog.getByRole("heading", { name: "今天的待辦 6/11" })).toBeVisible()
+  await dialog.getByRole("button", { name: "返回" }).click()
+  await expect(page.getByText("今天 1 個活動、待辦 6/11")).toBeVisible()
+})
+
+test("1/02 全部勾完：首頁寫今天的待辦都完成了，下面是下一個活動", async ({ launcher, page }) => {
+  await launcher.open(reminderDay("2027-01-02 10:00", ["每日/怪公/Happy Day簽到", "羊群牧場：收集羊毛球"]))
+  await expect(page.getByText("今天的待辦都完成了")).toBeVisible()
+  await expect(page.getByText("明天 星期天楓之谷")).toBeVisible()
+  await launcher.shot("提醒-首頁0102都完成")
+})
+
+test("1/12 勾了 1 個：首頁寫 3 個活動、待辦 1/2", async ({ launcher, page }) => {
+  await launcher.open(reminderDay("2027-01-12 10:00", ["每日/怪公/Happy Day簽到"]))
+  await expect(page.getByText("今天 3 個活動、待辦 1/2")).toBeVisible()
+  await launcher.shot("提醒-首頁0112勾1個")
+})
+
+test("勾選存不進去時還原那一項，標題下面寫原因", async ({ launcher, page }) => {
+  const day = reminderDay("2026-12-30 10:00", FIVE_DONE)
+  await launcher.open({ ...day, backend: { ...day.backend, "reminders.SetTaskDone": failWith("settings: not saved: disk full") } })
+  const dialog = await openUpcoming(page)
+  await dialog.getByText("師徒商店").click()
+  await expect(dialog.getByRole("region", { name: /^今天的待辦/ }).getByRole("alert")).toHaveText("設定沒有存成功，請再試一次")
+  await expect(dialog.getByRole("checkbox", { name: "師徒商店" })).not.toBeChecked()
+  await expect(dialog.getByRole("heading", { name: "今天的待辦 5/11" })).toBeVisible()
+  await launcher.shot("提醒-近期提醒勾選存不進去")
 })
 
 test("首頁一行一件事：1/12 有三個活動和兩個待辦", async ({ launcher, page }) => {
   await launcher.open(reminderDay("2027-01-12 10:00"))
-  await expect(page.getByText("今天 3 個活動、2 個待辦")).toBeVisible()
+  await expect(page.getByText("今天 3 個活動、待辦 0/2")).toBeVisible()
   await launcher.shot("提醒-首頁0112")
 })
 
 test("首頁今天沒有活動時，寫下一個有活動的日子", async ({ launcher, page }) => {
   await launcher.open(reminderDay("2027-01-02 10:00"))
-  await expect(page.getByText("今天 2 個待辦")).toBeVisible()
+  await expect(page.getByText("今天的待辦 0/2")).toBeVisible()
   await expect(page.getByText("明天 星期天楓之谷")).toBeVisible()
   await launcher.shot("提醒-首頁0102")
 })

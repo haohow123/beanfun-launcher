@@ -210,6 +210,23 @@ The layout follows #268 and #269, not the canvas linked in #144.
   is no event today, the next day within two weeks that has one.
 - 近期提醒 has three parts, from top to bottom: 今天的待辦, 兩週內的活動 and 之後的待辦.
   It is one page that scrolls down and never sideways.
+- Each of today's to-dos has a checkbox, and the whole row ticks it. A ticked
+  one is dimmed and struck through and stays where it is. The heading says how
+  many are ticked, as 今天的待辦 5/11. 之後的待辦 cannot be ticked.
+- A tick shows at once, before it is saved. Ticks are saved one at a time in
+  the order they were clicked, and the saved state is read again only after the
+  last one, so several quick clicks never flash back. The day on screen is sent
+  with each tick; see "Ticking today's to-dos" for what the backend does with
+  it. Reading and saving do not wait for a network connection.
+- When a tick cannot be saved, that one row goes back and the reason is written
+  under the heading. It stays until a tick clicked after the failure is saved;
+  one that was already clicked when it failed does not remove it. Opening
+  近期提醒 again starts without it.
+- With to-dos today, the card's title says the progress instead of the count:
+  今天 1 個活動、待辦 5/11, or 今天的待辦 5/11 without an event, and 待辦都完成了 when
+  all are ticked. Its to-do line lists only the ones not ticked yet and is left
+  out when none remain. A tick counts only when its date is the day on screen
+  and its name is in today's list.
 - `events[].time` is when the message is sent, not when the event starts, so it
   is never compared with the clock: an event today counts for the whole day.
   When it starts is in `note`. A time other than 00:00 is shown before the name.
@@ -247,8 +264,6 @@ The layout follows #268 and #269, not the canvas linked in #144.
   already open underneath, it shows again where it was left. 返回 goes to the home
   page.
 - Expanding the section reads the overview again when it is old.
-- As Windows notifications the to-dos arrive as one notification, so the text
-  says 投票 only when Discord is chosen.
 - The reasons a test failed are the wording of the module's README.
   `TestFailureWordingMatchesTheModule` compares the two.
 - The file's own problems, and those of the webhook and role, are shown as the
