@@ -183,6 +183,9 @@ func (s *Service) savedPrefs() Prefs {
 func (s *Service) update(change func(*Prefs)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.unread != nil {
+		return s.unread
+	}
 	next := s.prefs
 	change(&next)
 	if err := s.store.SaveReminders(next); err != nil {

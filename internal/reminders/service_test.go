@@ -40,13 +40,18 @@ func (f *fakeStore) SaveReminders(p Prefs) error {
 type fakeScheduler struct {
 	beat    func(context.Context) time.Duration
 	update  func(context.Context) time.Duration
+	day     func(context.Context) time.Duration
 	stopped int
 	onStart func()
 }
 
 func (f *fakeScheduler) Heartbeat(name string, _ time.Duration, fn func(context.Context) time.Duration) {
-	if name == updateHeartbeatName {
+	switch name {
+	case updateHeartbeatName:
 		f.update = fn
+		return
+	case dayHeartbeatName:
+		f.day = fn
 		return
 	}
 	f.beat = fn
@@ -55,7 +60,11 @@ func (f *fakeScheduler) Heartbeat(name string, _ time.Duration, fn func(context.
 	}
 }
 
-func (f *fakeScheduler) Stop(string) {
+func (f *fakeScheduler) Stop(name string) {
+	if name == dayHeartbeatName {
+		f.day = nil
+		return
+	}
 	f.beat = nil
 	f.stopped++
 }
@@ -213,7 +222,7 @@ func TestService_SendsWhileEnabled(t *testing.T) {
 	w.beatAt(t, "2026-12-23 00:00:00")
 	w.beatAt(t, "2026-12-23 00:01:00")
 	w.wantSends(t, "2026-12-22 20:00", "2026-12-23 00:00")
-	if w.store.prefs != (Prefs{Channel: ChannelWindows, MidnightDone: "2026-12-23"}) {
+	if !reflect.DeepEqual(w.store.prefs, Prefs{Channel: ChannelWindows, MidnightDone: "2026-12-23"}) {
 		t.Fatalf("saved prefs = %+v", w.store.prefs)
 	}
 	if err := w.svc.SetChannel(ChannelOff); err != nil {
@@ -270,7 +279,7 @@ func TestService_ScheduledTasksSendInstead(t *testing.T) {
 	w.beatAt(t, "2026-12-22 20:00:00")
 	w.wantSends(t)
 	o, err := w.svc.Overview()
-	if err != nil || o.Tasks.Owner != TasksOther || !reflect.DeepEqual(w.svc.State(), State{HasFile: true, Channel: ChannelWindows}) {
+	if err != nil || o.Tasks.Owner != TasksOther || !reflect.DeepEqual(w.svc.State(), State{HasFile: true, Channel: ChannelWindows, Done: []string{}}) {
 		t.Fatalf("Overview = %+v, %v", o, err)
 	}
 }
@@ -523,8 +532,31 @@ func TestService_ReloadsUnreadableSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved.CardHidden, saved.List = true, ListCustom
-	if w.store.prefs != saved || w.sched.beat == nil {
+	if !reflect.DeepEqual(w.store.prefs, saved) || w.sched.beat == nil {
 		t.Fatalf("saved prefs = %+v, running = %v; want %+v and running", w.store.prefs, w.sched.beat != nil, saved)
+	}
+}
+
+func TestService_SavesNothingOverUnreadSettings(t *testing.T) {
+	for name, save := range map[string]func(*Service) error{
+		"tick a to-do":       func(s *Service) error { return s.SetTaskDone("2026-12-22", "週王", true) },
+		"hide the card":      func(s *Service) error { return s.SetCardHidden(true) },
+		"dismiss the note":   (*Service).DismissTasksRemoved,
+		"turn reminders off": func(s *Service) error { return s.SetChannel(ChannelOff) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+			saved := Prefs{Channel: ChannelDiscord, List: ListCustom, FileName: "my.json", TasksRemoved: 2}
+			locked := errors.New("locked")
+			w.store.prefs, w.store.loadErr = saved, locked
+			w.restart()
+			if err := save(w.svc); !errors.Is(err, locked) {
+				t.Errorf("error = %v, want the load error", err)
+			}
+			if !reflect.DeepEqual(w.store.prefs, saved) {
+				t.Errorf("saved prefs = %+v, want %+v", w.store.prefs, saved)
+			}
+		})
 	}
 }
 
@@ -552,7 +584,7 @@ func TestService_CanTurnOffWithoutScripts(t *testing.T) {
 	if _, err := w.svc.Overview(); err == nil {
 		t.Fatal("Overview succeeded without PowerShell")
 	}
-	if got := w.svc.State(); !reflect.DeepEqual(got, State{HasFile: true, Channel: ChannelWindows}) {
+	if got := w.svc.State(); !reflect.DeepEqual(got, State{HasFile: true, Channel: ChannelWindows, Done: []string{}}) {
 		t.Fatalf("State = %+v", got)
 	}
 	if err := w.svc.SetChannel(ChannelOff); err != nil || w.svc.State().Channel != ChannelOff {
@@ -589,7 +621,7 @@ func TestService_RemembersChosenFile(t *testing.T) {
 	if _, err := w.svc.Choose(chosenFile(t)); err != nil {
 		t.Fatal(err)
 	}
-	want := State{HasFile: true, FileName: "reminders.json", ChosenOn: "2026-12-22", List: ListCustom, HasCustom: true}
+	want := State{HasFile: true, FileName: "reminders.json", ChosenOn: "2026-12-22", List: ListCustom, HasCustom: true, Done: []string{}}
 	if got := w.svc.State(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("State = %+v, want %+v", got, want)
 	}

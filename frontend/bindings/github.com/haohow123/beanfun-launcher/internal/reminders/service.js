@@ -97,6 +97,16 @@ export function SetChannel(to) {
 }
 
 /**
+ * @param {string} day
+ * @param {string} name
+ * @param {boolean} done
+ * @returns {$CancellablePromise<void>}
+ */
+export function SetTaskDone(day, name, done) {
+    return $Call.ByID(437113551, day, name, done);
+}
+
+/**
  * @returns {$CancellablePromise<$models.State>}
  */
 export function State() {
