@@ -94,7 +94,7 @@ type Service struct {
 
 	mu      sync.Mutex
 	prefs   Prefs
-	stale   bool
+	unread  error
 	choices int
 	refused []string
 
@@ -129,7 +129,7 @@ func newService(client *Client, store PrefsStore, sched Scheduler) *Service {
 		spawn:  func(f func()) { go f() },
 		preset: func(ctx context.Context) ([]byte, error) { return downloadPreset(ctx, PresetURL) },
 		prefs:  prefs,
-		stale:  err != nil,
+		unread: err,
 
 		onChanged: func() {},
 	}
@@ -191,18 +191,19 @@ func (s *Service) lastSwitch() int {
 func (s *Service) isUnread() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.stale
+	return s.unread != nil
 }
 
 func (s *Service) reload() {
 	s.mu.Lock()
-	if !s.stale {
+	if s.unread == nil {
 		s.mu.Unlock()
 		return
 	}
 	prefs, err := s.store.LoadReminders()
+	s.unread = err
 	if err == nil {
-		s.prefs, s.stale = prefs, false
+		s.prefs = prefs
 	}
 	s.mu.Unlock()
 	if err == nil {

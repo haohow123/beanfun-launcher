@@ -528,6 +528,28 @@ func TestService_ReloadsUnreadableSettings(t *testing.T) {
 	}
 }
 
+func TestService_SavesNothingOverUnreadSettings(t *testing.T) {
+	for name, save := range map[string]func(*Service) error{
+		"hide the card":      func(s *Service) error { return s.SetCardHidden(true) },
+		"dismiss the note":   (*Service).DismissTasksRemoved,
+		"turn reminders off": func(s *Service) error { return s.SetChannel(ChannelOff) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+			saved := Prefs{Channel: ChannelDiscord, List: ListCustom, FileName: "my.json", TasksRemoved: 2}
+			locked := errors.New("locked")
+			w.store.prefs, w.store.loadErr = saved, locked
+			w.restart()
+			if err := save(w.svc); !errors.Is(err, locked) {
+				t.Errorf("error = %v, want the load error", err)
+			}
+			if w.store.prefs != saved {
+				t.Errorf("saved prefs = %+v, want %+v", w.store.prefs, saved)
+			}
+		})
+	}
+}
+
 func TestClient_OpenEditor(t *testing.T) {
 	var exe string
 	var got []string

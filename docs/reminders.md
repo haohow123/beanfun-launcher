@@ -150,6 +150,7 @@ off meanwhile, they stay off.
 
 `Service` keeps the settings as unread and tries again on the next call from
 the UI, instead of treating them as empty and saving that over the user's.
+Until a read works, `update` refuses every change and returns the read error.
 
 ## The editor page
 

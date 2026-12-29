@@ -223,7 +223,7 @@ func TestRetireOwnTasks_WaitsForReadableSettings(t *testing.T) {
 	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
 	w.details = w.ownDetails("20-00")
 	w.store.prefs, w.store.loadErr = Prefs{TasksVersion: "x"}, errors.New("locked")
-	w.svc.prefs, w.svc.stale = Prefs{}, true
+	w.svc.prefs, w.svc.unread = Prefs{}, w.store.loadErr
 	w.svc.resume()
 	w.svc.State()
 	w.wantTasks(t)
