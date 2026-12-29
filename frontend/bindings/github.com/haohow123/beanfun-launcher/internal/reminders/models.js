@@ -517,6 +517,20 @@ export class State {
              */
             this["refused"] = [];
         }
+        if (!("doneOn" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["doneOn"] = "";
+        }
+        if (!("done" in $$source)) {
+            /**
+             * @member
+             * @type {string[]}
+             */
+            this["done"] = [];
+        }
 
         Object.assign(this, $$source);
     }
@@ -528,9 +542,13 @@ export class State {
      */
     static createFrom($$source = {}) {
         const $$createField11_0 = $$createType0;
+        const $$createField13_0 = $$createType0;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("refused" in $$parsedSource) {
             $$parsedSource["refused"] = $$createField11_0($$parsedSource["refused"]);
+        }
+        if ("done" in $$parsedSource) {
+            $$parsedSource["done"] = $$createField13_0($$parsedSource["done"]);
         }
         return new State(/** @type {Partial<State>} */($$parsedSource));
     }

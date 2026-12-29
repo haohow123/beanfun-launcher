@@ -35,6 +35,8 @@ type Prefs struct {
 	List         ListKind `json:"list,omitempty"`
 	UpdatedAt    string   `json:"updatedAt,omitempty"`
 	CardHidden   bool     `json:"cardHidden,omitempty"`
+	DoneOn       string   `json:"doneOn,omitempty"`
+	Done         []string `json:"done,omitempty"`
 	TasksVersion string   `json:"tasksVersion,omitempty"`
 	TasksChange  string   `json:"tasksChange,omitempty"`
 	TasksRemoved int      `json:"tasksRemoved,omitempty"`
@@ -65,6 +67,9 @@ type State struct {
 	UpdatedAt   string   `json:"updatedAt"`
 	UpdateError string   `json:"updateError"`
 	Refused     []string `json:"refused"`
+
+	DoneOn string   `json:"doneOn"`
+	Done   []string `json:"done"`
 }
 
 type Overview struct {
@@ -115,6 +120,7 @@ type Service struct {
 func NewService(dir string, store PrefsStore, sched Scheduler, onChanged func()) *Service {
 	s := newService(NewClient(dir), store, sched)
 	s.onChanged = onChanged
+	s.watchDay()
 	s.resume()
 	return s
 }
@@ -234,6 +240,8 @@ func (s *Service) State() State {
 		UpdatedAt:    p.UpdatedAt,
 		UpdateError:  updateError,
 		Refused:      refused,
+		DoneOn:       p.DoneOn,
+		Done:         append([]string{}, p.Done...),
 	}
 }
 

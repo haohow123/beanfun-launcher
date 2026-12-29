@@ -169,7 +169,7 @@ func TestRetireOwnTasks(t *testing.T) {
 			}
 			w.svc.resume()
 			w.wantTasks(t, tt.wantTasks...)
-			if w.store.prefs != tt.want {
+			if !reflect.DeepEqual(w.store.prefs, tt.want) {
 				t.Errorf("saved prefs = %+v, want %+v", w.store.prefs, tt.want)
 			}
 			if got := w.svc.State().TasksRemoved; got != tt.want.TasksRemoved {
