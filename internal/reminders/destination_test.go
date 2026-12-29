@@ -180,7 +180,7 @@ func TestDiscordWithoutWebhookSendsNothing(t *testing.T) {
 	if err := w.svc.SetChannel(ChannelDiscord); err != nil {
 		t.Fatal(err)
 	}
-	if w.sched.beat != nil || !reflect.DeepEqual(w.svc.State(), State{HasFile: true, Channel: ChannelDiscord}) {
+	if w.sched.beat != nil || !reflect.DeepEqual(w.svc.State(), State{HasFile: true, Channel: ChannelDiscord, Done: []string{}}) {
 		t.Fatalf("sending = %v, state %+v", w.sched.beat != nil, w.svc.State())
 	}
 	w.svc.prefs.MidnightDone = "2026-12-21"

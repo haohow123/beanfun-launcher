@@ -128,7 +128,7 @@ func TestDefaultList_FirstUse(t *testing.T) {
 	w.store.prefs.CardHidden, w.svc.prefs.CardHidden = true, true
 	w.use(t, w.svc.UseDefaultList)
 	w.wantList(t, ListDefault, "new")
-	want := State{HasFile: true, List: ListDefault, UpdatedAt: "2026-12-22 08:10"}
+	want := State{HasFile: true, List: ListDefault, UpdatedAt: "2026-12-22 08:10", Done: []string{}}
 	if got := w.svc.State(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("State = %+v, want %+v", got, want)
 	}
@@ -342,7 +342,7 @@ func TestStopDefaultList(t *testing.T) {
 		w.use(t, w.svc.StopDefaultList)
 		w.beatAt(t, "2026-12-22 20:00:00")
 		w.wantSends(t)
-		want := State{List: ListNone, Channel: ChannelWindows, CardHidden: true}
+		want := State{List: ListNone, Channel: ChannelWindows, CardHidden: true, Done: []string{}}
 		if got := w.svc.State(); !reflect.DeepEqual(got, want) {
 			t.Fatalf("State = %+v, want %+v", got, want)
 		}
@@ -457,7 +457,7 @@ func TestResume_AdoptsTheListOfThePreviousVersion(t *testing.T) {
 			}
 			w.svc.prefs, w.store.prefs = tc.before, tc.before
 			w.svc.resume()
-			if w.store.prefs != tc.want {
+			if !reflect.DeepEqual(w.store.prefs, tc.want) {
 				t.Fatalf("saved prefs = %+v, want %+v", w.store.prefs, tc.want)
 			}
 			wantDownloads := 0

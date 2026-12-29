@@ -169,7 +169,7 @@ func TestRetireOwnTasks(t *testing.T) {
 			}
 			w.svc.resume()
 			w.wantTasks(t, tt.wantTasks...)
-			if w.store.prefs != tt.want {
+			if !reflect.DeepEqual(w.store.prefs, tt.want) {
 				t.Errorf("saved prefs = %+v, want %+v", w.store.prefs, tt.want)
 			}
 			if got := w.svc.State().TasksRemoved; got != tt.want.TasksRemoved {
@@ -223,7 +223,7 @@ func TestRetireOwnTasks_WaitsForReadableSettings(t *testing.T) {
 	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
 	w.details = w.ownDetails("20-00")
 	w.store.prefs, w.store.loadErr = Prefs{TasksVersion: "x"}, errors.New("locked")
-	w.svc.prefs, w.svc.stale = Prefs{}, true
+	w.svc.prefs, w.svc.unread = Prefs{}, w.store.loadErr
 	w.svc.resume()
 	w.svc.State()
 	w.wantTasks(t)

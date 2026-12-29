@@ -72,7 +72,8 @@ the user's own. `snapshot.json` is copied to the matching file below.
   `default`, `custom`, `none` after 停用, or nothing before the first choice),
   when the default list was last updated, the chosen file's name (not its
   path), the day it was chosen, the last day whose 00:00 was handled,
-  whether the home card is hidden, and how many old tasks were removed until
+  whether the home card is hidden, the names of the to-dos ticked today
+  (`done`) and the day they were ticked (`doneOn`), and how many old tasks were removed until
   the user has read the note (`tasksRemoved`). `tasksVersion` and
   `tasksChange` come from 0.5.0: see [Tasks installed by
   0.5.0](#tasks-installed-by-050).
@@ -104,6 +105,33 @@ log, because the script is killed before it hears back. Nothing after it is
 sent (#239). When the choices are pressed
 quickly, the last press wins even if turning on is still waiting for a
 script.
+
+## Ticking today's to-dos
+
+`SetTaskDone(day, name, done)` records one tick (#269). `State` returns the
+result as `doneOn` and `done`; it is not in `Overview`, because reading that
+runs PowerShell.
+
+- Only today's ticks are kept: no history, and nothing for the days ahead.
+  When `doneOn` is not today, nothing counts as ticked, and the next tick
+  starts from an empty list.
+- A to-do is known by its name, which the scripts require to be unique in a
+  list. An update or another list clears nothing: the same name stays ticked,
+  and a name that is not in the list does not count.
+- It works whether reminders are off, Windows notifications or Discord, and
+  does not change what is sent. The Discord poll knows nothing of it, and
+  reminders go out even when everything is ticked.
+- `day` is the day the screen shows. When it is no longer today, just after
+  midnight, the tick is not saved and is not an error: the frontend is told to
+  read again and shows the new day.
+- When saving fails, nothing changes in memory or in the file. `update` copies
+  only the outer `Prefs`, so a change to `Done` must put in a new slice.
+
+`watchDay` compares the date with the clock every minute and tells the frontend
+when it changed. It starts with the launcher and never stops, whatever is
+chosen, because the heartbeat that sends runs only while something can be sent.
+The day it compares with is taken before its first run, so a launcher started at
+23:59 does not miss the change.
 
 ## Tasks changed outside the launcher
 
@@ -150,6 +178,7 @@ off meanwhile, they stay off.
 
 `Service` keeps the settings as unread and tries again on the next call from
 the UI, instead of treating them as empty and saving that over the user's.
+Until a read works, `update` refuses every change and returns the read error.
 
 ## The editor page
 

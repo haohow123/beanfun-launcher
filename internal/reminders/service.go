@@ -35,6 +35,8 @@ type Prefs struct {
 	List         ListKind `json:"list,omitempty"`
 	UpdatedAt    string   `json:"updatedAt,omitempty"`
 	CardHidden   bool     `json:"cardHidden,omitempty"`
+	DoneOn       string   `json:"doneOn,omitempty"`
+	Done         []string `json:"done,omitempty"`
 	TasksVersion string   `json:"tasksVersion,omitempty"`
 	TasksChange  string   `json:"tasksChange,omitempty"`
 	TasksRemoved int      `json:"tasksRemoved,omitempty"`
@@ -65,6 +67,9 @@ type State struct {
 	UpdatedAt   string   `json:"updatedAt"`
 	UpdateError string   `json:"updateError"`
 	Refused     []string `json:"refused"`
+
+	DoneOn string   `json:"doneOn"`
+	Done   []string `json:"done"`
 }
 
 type Overview struct {
@@ -94,7 +99,7 @@ type Service struct {
 
 	mu      sync.Mutex
 	prefs   Prefs
-	stale   bool
+	unread  error
 	choices int
 	refused []string
 
@@ -115,6 +120,7 @@ type Service struct {
 func NewService(dir string, store PrefsStore, sched Scheduler, onChanged func()) *Service {
 	s := newService(NewClient(dir), store, sched)
 	s.onChanged = onChanged
+	s.watchDay()
 	s.resume()
 	return s
 }
@@ -129,7 +135,7 @@ func newService(client *Client, store PrefsStore, sched Scheduler) *Service {
 		spawn:  func(f func()) { go f() },
 		preset: func(ctx context.Context) ([]byte, error) { return downloadPreset(ctx, PresetURL) },
 		prefs:  prefs,
-		stale:  err != nil,
+		unread: err,
 
 		onChanged: func() {},
 	}
@@ -191,18 +197,19 @@ func (s *Service) lastSwitch() int {
 func (s *Service) isUnread() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.stale
+	return s.unread != nil
 }
 
 func (s *Service) reload() {
 	s.mu.Lock()
-	if !s.stale {
+	if s.unread == nil {
 		s.mu.Unlock()
 		return
 	}
 	prefs, err := s.store.LoadReminders()
+	s.unread = err
 	if err == nil {
-		s.prefs, s.stale = prefs, false
+		s.prefs = prefs
 	}
 	s.mu.Unlock()
 	if err == nil {
@@ -233,6 +240,8 @@ func (s *Service) State() State {
 		UpdatedAt:    p.UpdatedAt,
 		UpdateError:  updateError,
 		Refused:      refused,
+		DoneOn:       p.DoneOn,
+		Done:         append([]string{}, p.Done...),
 	}
 }
 
