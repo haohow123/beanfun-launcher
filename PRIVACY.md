@@ -13,7 +13,7 @@ personal data beyond what is strictly required to operate.
   machine and makes no network connection.
 - Probes Gamania game-server IPs to display server-up status
   (TCP SYN + close, no application data sent).
-- Optionally, shows the events and to-dos of the next 7 days from the
+- Optionally, shows upcoming events and to-dos from the
   default list or a list you made, and sends reminders from it to a
   Discord channel or as Windows notifications. Both are off until you
   turn them on.
@@ -96,7 +96,8 @@ personal data beyond what is strictly required to operate.
   the file you chose, the day you chose it, whether you use the default list
   or your own, when the default list was last updated,
   the last day whose 00:00 reminders were handled, whether you hid the
-  home card, and how many scheduled tasks of an earlier version were
+  home card, which of today's to-dos you ticked and the date you ticked
+  them, and how many scheduled tasks of an earlier version were
   removed, until you dismiss that note. Local only, no credentials.
 - **Reminders folder** at `%LOCALAPPDATA%\beanfun-launcher\reminders\`
   (Windows) holds the reminder scripts, their log, the link to the latest poll, a copy of

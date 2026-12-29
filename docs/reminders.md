@@ -72,7 +72,8 @@ the user's own. `snapshot.json` is copied to the matching file below.
   `default`, `custom`, `none` after 停用, or nothing before the first choice),
   when the default list was last updated, the chosen file's name (not its
   path), the day it was chosen, the last day whose 00:00 was handled,
-  whether the home card is hidden, and how many old tasks were removed until
+  whether the home card is hidden, the names of the to-dos ticked today
+  (`done`) and the day they were ticked (`doneOn`), and how many old tasks were removed until
   the user has read the note (`tasksRemoved`). `tasksVersion` and
   `tasksChange` come from 0.5.0: see [Tasks installed by
   0.5.0](#tasks-installed-by-050).
@@ -104,6 +105,33 @@ log, because the script is killed before it hears back. Nothing after it is
 sent (#239). When the choices are pressed
 quickly, the last press wins even if turning on is still waiting for a
 script.
+
+## Ticking today's to-dos
+
+`SetTaskDone(day, name, done)` records one tick (#269). `State` returns the
+result as `doneOn` and `done`; it is not in `Overview`, because reading that
+runs PowerShell.
+
+- Only today's ticks are kept: no history, and nothing for the days ahead.
+  When `doneOn` is not today, nothing counts as ticked, and the next tick
+  starts from an empty list.
+- A to-do is known by its name, which the scripts require to be unique in a
+  list. An update or another list clears nothing: the same name stays ticked,
+  and a name that is not in the list does not count.
+- It works whether reminders are off, Windows notifications or Discord, and
+  does not change what is sent. The Discord poll knows nothing of it, and
+  reminders go out even when everything is ticked.
+- `day` is the day the screen shows. When it is no longer today, just after
+  midnight, the tick is not saved and is not an error: the frontend is told to
+  read again and shows the new day.
+- When saving fails, nothing changes in memory or in the file. `update` copies
+  only the outer `Prefs`, so a change to `Done` must put in a new slice.
+
+`watchDay` compares the date with the clock every minute and tells the frontend
+when it changed. It starts with the launcher and never stops, whatever is
+chosen, because the heartbeat that sends runs only while something can be sent.
+The day it compares with is taken before its first run, so a launcher started at
+23:59 does not miss the change.
 
 ## Tasks changed outside the launcher
 
@@ -150,6 +178,7 @@ off meanwhile, they stay off.
 
 `Service` keeps the settings as unread and tries again on the next call from
 the UI, instead of treating them as empty and saving that over the user's.
+Until a read works, `update` refuses every change and returns the read error.
 
 ## The editor page
 
@@ -159,13 +188,13 @@ browser does not run as administrator. The address is a constant.
 
 ## Screens
 
-The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
+The layout follows #268 and #269, not the canvas linked in #144.
 
 - The home card shows one state, the first that applies:
 
   | State | Card |
   |---|---|
-  | There is a list | What is left today, or what comes next. A failed update, a refused new file and tasks from elsewhere change nothing here. |
+  | There is a list | Today's events and to-dos, or what comes next. A failed update, a refused new file and tasks from elsewhere change nothing here. |
   | The user's own list is gone | A warning, with 重新選擇 |
   | No list, and the chosen file was refused | How many problems it has, with 設定 |
   | The default list is chosen but not there yet | 還沒下載到清單 and the reason, with 重試 |
@@ -173,10 +202,45 @@ The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
   | First visit | Where the list comes from, with 不需要 and 顯示清單 |
 
   It shows the same whether reminders are on or off; when nothing will be sent
-  the bell is crossed out. 「還有 N 個活動」 compares the time of each event with
-  the clock, because `events[].dates` keeps today after the time has passed. The
-  note about removed tasks is shown above it until 知道了 is pressed and saved.
-- 接下來 7 天 shows only the events and reminders, so that as many as possible fit
+  the bell is crossed out. The note about removed tasks is shown above it until
+  知道了 is pressed and saved.
+- With a list, the card's title counts today's events and to-dos, each event on
+  its own and a notice as one event. Below it, one line each and cut off when
+  too long: up to three lines of today's events, today's to-dos, and, when there
+  is no event today, the next day within two weeks that has one.
+- 近期提醒 has three parts, from top to bottom: 今天的待辦, 兩週內的活動 and 之後的待辦.
+  It is one page that scrolls down and never sideways.
+- Each of today's to-dos has a checkbox, and the whole row ticks it. A ticked
+  one is dimmed and struck through and stays where it is. The heading says how
+  many are ticked, as 今天的待辦 5/11. 之後的待辦 cannot be ticked.
+- A tick shows at once, before it is saved. Ticks are saved one at a time in
+  the order they were clicked, and the saved state is read again only after the
+  last one, so several quick clicks never flash back. The day on screen is sent
+  with each tick; see "Ticking today's to-dos" for what the backend does with
+  it. Reading and saving do not wait for a network connection.
+- When a tick cannot be saved, that one row goes back and the reason is written
+  under the heading. It stays until a tick clicked after the failure is saved;
+  one that was already clicked when it failed does not remove it. Opening
+  近期提醒 again starts without it.
+- With to-dos today, the card's title says the progress instead of the count:
+  今天 1 個活動、待辦 5/11, or 今天的待辦 5/11 without an event, and 待辦都完成了 when
+  all are ticked. Its to-do line lists only the ones not ticked yet and is left
+  out when none remain. A tick counts only when its date is the day on screen
+  and its name is in today's list.
+- `events[].time` is when the message is sent, not when the event starts, so it
+  is never compared with the clock: an event today counts for the whole day.
+  When it starts is in `note`. A time other than 00:00 is shown before the name.
+- Events on the same day are sorted by `time`, then by their order in `events`.
+  Those with the same `time` and `note` share one line. The `notices` in
+  `preview` count as events without a note.
+- 兩週內的活動 covers today and the 13 days after it. 看全部 adds the later ones and
+  is there only when there are any; every visit starts at two weeks again.
+  Without any event or notice the whole part is left out.
+- 之後的待辦 covers tomorrow to the seventh day. A to-do that is also there the day
+  before is not listed again, and a day with nothing left is left out.
+- 近期沒有提醒 appears without a list, or when there is no to-do or notice in the 7
+  days and no event at all.
+- 近期提醒 shows only the events and to-dos, so that as many as possible fit
   in a small window. It has no text about which list is in use, how reminders
   are sent, a failed update, a refused file, a missing webhook or tasks from
   elsewhere; the settings say all of that. A message appears only when there is
@@ -195,13 +259,11 @@ The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
   fields are hidden. While the default list is not there yet, or the user's own
   list is gone, it can still be turned off.
 - Nothing asks for confirmation.
-- 設定 on the home card or in 接下來 7 天 closes that screen and opens the
+- 設定 on the home card or in 近期提醒 closes that screen and opens the
   settings page with the section expanded and focused. When settings was
   already open underneath, it shows again where it was left. 返回 goes to the home
   page.
 - Expanding the section reads the overview again when it is old.
-- As Windows notifications the to-dos arrive as one notification, so the text
-  says 投票 only when Discord is chosen.
 - The reasons a test failed are the wording of the module's README.
   `TestFailureWordingMatchesTheModule` compares the two.
 - The file's own problems, and those of the webhook and role, are shown as the
@@ -210,7 +272,7 @@ The layout follows the canvas 「launcher：接下來 7 天」 linked in #144.
 ## The two lists
 
 The default list is `preset.json`, which the reminders web page publishes, so
-接下來 7 天 works without making a file first (#237, #244). The other is a file
+近期提醒 works without making a file first (#237, #244). The other is a file
 the user made on that page. Changing the list never changes where reminders
 go, and the other way round.
 

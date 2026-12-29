@@ -21,6 +21,8 @@ import {
 } from "@bindings/reminders"
 import { Status as SettingsStatus } from "@bindings/settings"
 
+import reminderDays from "@/test/reminderDays.json" with { type: "json" }
+
 import { methodById } from "./bindingIds"
 import { qrImage } from "./qrImage"
 
@@ -90,6 +92,22 @@ export const customList: Partial<State> = {
   hasCustom: true,
   fileName: "my-reminders.json",
   chosenOn: "2026-12-18",
+}
+
+export function reminderDay(at: keyof typeof reminderDays, ticked: string[] = []): { now: Date; backend: Backend } {
+  const day = at.slice(0, 10)
+  const done = new Set(ticked)
+  return {
+    now: new Date(`${at.replace(" ", "T")}:00+08:00`),
+    backend: {
+      "reminders.State": () => new State({ ...defaultList, updatedAt: `${day} 08:10`, doneOn: day, done: [...done] }),
+      "reminders.SetTaskDone": (_day, name, isDone) => {
+        if (isDone) done.add(String(name))
+        else done.delete(String(name))
+      },
+      "reminders.Overview": () => overview({ check: CheckResult.createFrom({ ok: true, ...reminderDays[at] }) }),
+    },
+  }
 }
 
 function builtin(label: string, group: Group): Option {
