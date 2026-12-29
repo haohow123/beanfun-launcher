@@ -75,6 +75,23 @@ test("從打開到全部登出，一路用完整個 launcher", async ({ app }) =
     await page.getByRole("dialog").getByRole("button", { name: "返回" }).click()
   })
 
+  await test.step("勾一個今天的待辦，設定有存檔，首頁的數字也變了", async () => {
+    await page.getByRole("main").getByRole("button", { name: "返回" }).click()
+    const card = page.locator("#reminder-card")
+    await expect(card).toContainText(/待辦 0\/\d+/)
+    await card.click()
+    const todo = page.getByRole("dialog").getByRole("checkbox").first()
+    const name = (await todo.locator("xpath=..").textContent()) ?? ""
+    expect(name).not.toBe("")
+    await todo.check()
+    await expect.poll(() => app.savedSettings()).toContain(JSON.stringify(name))
+    await shot(page, "近期提醒-勾一個")
+    await page.getByRole("dialog").getByRole("button", { name: "返回" }).click()
+    await expect(card).toContainText(/待辦 1\/\d+|待辦都完成了/)
+    await expect(page.getByRole("dialog")).toBeHidden()
+    await page.getByRole("button", { name: /^設定/ }).click()
+  })
+
   await test.step("測試提醒真的送到 Windows", async () => {
     await page.getByRole("radio", { name: "Windows 通知" }).click({ force: true })
     await expect(page.getByRole("radio", { name: "Windows 通知" })).toBeChecked()
