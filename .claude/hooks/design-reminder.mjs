@@ -4,9 +4,20 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 const packageDir = process.argv[2]
-const input = JSON.parse(readFileSync(0, "utf8"))
+if (!packageDir) process.exit(0)
+
+function readInput() {
+  try {
+    return JSON.parse(readFileSync(0, "utf8"))
+  } catch {
+    return {}
+  }
+}
+
+const input = readInput()
 const file = (input.tool_input?.file_path ?? "").replaceAll("\\", "/")
 if (!/\/src\/.*\.(tsx|css)$/.test(file) || file.includes("/node_modules/")) process.exit(0)
+if (!existsSync(join(packageDir, "DESIGN.md")) || !existsSync(join(packageDir, "package.json"))) process.exit(0)
 
 const marker = join(tmpdir(), `design-language-reminder-${input.session_id}`)
 if (existsSync(marker)) process.exit(0)
