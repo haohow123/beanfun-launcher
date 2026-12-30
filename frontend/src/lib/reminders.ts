@@ -243,6 +243,98 @@ export function activityBoxes(check: CheckResult, today: string): { within: Acti
   }
 }
 
+function daysBetween(from: string, to: string): number {
+  return Math.round((parseDay(to).getTime() - parseDay(from).getTime()) / 86_400_000)
+}
+
+const LISTED_DAYS_LEFT = 7
+const URGENT_DAYS_LEFT = 3
+
+export type OngoingTone = "info" | "warning" | "strong" | "dim"
+
+export interface OngoingActivity {
+  name: string
+  left: string
+  tone: OngoingTone
+  period: string
+  note: string
+  lastDay: string
+  isListed: boolean
+}
+
+export interface UpcomingActivity {
+  name: string
+  text: string
+  note: string
+}
+
+export interface UpcomingDay {
+  day: string
+  label: string
+  activities: UpcomingActivity[]
+}
+
+function periodEnd(lastDay: string, until: string, from: string): string {
+  if (lastDay === from) return until && `到 ${until}`
+  return `到 ${dayLabel(lastDay)}${until}`
+}
+
+function ongoingActivity(name: string, { date, note, lastDay, until }: EventDate, today: string): OngoingActivity {
+  const daysLeft = daysBetween(today, lastDay)
+  const base = { name, period: periodEnd(lastDay, until, today), note, lastDay }
+  if (date === today) return { ...base, left: "今天開始", tone: "info", isListed: true }
+  if (daysLeft === 0) return { ...base, left: "今天結束", tone: "warning", isListed: true }
+  if (daysLeft === 1) return { ...base, left: "明天結束", tone: "warning", isListed: true }
+  const left = `剩 ${daysLeft} 天`
+  if (daysLeft <= URGENT_DAYS_LEFT) return { ...base, left, tone: "warning", isListed: true }
+  if (daysLeft <= LISTED_DAYS_LEFT) return { ...base, left, tone: "strong", isListed: true }
+  return { ...base, left, tone: "dim", isListed: false }
+}
+
+function upcomingText(time: string, { date, lastDay, until }: EventDate): string {
+  const start = time === "00:00" ? "開始" : `${time} 開始`
+  if (lastDay === date && !until) return time === "00:00" ? "" : start
+  return joinText("，", start, periodEnd(lastDay, until, date))
+}
+
+export interface Activities {
+  ongoing: OngoingActivity[]
+  soonestEnd: string
+  within: UpcomingDay[]
+  beyond: UpcomingDay[]
+}
+
+export function activities(check: CheckResult, today: string): Activities {
+  const lastShownDay = addDays(today, LAST_DAY_OFFSET)
+  const ongoing: OngoingActivity[] = []
+  const upcoming: { day: string; time: string; activity: UpcomingActivity }[] = []
+  for (const { name, time, dates } of check.events) {
+    for (const occurrence of dates) {
+      const { date, note, lastDay, until } = occurrence
+      if (lastDay < today) continue
+      const isSingleDay = lastDay === date && !until
+      const startsLaterToday = date === today && (isSingleDay || time !== "00:00")
+      if (date > today || startsLaterToday) upcoming.push({ day: date, time, activity: { name, text: upcomingText(time, occurrence), note } })
+      else ongoing.push(ongoingActivity(name, occurrence, today))
+    }
+  }
+  const byEnd = (a: OngoingActivity, b: OngoingActivity) => Number(b.isListed) - Number(a.isListed) || a.lastDay.localeCompare(b.lastDay)
+  const days = [...new Set(upcoming.map(({ day }) => day))].toSorted().map((day) => ({
+    day,
+    label: dayName(day, today),
+    activities: upcoming
+      .filter((entry) => entry.day === day)
+      .toSorted((a, b) => a.time.localeCompare(b.time))
+      .map(({ activity }) => activity),
+  }))
+  return {
+    ongoing: ongoing.toSorted(byEnd),
+    soonestEnd: ongoing.map(({ lastDay }) => lastDay).toSorted()[0] ?? "",
+    within: days.filter(({ day }) => day <= lastShownDay),
+    beyond: days.filter(({ day }) => day > lastShownDay),
+  }
+}
+
 const CARD_ACTIVITY_LINES = 3
 
 function cardTitle(activityCount: number, progress: TaskProgress): string {

@@ -204,14 +204,13 @@ The layout follows #268 and #269, not the canvas linked in #144.
   It shows the same whether reminders are on or off; when nothing will be sent
   the bell is crossed out. The note about removed tasks is shown above it until
   知道了 is pressed and saved.
-- With a list, the card's title counts today's events and to-dos. An event
-  counts when its box in 近期提醒 has a row for today, so one in progress counts
-  and the middle days of one longer than 7 days do not. Below it, one line each
-  and cut off when too long: up to three of today's rows (time, name, text),
-  today's to-dos, and, when no event has a row today, the next day within two
-  weeks that has one.
-- 近期提醒 has three parts, from top to bottom: 今天的待辦, 兩週內的活動 and 之後的待辦.
-  It is one page that scrolls down and never sideways.
+- With a list, the card's title counts today's events and to-dos, by the
+  card's own rows (see "The home card's rows" below; #281 left the card as it
+  was). Below the title, one line each and cut off when too long: up to three
+  of today's rows (time, name, text), today's to-dos, and, when no event has a
+  row today, the next day within two weeks that has one.
+- 近期提醒 has four parts, from top to bottom: 今天的待辦, 進行中的活動, 接下來兩週 and
+  之後的待辦. It is one page that scrolls down and never sideways.
 - Each of today's to-dos has a checkbox, and the whole row ticks it. A ticked
   one is dimmed and struck through and stays where it is. The heading says how
   many are ticked, as 今天的待辦 5/11. 之後的待辦 cannot be ticked.
@@ -229,18 +228,60 @@ The layout follows #268 and #269, not the canvas linked in #144.
   all are ticked. Its to-do line lists only the ones not ticked yet and is left
   out when none remain. A tick counts only when its date is the day on screen
   and its name is in today's list.
-- The activities follow windows-discord-reminders#142 and must show the same
-  as the reminders web page. `src/test/reminderDays*.json` and
-  `reminderPeriodDays*.json` are copies of that repo's
-  `web/src/lib/fixtures/launcherDays*.json`: what the script gives the launcher
-  on a day, and the rows both sides must draw from it. Copy them again when the
-  module version changes.
-- One box per event, in the order of each box's first row (day, then time, then
-  the order in `events`). The name is written once, on the first row; each row
-  has its day on the left.
+- The activities follow #281, whose rules are shared with the reminders web
+  page (windows-discord-reminders#152): both must show the same. The examples
+  in #281 are tests in `src/lib/activities.test.ts`, run on
+  `src/test/reminderJanuaryDays.json`: what the module's v0.5.0 scripts give
+  for the January default list on six days.
 - Each entry of `events[].dates` is one occurrence: `date` is its first day,
   `lastDay` its last, `until` when it ends on the last day or empty. The script
-  also lists the occurrence that has started and not ended. Its rows:
+  also lists the occurrence that has started and not ended, and a repeating
+  event's occurrences only within 14 days.
+- Nothing is compared with the clock, only with the day, so a row never moves
+  while the page is open: an occurrence that starts or ends today stays where
+  it is all day, also after `time` or `until` has passed.
+- Where an occurrence goes:
+
+  | Occurrence | Part |
+  |---|---|
+  | Started before today, last day today or later | 進行中 |
+  | Whole day (`time` 00:00) with a period, starts today | 進行中, marked 今天開始 |
+  | Has a start time, starts today | 接下來, under 今天 |
+  | A single day (`lastDay` is `date`, no `until`), today | 接下來, under 今天 |
+  | Starts tomorrow or later | 接下來 |
+
+- 進行中的活動: the left column says what is left (last day minus today):
+  今天開始, 今天結束, 明天結束 or 剩 N 天. 今天開始 has the `info` tag and wins over
+  the others; 0 to 3 days left has the `warning` tag; 4 to 7 is plain bold; 8 or
+  more is dim. The right column is the name, then `到 1/12（二）`, with `until`
+  `到 1/03（日）20:30`, on the last day only `到 20:30`, then the note after `；`.
+- Collapsed, 進行中 lists 今天開始 and 7 days or fewer left. 看全部 N 個 (N is all
+  of them) adds the rest below, so no listed row moves; each group is in the
+  order of its last day, then the list's order. The button is there only when
+  something is not listed. With nothing listed it says
+  `6 個活動進行中，最快 1/12（二）結束`; with nothing in progress,
+  現在沒有進行中的活動 and no button.
+- 接下來兩週 covers today and the 13 days after it, by the day an occurrence
+  starts. Days are in order and written once: 今天 (the `info` tag), 明天, then
+  `1/10（日）`. Within a day, whole-day ones come first, then by start time,
+  then the list's order. Every row starts with the name, then `開始，到
+  2/23（二）`, or `18:00 開始，到 1/03（日）20:30`, or nothing for a single day,
+  then the note after `；`. Today's text has the normal colour, other days are
+  dim.
+- 看全部 in 接下來 is there only when something starts later than two weeks. It
+  adds those below a 兩週之後 line and the heading becomes 接下來的活動. Without
+  anything in two weeks the part says 兩週內沒有要開始的活動.
+- Neither part has a separate "last day" row, and a note is written once.
+  A date and a time never break in the middle.
+- Every visit starts collapsed. When the list has no occurrence to show at
+  all, both activity parts are left out.
+- The scrollbar of the real window takes 15px once the page scrolls, so the
+  content is 433px wide, not 448px. The two January screen tests take that
+  width away, because the test browser hides scrollbars.
+- The home card's rows. The card still follows windows-discord-reminders#142.
+  `src/test/reminderDays*.json` and `reminderPeriodDays*.json` are copies of
+  that repo's `web/src/lib/fixtures/launcherDays*.json`. An occurrence has
+  these rows, and it counts for today when one of them is today's:
   - Starting today or later: a row on the first day with the time (00:00 is not
     written) and the period, as `到 1/03（日）20:30`. Without a time the period is
     written `開始，到 2/23（二）`. A single day has no period, or `到 20:30` with
@@ -248,14 +289,8 @@ The layout follows #268 and #269, not the canvas linked in #144.
   - Started, 7 days or shorter: a row on today, `進行中，到 1/03（日）20:30`. On
     the last day it is `進行中，到今天 20:30`, or `今天最後一天` without `until`.
   - Longer than 7 days (first to last day, both counted): no row in between, and
-    a row on the last day that is always listed: `最後一天`, or `最後一天，到 20:30`.
+    a row on the last day: `最後一天`, or `最後一天，到 20:30`.
   - The note follows the first row listed for that occurrence, after `；`.
-- Nothing is compared with the clock, only with the day: today's rows stay all
-  day, also after `time` or `until` has passed.
-- 兩週內的活動 covers today and the 13 days after it. A box with no row in that range
-  is left out. 看全部 shows every row and box and is there only when a row is
-  later than that; every visit starts at two weeks again. Without any event the
-  whole part is left out.
 - `preview` holds only to-dos. An old list's `kind: "notice"` items arrive in
   `events`, so the launcher no longer reads notices from `preview`.
 - 之後的待辦 covers tomorrow to the seventh day. A to-do that is also there the day

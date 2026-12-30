@@ -22,6 +22,7 @@ import {
 import { Status as SettingsStatus } from "@bindings/settings"
 
 import reminderDays from "@/test/reminderDays.json" with { type: "json" }
+import reminderJanuaryDays from "@/test/reminderJanuaryDays.json" with { type: "json" }
 import reminderPeriodDays from "@/test/reminderPeriodDays.json" with { type: "json" }
 
 import { methodById } from "./bindingIds"
@@ -95,6 +96,10 @@ export const customList: Partial<State> = {
 
 export function reminderDay(at: keyof typeof reminderDays, ticked: string[] = []): { now: Date; backend: Backend } {
   return dayWith(at, reminderDays[at], ticked)
+}
+
+export function reminderJanuaryDay(at: keyof typeof reminderJanuaryDays): { now: Date; backend: Backend } {
+  return dayWith(at, reminderJanuaryDays[at], [])
 }
 
 export function reminderPeriodDay(at: keyof typeof reminderPeriodDays): { now: Date; backend: Backend } {

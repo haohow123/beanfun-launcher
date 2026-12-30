@@ -11,8 +11,8 @@ import { keepFocusOn, REMINDER_CARD_ID, UPCOMING_DIALOG_ID, useReminderDialogs }
 import { StaleHint } from "@/components/StaleHint"
 import { Button } from "@/components/ui/button"
 import {
-  type ActivityBox,
-  activityBoxes,
+  type Activities,
+  activities,
   dayLabel,
   dayOf,
   hasNothingUpcoming,
@@ -20,8 +20,10 @@ import {
   laterTasks,
   MISSING_FILE_TEXT,
   NOTHING_UPCOMING_TEXT,
+  type OngoingTone,
   progressText,
   taskProgress,
+  type UpcomingDay,
 } from "@/lib/reminders"
 import { friendlyError } from "@/lib/errors"
 import { cn } from "@/lib/utils"
@@ -101,61 +103,145 @@ function TodayTasks({ check, state, today }: { check: CheckResult; state: State;
   )
 }
 
-function ActivityBoxes({ id, boxes, today }: { id: string; boxes: ActivityBox[]; today: string }) {
-  return (
-    <div id={id} className="panel divide-y overflow-clip">
-      {boxes.map(({ name, rows }, box) => (
-        <dl key={box} className="flex flex-col gap-1.5 py-1.5">
-          {rows.map(({ day, label, time, text }, index) => (
-            <div key={day} className={DAY_ROW}>
-              <dt className={DAY_LABEL}>
-                {day === today ? (
-                  <span className="-my-px inline-block rounded-full border border-info/40 bg-info/15 px-1.5 font-sans leading-[18px] text-info">{label}</span>
-                ) : (
-                  label
-                )}
-              </dt>
-              <dd className="flex flex-wrap items-baseline gap-x-2 text-sm leading-5">
-                {time && <span className="font-display tabular-nums">{time}</span>}
-                {index === 0 && <span className="min-w-0 font-medium break-words">{name}</span>}
-                {text && <span className={cn("min-w-0 text-pretty break-words", day !== today && "text-dim")}>{text}</span>}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      ))}
-    </div>
+const TAG = "-my-px inline-block rounded-full border px-1.5 font-sans leading-[18px]"
+const TODAY_TAG = cn(TAG, "border-info/40 bg-info/15 text-info")
+const LEFT_TONES: Readonly<Record<OngoingTone, string>> = {
+  info: TODAY_TAG,
+  warning: cn(TAG, "border-warning/40 bg-warning/15 text-warning"),
+  strong: "",
+  dim: "font-normal text-dim",
+}
+const DATE_OR_TIME = /(\d+\/\d+（.）|\d\d:\d\d)/
+
+function Unbroken({ text }: { text: string }) {
+  return text.split(DATE_OR_TIME).map((part, index) =>
+    index % 2 === 1 ? (
+      <span key={index} className="whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
   )
 }
 
-function Activities({ check, today }: { check: CheckResult; today: string }) {
+function ActivityText({ name, text, note, isDim }: { name: string; text: string; note: string; isDim: boolean }) {
+  return (
+    <dd className="col-start-2 flex flex-wrap items-baseline gap-x-2 text-sm leading-5">
+      <span className="min-w-0 font-medium break-words">{name}</span>
+      {(text || note) && (
+        <span className={cn("min-w-0 text-pretty break-words", isDim && "text-dim")}>
+          <Unbroken text={text} />
+          {text && note && "；"}
+          {note}
+        </span>
+      )}
+    </dd>
+  )
+}
+
+function Ongoing({ ongoing, soonestEnd }: Pick<Activities, "ongoing" | "soonestEnd">) {
   const [expanded, setExpanded] = useState(false)
   const titleId = useId()
-  const boxesId = useId()
-  const { within, all, hasBeyond } = activityBoxes(check, today)
-  const showsAll = expanded && hasBeyond
-  const boxes = showsAll ? all : within
-  if (all.length === 0) return null
+  const listId = useId()
+  const hasUnlisted = ongoing.some(({ isListed }) => !isListed)
+  const shown = expanded ? ongoing : ongoing.filter(({ isListed }) => isListed)
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
         <h2 id={titleId} className={SECTION_HEADING}>
-          {showsAll ? "全部活動" : "兩週內的活動"}
+          進行中的活動
         </h2>
-        {hasBeyond && (
-          <Button variant="outline" size="xs" aria-expanded={showsAll} aria-controls={boxesId} onClick={() => setExpanded(!showsAll)}>
+        {hasUnlisted && (
+          <Button variant="outline" size="xs" aria-expanded={expanded} aria-controls={listId} aria-describedby={titleId} onClick={() => setExpanded(!expanded)}>
+            {expanded ? "只看 7 天內" : `看全部 ${ongoing.length} 個`}
+          </Button>
+        )}
+      </div>
+      {shown.length > 0 ? (
+        <dl id={listId} className="panel flex flex-col gap-1.5 py-1.5">
+          {shown.map(({ name, left, tone, period, note }, index) => (
+            <div key={`${index} ${name}`} className={DAY_ROW}>
+              <dt className={DAY_LABEL}>
+                <span className={LEFT_TONES[tone]}>{left}</span>
+              </dt>
+              <ActivityText name={name} text={period} note={note} isDim />
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p id={listId} className="px-3 text-sm text-dim">
+          {ongoing.length > 0 ? (
+            <>
+              {ongoing.length} 個活動進行中，最快 <Unbroken text={dayLabel(soonestEnd)} />
+              結束
+            </>
+          ) : (
+            "現在沒有進行中的活動"
+          )}
+        </p>
+      )}
+    </section>
+  )
+}
+
+function UpcomingDays({ days, today }: { days: UpcomingDay[]; today: string }) {
+  return days.map(({ day, label, activities: rows }) => (
+    <div key={day} className={DAY_ROW}>
+      <dt className={DAY_LABEL}>{day === today ? <span className={TODAY_TAG}>{label}</span> : label}</dt>
+      {rows.map(({ name, text, note }, index) => (
+        <ActivityText key={`${index} ${name}`} name={name} text={text} note={note} isDim={day !== today} />
+      ))}
+    </div>
+  ))
+}
+
+function ComingUp({ within, beyond, today }: Pick<Activities, "within" | "beyond"> & { today: string }) {
+  const [expanded, setExpanded] = useState(false)
+  const titleId = useId()
+  const listId = useId()
+  const showsAll = expanded && beyond.length > 0
+  return (
+    <section aria-labelledby={titleId} className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id={titleId} className={SECTION_HEADING}>
+          {showsAll ? "接下來的活動" : "接下來兩週"}
+        </h2>
+        {beyond.length > 0 && (
+          <Button variant="outline" size="xs" aria-expanded={showsAll} aria-controls={listId} aria-describedby={titleId} onClick={() => setExpanded(!showsAll)}>
             {showsAll ? "只看兩週" : "看全部"}
           </Button>
         )}
       </div>
-      {boxes.length > 0 ? (
-        <ActivityBoxes id={boxesId} boxes={boxes} today={today} />
-      ) : (
-        <p id={boxesId} className="px-3 text-sm text-dim">
-          兩週內沒有活動
-        </p>
-      )}
+      <div id={listId} className="flex flex-col gap-1.5">
+        {within.length > 0 ? (
+          <dl className="panel flex flex-col gap-1.5 py-1.5">
+            <UpcomingDays days={within} today={today} />
+          </dl>
+        ) : (
+          <p className="px-3 text-sm text-dim">兩週內沒有要開始的活動</p>
+        )}
+        {showsAll && (
+          <>
+            <h3 className="px-3 pt-1.5 text-xs text-dim">兩週之後</h3>
+            <dl className="panel flex flex-col gap-1.5 py-1.5">
+              <UpcomingDays days={beyond} today={today} />
+            </dl>
+          </>
+        )}
+      </div>
     </section>
+  )
+}
+
+function ActivitySections({ check, today }: { check: CheckResult; today: string }) {
+  const { ongoing, soonestEnd, within, beyond } = activities(check, today)
+  if (ongoing.length + within.length + beyond.length === 0) return null
+  return (
+    <>
+      <Ongoing ongoing={ongoing} soonestEnd={soonestEnd} />
+      <ComingUp within={within} beyond={beyond} today={today} />
+    </>
   )
 }
 
@@ -209,7 +295,7 @@ function Upcoming({ check, state, today }: { check: CheckResult; state: State; t
   return (
     <>
       <TodayTasks check={check} state={state} today={today} />
-      <Activities check={check} today={today} />
+      <ActivitySections check={check} today={today} />
       <LaterTasks check={check} today={today} />
     </>
   )

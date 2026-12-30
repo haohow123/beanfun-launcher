@@ -7,7 +7,7 @@ import { CheckResult, Overview, Service as RemindersService, State } from "@bind
 import { UpcomingDialog } from "@/components/reminders/UpcomingDialog"
 import { useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { renderWithProviders } from "@/test/render"
-import reminderDays from "@/test/reminderDays.json" with { type: "json" }
+import january from "@/test/reminderJanuaryDays.json" with { type: "json" }
 
 const NEAR = { name: "近的活動", time: "00:00", dates: [{ date: "2027-01-12", note: "第十四天", lastDay: "2027-01-12", until: "" }] }
 const FAR = { name: "遠的活動", time: "00:00", dates: [{ date: "2027-01-13", note: "第十五天", lastDay: "2027-01-13", until: "" }] }
@@ -33,6 +33,11 @@ async function openWith(source: object, ticks: Partial<State> = {}) {
   queryClient = view.queryClient
   await user.click(screen.getByText("打開"))
   return user
+}
+
+function openOn(at: keyof typeof january) {
+  vi.setSystemTime(new Date(`${at.replace(" ", "T")}:00`))
+  return openWith(january[at])
 }
 
 function section(name: string | RegExp) {
@@ -66,69 +71,103 @@ describe("近期提醒", () => {
     expect(screen.queryByText("讀取提醒設定中…")).toBeNull()
   })
 
-  it("由上到下是今天的待辦、兩週內的活動、之後的待辦", async () => {
-    await openWith(reminderDays["2026-12-30 10:00"])
+  it("由上到下是今天的待辦、進行中的活動、接下來兩週、之後的待辦", async () => {
+    await openOn("2026-12-31 10:00")
 
     expect(await screen.findByRole("dialog", { name: "近期提醒" })).toBeVisible()
     expect((await screen.findAllByRole("region")).map((region) => within(region).getByRole("heading", { level: 2 }).textContent)).toEqual([
-      "今天的待辦 0/11",
-      "兩週內的活動",
+      "今天的待辦 0/7",
+      "進行中的活動",
+      "接下來兩週",
       "之後的待辦",
     ])
-    expect(section(/^今天的待辦/).getByText("12/30（三）")).toBeVisible()
-    expect(section(/^今天的待辦/).getAllByRole("listitem")).toHaveLength(11)
-    expect(section("兩週內的活動").getByText("幽靈衝擊波")).toBeVisible()
+    expect(section(/^今天的待辦/).getAllByRole("checkbox")).toHaveLength(7)
     expect(section("之後的待辦").getByText("7 天內，每天重複的只列第一次")).toBeVisible()
     expect(section("之後的待辦").getByRole("heading", { name: "明天" })).toBeVisible()
   })
 
-  it("看全部和只看兩週可以來回切，重新打開回到兩週", async () => {
-    const user = await openWith(reminderDays["2026-12-30 10:00"])
-    const toggle = await screen.findByRole("button", { name: "看全部" })
-    const beyond = ["1/13（三）", "1/15（五）", "1/26（二）", "2/23（二）", "4/06（二）"]
-    expect(shownDays(toggle)).not.toEqual(expect.arrayContaining(beyond))
+  it("進行中先只列 7 天內的，看全部把其餘接在後面，原本的列不動，重新打開回到沒展開", async () => {
+    const user = await openOn("2026-12-31 10:00")
+    const toggle = await screen.findByRole("button", { name: "看全部 6 個" })
+    expect(shownDays(toggle)).toEqual(["今天開始"])
     expect(toggle).toHaveAttribute("aria-expanded", "false")
 
     await user.click(toggle)
-    expect(screen.getByRole("heading", { name: "全部活動" })).toBeVisible()
-    expect(toggle).toHaveTextContent("只看兩週")
+    expect(toggle).toHaveTextContent("只看 7 天內")
     expect(toggle).toHaveAttribute("aria-expanded", "true")
-    expect(shownDays(toggle)).toEqual(expect.arrayContaining(beyond))
+    expect(shownDays(toggle)).toEqual(["今天開始", "剩 12 天", "剩 12 天", "剩 26 天", "剩 54 天", "剩 96 天"])
+    expect(section("進行中的活動").getAllByRole("definition")[4]).toHaveTextContent(/^終末任務到 2\/23（二）；聯盟/)
 
     await user.click(toggle)
-    expect(screen.getByRole("heading", { name: "兩週內的活動" })).toBeVisible()
-    expect(toggle).toHaveTextContent("看全部")
-    expect(shownDays(toggle)).not.toContain("4/06（二）")
+    expect(shownDays(toggle)).toEqual(["今天開始"])
 
     await user.click(toggle)
     screen.getByRole<HTMLDialogElement>("dialog").close()
     await user.click(screen.getByText("打開"))
-
-    const reopened = await screen.findByRole("button", { name: "看全部" })
-    expect(reopened).toHaveAttribute("aria-expanded", "false")
-    expect(shownDays(reopened)).not.toContain("4/06（二）")
+    expect(await screen.findByRole("button", { name: "看全部 6 個" })).toHaveAttribute("aria-expanded", "false")
   })
 
-  it("兩週後沒有活動時沒有看全部", async () => {
+  it("左欄的標籤照剩幾天換樣式", async () => {
+    const period = (name: string, date: string, lastDay: string) => ({ name, time: "00:00", dates: [{ date, note: "", lastDay, until: "" }] })
+    const user = await openWith({
+      events: [
+        period("今天開始的", "2026-12-30", "2027-01-20"),
+        period("明天結束的", "2026-12-01", "2026-12-31"),
+        period("剩五天的", "2026-12-01", "2027-01-04"),
+        period("剩很久的", "2026-12-01", "2027-03-01"),
+      ],
+    })
+    await user.click(await screen.findByRole("button", { name: "看全部 4 個" }))
+
+    expect(screen.getByText("今天開始")).toHaveClass("text-info")
+    expect(screen.getByText("明天結束")).toHaveClass("text-warning")
+    expect(screen.getByText("剩 5 天")).not.toHaveClass("text-warning", "text-dim")
+    expect(screen.getByText("剩 61 天")).toHaveClass("text-dim")
+  })
+
+  it("7 天內沒有要結束的時，寫幾個進行中和最快哪天結束", async () => {
+    const user = await openOn("2027-01-01 10:00")
+    const toggle = await screen.findByRole("button", { name: "看全部 6 個" })
+
+    expect(section("進行中的活動").getByText(/6 個活動進行中，最快/)).toHaveTextContent("6 個活動進行中，最快 1/12（二）結束")
+    await user.click(toggle)
+    expect(shownDays(toggle)).toHaveLength(6)
+    expect(section("接下來兩週").getAllByRole("term")[0]).toHaveTextContent("今天")
+  })
+
+  it("沒有進行中的活動時標題留著，沒有按鈕", async () => {
     await openWith({ events: [NEAR] })
 
     expect(await screen.findByText("近的活動")).toBeVisible()
-    expect(screen.queryByRole("button", { name: "看全部" })).not.toBeInTheDocument()
+    expect(section("進行中的活動").getByText("現在沒有進行中的活動")).toBeVisible()
+    expect(screen.queryByRole("button", { name: /看全部/ })).not.toBeInTheDocument()
   })
 
-  it("兩週內沒有、更遠才有時先寫兩週內沒有活動，按看全部換成清單", async () => {
+  it("兩週內沒有、更遠才有時先寫兩週內沒有，看全部把兩週之後的接在下面", async () => {
     const user = await openWith({ events: [FAR] })
     const toggle = await screen.findByRole("button", { name: "看全部" })
-    expect(screen.getByText("兩週內沒有活動")).toBeVisible()
+    expect(screen.getByText("兩週內沒有要開始的活動")).toBeVisible()
     expect(shownDays(toggle)).toEqual([])
 
     await user.click(toggle)
-    expect(screen.queryByText("兩週內沒有活動")).not.toBeInTheDocument()
-    expect(section("全部活動").getByRole("definition")).toHaveTextContent("遠的活動第十五天")
+    expect(toggle).toHaveTextContent("只看兩週")
+    expect(toggle).toHaveAttribute("aria-expanded", "true")
+    expect(section("接下來的活動").getByRole("heading", { name: "兩週之後" })).toBeVisible()
+    expect(section("接下來的活動").getByRole("definition")).toHaveTextContent("遠的活動第十五天")
     expect(shownDays(toggle)).toEqual(["1/13（三）"])
 
     await user.click(toggle)
-    expect(screen.getByText("兩週內沒有活動")).toBeVisible()
+    expect(screen.getByRole("heading", { name: "接下來兩週" })).toBeVisible()
+    expect(shownDays(toggle)).toEqual([])
+  })
+
+  it("同一天的活動共用一個日期", async () => {
+    await openOn("2026-12-31 10:00")
+
+    const coming = section("接下來兩週")
+    expect((await coming.findAllByRole("term")).map((term) => term.textContent)).toEqual(["明天", "1/03（日）", "1/10（日）", "1/13（三）"])
+    const starts = ["派對樂園18:00 開始，到", "星期天楓之谷燃燒地圖", "星期天楓之谷通過怪物公園", "動量通行證第2波開始，到", "角色轉移第1次開始，到"]
+    expect(coming.getAllByRole("definition").map((row, index) => row.textContent?.startsWith(starts[index] ?? "？"))).toEqual(starts.map(() => true))
   })
 
   it("沒有活動時只剩今天的待辦", async () => {
@@ -136,22 +175,6 @@ describe("近期提醒", () => {
 
     expect(await screen.findByText("每日任務")).toBeVisible()
     expect(screen.getAllByRole("region")).toEqual([screen.getByRole("region", { name: /^今天的待辦/ })])
-  })
-
-  it("進行中的活動列在今天，名稱只在第一列寫一次，今天寫沒有待辦", async () => {
-    const dates = [
-      { date: "2026-12-29", note: "", lastDay: "2026-12-31", until: "20:30" },
-      { date: "2027-01-08", note: "", lastDay: "2027-01-10", until: "20:30" },
-    ]
-    await openWith({ events: [{ name: "兔兔樂園", time: "18:00", dates }] })
-
-    expect(await screen.findByText("今天沒有待辦")).toBeVisible()
-    expect(section("兩週內的活動").getByText("今天")).toBeVisible()
-    expect(
-      section("兩週內的活動")
-        .getAllByRole("definition")
-        .map((row) => row.textContent),
-    ).toEqual(["兔兔樂園進行中，到 12/31（四）20:30", "18:00到 1/10（日）20:30"])
   })
 
   it("超過 3 項待辦才分兩欄", async () => {
