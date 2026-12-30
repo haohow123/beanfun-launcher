@@ -297,7 +297,10 @@ test("首頁待辦很多時在同一行截斷，標題完整，卡片跟讀取�
   expect(await title.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0)
   const rest = card.getByText(/^每日.*・/)
   expect(await rest.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeGreaterThan(0)
-  expect((await rest.boundingBox())?.y).toBe((await title.boundingBox())?.y)
+  const [titleBox, restBox] = [await title.boundingBox(), await rest.boundingBox()]
+  expect(restBox?.y).toBeGreaterThanOrEqual(titleBox?.y ?? 0)
+  expect((restBox?.y ?? 0) + (restBox?.height ?? 0)).toBeLessThanOrEqual((titleBox?.y ?? 0) + (titleBox?.height ?? 0))
+  expect(restBox?.x).toBe((titleBox?.x ?? 0) + (titleBox?.width ?? 0) + 12)
   expect(await outsideTheWindow(page)).toEqual({ right: 0, bottom: 0 })
   expect(await card.boundingBox()).toEqual(loading)
   await launcher.shot("提醒-首頁待辦很多")

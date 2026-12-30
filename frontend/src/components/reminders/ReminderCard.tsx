@@ -52,9 +52,9 @@ function CardRow({ title, rest, detail, off = false, className }: RowProps) {
     >
       {off ? <BellOff className="size-4 shrink-0 text-dim" /> : <Bell className="size-4 shrink-0" />}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="flex min-w-0 items-baseline gap-2 text-sm">
-          <span className="shrink-0 font-semibold">{title}</span>
-          {rest && <span className="truncate">{rest}</span>}
+        <span className="flex min-w-0 items-baseline gap-3">
+          <span className="shrink-0 text-sm font-semibold">{title}</span>
+          {rest && <span className="truncate text-xs/4.5">{rest}</span>}
         </span>
         {detail && <span className="truncate text-xs/4.5 text-dim">{detail}</span>}
         {off && <span className="sr-only">目前不會發提醒</span>}

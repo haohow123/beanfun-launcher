@@ -212,7 +212,7 @@ parts of 近期提醒 and the home card with a list follow #281 and #282 instead
 
   | Today | First line |
   |---|---|
-  | To-dos left | 今天的待辦 3/7 in bold, then on the same line the ones not ticked, joined by `・`, normal colour and weight, cut off when too long. The title is never cut. |
+  | To-dos left | 今天的待辦 3/7 in bold, then on the same line the ones not ticked, joined by `・`, small (12px), normal colour and weight, on the title's baseline, cut off when too long. The title is never cut. |
   | All ticked | 今天的待辦都完成了 |
   | No to-do | 今天沒有待辦 |
 
