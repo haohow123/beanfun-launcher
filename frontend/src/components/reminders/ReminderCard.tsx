@@ -120,7 +120,7 @@ function DownloadCard({ state }: { state: State }) {
     <ActionCard
       title={isAgreed ? NOT_DOWNLOADED_TEXT : "近期的活動和待辦"}
       detail={isAgreed ? undefined : "從 haohow123.github.io 下載清單，之後每天自動更新，不會送出你的任何資料。"}
-      error={failure && !isBusy ? friendlyError(failure) : undefined}
+      error={failure ? friendlyError(failure) : undefined}
     >
       {!isAgreed && (
         <Button

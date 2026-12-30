@@ -236,7 +236,7 @@ function UpcomingContent() {
   if (state.data && isFileMissing(state.data)) return <ListProblem text={MISSING_FILE_TEXT} link="到設定重新選擇" />
   if (state.data?.hasFile === false) return <NothingUpcoming />
   if (!state.data || !overview.data) {
-    if (overview.isError) return <LoadError subject="提醒設定" error={overview.error} onRetry={retry} isRetrying={overview.isFetching} />
+    if (overview.errorUpdateCount > 0) return <LoadError subject="提醒設定" error={overview.error} onRetry={retry} isRetrying={overview.isFetching} />
     return <p className="text-sm text-muted-foreground">讀取提醒設定中…</p>
   }
 

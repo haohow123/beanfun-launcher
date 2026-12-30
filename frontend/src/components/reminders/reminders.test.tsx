@@ -144,6 +144,16 @@ describe("首頁提醒卡片", () => {
     expect(await homeButton(/今天的待辦 0\/2/)).toBeVisible()
   })
 
+  it("沒下載到之後按重試，下載期間原因留在卡片上", async () => {
+    seed({ hasFile: false, list: ListKind.ListDefault, updateError: OFFLINE })
+    reminders.UseDefaultList.mockReturnValue(new Promise(() => undefined) as never)
+    const { user } = await renderHome()
+    await user.click(await screen.findByRole("button", { name: "重試" }))
+
+    expect(await screen.findByRole("button", { name: "下載中…" })).toBeVisible()
+    expect(screen.getByRole("alert")).toHaveTextContent("連不上網路，或清單的網頁暫時有問題")
+  })
+
   it("按不需要會記住並收起卡片，之後可以從設定頁打開", async () => {
     seed({ hasFile: false })
     reminders.SetCardHidden.mockImplementation((async () => change({ cardHidden: true })) as unknown as typeof RemindersService.SetCardHidden)
@@ -666,6 +676,34 @@ describe("發送方式", () => {
     expect(await manage.findByText(/讀不到存好的 Discord 設定/)).toBeVisible()
     expect(manage.queryByLabelText("Webhook 網址")).toBeNull()
     expect(manage.queryByRole("button", { name: "儲存" })).toBeNull()
+  })
+
+  it("讀不到 Discord 設定之後按重試，讀取期間錯誤那一塊留著", async () => {
+    seed({ ...discord, hasWebhook: true })
+    reminders.Discord.mockRejectedValue(new Error("reminders: read the Discord settings: busy"))
+    const view = await renderHome()
+    const manage = await openManage(view, /今天的待辦 0\/2/)
+    await manage.findByText(/讀不到存好的 Discord 設定/)
+
+    reminders.Discord.mockReturnValue(new Promise(() => undefined) as never)
+    await view.user.click(manage.getByRole("button", { name: "重試" }))
+
+    expect(await manage.findByRole("button", { name: "重試中…" })).toBeDisabled()
+    expect(manage.queryByText("讀取 Discord 設定中…")).toBeNull()
+  })
+
+  it("設定頁讀不到提醒設定之後按重試，讀取期間錯誤那一塊留著", async () => {
+    seed({ hasFile: true, channel: Channel.ChannelWindows })
+    reminders.Overview.mockRejectedValue(new Error("reminders: script gave no usable result"))
+    const view = await renderHome()
+    const manage = await openManage(view, "設定")
+    await manage.findByText(/讀不到提醒設定：/)
+
+    reminders.Overview.mockReturnValue(new Promise(() => undefined) as never)
+    await view.user.click(manage.getByRole("button", { name: "重試" }))
+
+    expect(await manage.findByRole("button", { name: "重試中…" })).toBeDisabled()
+    expect(manage.getByText("重新讀取提醒設定中…")).toBeVisible()
   })
 
   it("網址不合格時列出腳本寫的原因，輸入的內容留著", async () => {

@@ -84,3 +84,15 @@ test("只有一個帳號時沒有線", async ({ launcher, page }) => {
   const widths = await lines.evaluateAll((groups) => groups.map((group) => getComputedStyle(group).borderTopWidth))
   expect(new Set(widths)).toEqual(new Set(["0px"]))
 })
+
+test("讀不到遊戲帳號後按重試，錯誤那一塊留著", async ({ launcher, page }) => {
+  let isRetrying = false
+  await launcher.open({ backend: { "beanfun.GetAccounts": (...args) => (isRetrying ? never(...args) : failWith("boom")(...args)) } })
+  await expect(page.getByRole("alert")).toContainText("讀不到遊戲帳號：")
+  await launcher.shot("首頁-讀不到遊戲帳號")
+  isRetrying = true
+  await page.getByRole("button", { name: "重試", exact: true }).click()
+  await expect(page.getByRole("button", { name: "重試中…" })).toBeDisabled()
+  await expect(page.getByText("重新讀取遊戲帳號中…")).toBeVisible()
+  await launcher.shot("首頁-重新讀取遊戲帳號中")
+})

@@ -21,7 +21,7 @@ function RemindersContent() {
   }
 
   if (!state.data) {
-    if (state.isError) {
+    if (state.errorUpdateCount > 0) {
       return <LoadError subject="提醒設定" error={state.error} onRetry={() => void state.refetch()} isRetrying={state.isFetching} />
     }
     return <p className="text-sm text-muted-foreground">讀取提醒設定中…</p>
@@ -31,7 +31,9 @@ function RemindersContent() {
     <>
       {overview.isRefetchError && <StaleHint subject="提醒設定" isFetching={overview.isFetching} onRetry={retry} />}
       <ListSection state={state.data} overview={overview.data} onChange={test.reset} />
-      {overview.isLoadingError && <LoadError size="sm" subject="提醒設定" error={overview.error} onRetry={retry} isRetrying={overview.isFetching} />}
+      {!overview.data && overview.errorUpdateCount > 0 && (
+        <LoadError size="sm" subject="提醒設定" error={overview.error} onRetry={retry} isRetrying={overview.isFetching} />
+      )}
       {state.data.hasFile && (
         <button
           type="button"

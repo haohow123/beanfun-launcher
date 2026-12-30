@@ -188,6 +188,20 @@ describe("遊戲帳號讀取失敗", () => {
     expect(await screen.findByText("sid-a")).toBeVisible()
   })
 
+  it("第一次讀不到之後按重試，讀取期間錯誤那一塊留著", async () => {
+    vi.mocked(LoginService.ListLogins).mockResolvedValue([loginA])
+    vi.mocked(LoginService.GetAccounts).mockRejectedValue(new Error("boom"))
+    const { user } = renderWithProviders(<App />)
+    await screen.findByRole("alert")
+
+    vi.mocked(LoginService.GetAccounts).mockReturnValue(new Promise(() => undefined) as never)
+    await user.click(screen.getByRole("button", { name: "重試" }))
+
+    expect(await screen.findByRole("button", { name: "重試中…" })).toBeDisabled()
+    expect(screen.getByText("重新讀取遊戲帳號中…")).toBeVisible()
+    expect(screen.queryByText("載入帳號中…")).toBeNull()
+  })
+
   it("已有帳號時重新讀取失敗，帳號留在畫面上並提示可以重試", async () => {
     const { user, queryClient } = await renderHome([loginA])
     await screen.findByText("sid-a")
