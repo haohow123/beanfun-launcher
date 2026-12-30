@@ -241,7 +241,12 @@ parts of 近期提醒 and the home card with a list follow #281 and #282 instead
 - Each entry of `events[].dates` is one occurrence: `date` is its first day,
   `lastDay` its last, `until` when it ends on the last day or empty. The script
   also lists the occurrence that has started and not ended, and a repeating
-  event's occurrences only within 14 days.
+  event's occurrences only within 14 days. The module is being changed to add
+  one more: a repeating event's next occurrence after those 14 days. The
+  format stays the same, so it arrives as one more entry and lands under 兩週之後.
+  `src/test/reminderJanuaryNextParty.ts` adds that entry to the January data
+  for 12/31 (1/15) and 1/02 (1/29) until the fixture is made again with the
+  released scripts.
 - Nothing is compared with the clock, only with the day, so a row never moves
   while the page is open: an occurrence that starts or ends today stays where
   it is all day, also after `time` or `until` has passed.

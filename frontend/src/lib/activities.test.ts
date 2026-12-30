@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import { CheckResult } from "@bindings/reminders"
 import { activities } from "@/lib/reminders"
 import january from "@/test/reminderJanuaryDays.json" with { type: "json" }
+import { januaryWithNextParty, type NextPartyDay } from "@/test/reminderJanuaryNextParty"
 
 type JanuaryDay = keyof typeof january
 
@@ -153,5 +154,21 @@ describe("分到哪一塊", () => {
       ],
     })
     expect(activities(source, today).within[0]?.activities.map(({ name }) => name)).toEqual(["整天甲", "整天乙", "下午", "晚上"])
+  })
+})
+
+describe("腳本多給兩週之後的下一次派對樂園", () => {
+  it.each<[string, string]>([
+    ["2026-12-31", "1/15（五）"],
+    ["2027-01-02", "1/29（五）"],
+  ])("%s：進行中和兩週內都不變，兩週之後多 %s", (day, label) => {
+    const before = on(day)
+    const after = activities(CheckResult.createFrom({ ok: true, ...januaryWithNextParty(`${day} 10:00` as NextPartyDay) }), day)
+
+    expect(before.beyond).toEqual([])
+    expect(upcomingRows(after.beyond)).toEqual([[label, `派對樂園｜18:00 開始，到 ${label === "1/15（五）" ? "1/17" : "1/31"}（日）20:30`]])
+    expect(after.ongoing).toEqual(before.ongoing)
+    expect(after.soonestEnd).toBe(before.soonestEnd)
+    expect(after.within).toEqual(before.within)
   })
 })

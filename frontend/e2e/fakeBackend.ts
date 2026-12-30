@@ -23,6 +23,7 @@ import { Status as SettingsStatus } from "@bindings/settings"
 
 import reminderDays from "@/test/reminderDays.json" with { type: "json" }
 import reminderJanuaryDays from "@/test/reminderJanuaryDays.json" with { type: "json" }
+import { januaryWithNextParty, type NextPartyDay } from "@/test/reminderJanuaryNextParty"
 import reminderPeriodDays from "@/test/reminderPeriodDays.json" with { type: "json" }
 
 import { methodById } from "./bindingIds"
@@ -100,6 +101,10 @@ export function reminderDay(at: keyof typeof reminderDays, ticked: string[] = []
 
 export function reminderJanuaryDay(at: keyof typeof reminderJanuaryDays): { now: Date; backend: Backend } {
   return dayWith(at, reminderJanuaryDays[at], [])
+}
+
+export function reminderJanuaryDayWithNextParty(at: NextPartyDay): { now: Date; backend: Backend } {
+  return dayWith(at, januaryWithNextParty(at), [])
 }
 
 export function reminderPeriodDay(at: keyof typeof reminderPeriodDays): { now: Date; backend: Backend } {
