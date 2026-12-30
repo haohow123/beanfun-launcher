@@ -31,6 +31,7 @@ import { upcomingVisitAtom } from "@/state/reminders"
 const ONE_COLUMN_TASKS = 3
 const DAY_ROW = "grid grid-cols-[72px_minmax(0,1fr)] items-baseline gap-x-2 gap-y-1 px-3"
 const DAY_LABEL = "font-display text-xs font-semibold tabular-nums"
+const SECTION_HEADING = "border-l-4 border-brand-rim pl-2 text-sm font-semibold"
 
 function SettingsLink({ children }: { children: ReactNode }) {
   const { openManage } = useReminderDialogs()
@@ -61,7 +62,7 @@ function TodayTasks({ check, state, today }: { check: CheckResult; state: State;
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 id={titleId} className="text-sm font-semibold">
+        <h2 id={titleId} className={SECTION_HEADING}>
           今天的待辦
           {tasks.length > 0 && (
             <>
@@ -137,7 +138,7 @@ function Activities({ check, today }: { check: CheckResult; today: string }) {
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
-        <h2 id={titleId} className="text-sm font-semibold">
+        <h2 id={titleId} className={SECTION_HEADING}>
           {showsAll ? "全部活動" : "兩週內的活動"}
         </h2>
         {hasBeyond && (
@@ -168,7 +169,7 @@ function LaterTasks({ check, today }: { check: CheckResult; today: string }) {
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 id={titleId} className="text-sm font-semibold">
+        <h2 id={titleId} className={SECTION_HEADING}>
           之後的待辦
         </h2>
         <span className="text-xs text-dim">7 天內，每天重複的只列第一次</span>
