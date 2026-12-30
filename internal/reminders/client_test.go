@@ -64,7 +64,7 @@ func TestClient_CommandLines(t *testing.T) {
 
 func TestClient_Check(t *testing.T) {
 	out := `{"ok":true,"errors":[],"channel":"discord","times":["00:00","21:00"],` +
-		`"events":[{"name":"活動","time":"00:00","dates":[{"date":"2026-12-27","note":"三倍"}]}],` +
+		`"events":[{"name":"活動","time":"00:00","dates":[{"date":"2026-12-27","note":"三倍","lastDay":"2026-12-29","until":"20:30"}]}],` +
 		`"preview":[{"date":"2026-12-22","time":"00:00","kind":"tasks","names":["每日任務"]}]}` + "\n"
 	got, err := fakeClient(out, 0, nil).Check(t.Context(), "a.json")
 	if err != nil {
@@ -73,7 +73,7 @@ func TestClient_Check(t *testing.T) {
 	if !got.OK || got.Channel != ChannelDiscord || !slices.Equal(got.Times, []string{"00:00", "21:00"}) {
 		t.Errorf("Check = %+v", got)
 	}
-	if len(got.Events) != 1 || got.Events[0].Name != "活動" || got.Events[0].Dates[0] != (EventDate{"2026-12-27", "三倍"}) {
+	if len(got.Events) != 1 || got.Events[0].Name != "活動" || got.Events[0].Dates[0] != (EventDate{"2026-12-27", "三倍", "2026-12-29", "20:30"}) {
 		t.Errorf("Events = %+v", got.Events)
 	}
 	if len(got.Preview) != 1 || got.Preview[0].Kind != PreviewTasks || got.Preview[0].Names[0] != "每日任務" {

@@ -11,8 +11,8 @@ import { keepFocusOn, REMINDER_CARD_ID, UPCOMING_DIALOG_ID, useReminderDialogs }
 import { StaleHint } from "@/components/StaleHint"
 import { Button } from "@/components/ui/button"
 import {
-  type ActivityDay,
-  activityDays,
+  type ActivityBox,
+  activityBoxes,
   dayLabel,
   dayOf,
   hasNothingUpcoming,
@@ -101,40 +101,41 @@ function TodayTasks({ check, state, today }: { check: CheckResult; state: State;
   )
 }
 
-function ActivityRows({ days, className }: { days: ActivityDay[]; className?: string }) {
+function ActivityBoxes({ id, boxes, today }: { id: string; boxes: ActivityBox[]; today: string }) {
   return (
-    <dl className={className}>
-      {days.map(({ day, label, isToday, lines }) => (
-        <div key={day} className={cn(DAY_ROW, "border-t py-1.5 first:border-t-0")}>
-          <dt className={DAY_LABEL}>
-            {isToday ? (
-              <span className="-my-px inline-block rounded-full border border-info/40 bg-info/15 px-1.5 font-sans leading-[18px] text-info">{label}</span>
-            ) : (
-              label
-            )}
-          </dt>
-          {lines.map(({ time, names, note }) => (
-            <dd key={`${time} ${note}`} className="col-start-2 flex flex-wrap items-baseline gap-x-2 text-sm leading-5">
-              {time && <span className="font-display tabular-nums">{time}</span>}
-              <span className="min-w-0 font-medium break-words">{names}</span>
-              {note && <span className={cn("min-w-0 text-pretty break-words", !isToday && "text-dim")}>{note}</span>}
-            </dd>
+    <div id={id} className="panel divide-y overflow-clip">
+      {boxes.map(({ name, rows }, box) => (
+        <dl key={box} className="flex flex-col gap-1.5 py-1.5">
+          {rows.map(({ day, label, time, text }, index) => (
+            <div key={day} className={DAY_ROW}>
+              <dt className={DAY_LABEL}>
+                {day === today ? (
+                  <span className="-my-px inline-block rounded-full border border-info/40 bg-info/15 px-1.5 font-sans leading-[18px] text-info">{label}</span>
+                ) : (
+                  label
+                )}
+              </dt>
+              <dd className="flex flex-wrap items-baseline gap-x-2 text-sm leading-5">
+                {time && <span className="font-display tabular-nums">{time}</span>}
+                {index === 0 && <span className="min-w-0 font-medium break-words">{name}</span>}
+                {text && <span className={cn("min-w-0 text-pretty break-words", day !== today && "text-dim")}>{text}</span>}
+              </dd>
+            </div>
           ))}
-        </div>
+        </dl>
       ))}
-    </dl>
+    </div>
   )
 }
 
 function Activities({ check, today }: { check: CheckResult; today: string }) {
   const [expanded, setExpanded] = useState(false)
   const titleId = useId()
-  const beyondId = useId()
-  const { within, beyond } = activityDays(check, today)
-  const hasWithin = within.length > 0
-  const hasBeyond = beyond.length > 0
+  const boxesId = useId()
+  const { within, all, hasBeyond } = activityBoxes(check, today)
   const showsAll = expanded && hasBeyond
-  if (!hasWithin && !hasBeyond) return null
+  const boxes = showsAll ? all : within
+  if (all.length === 0) return null
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
@@ -142,22 +143,18 @@ function Activities({ check, today }: { check: CheckResult; today: string }) {
           {showsAll ? "全部活動" : "兩週內的活動"}
         </h2>
         {hasBeyond && (
-          <Button variant="outline" size="xs" aria-expanded={showsAll} aria-controls={beyondId} onClick={() => setExpanded(!showsAll)}>
+          <Button variant="outline" size="xs" aria-expanded={showsAll} aria-controls={boxesId} onClick={() => setExpanded(!showsAll)}>
             {showsAll ? "只看兩週" : "看全部"}
           </Button>
         )}
       </div>
-      <div className={cn(hasWithin && "panel overflow-clip")}>
-        {hasWithin && <ActivityRows days={within} />}
-        {!hasWithin && !showsAll && <p className="px-3 text-sm text-dim">兩週內沒有活動</p>}
-        {hasBeyond && (
-          <div id={beyondId} className="collapsible" inert={!showsAll}>
-            <div>
-              <ActivityRows days={beyond} className={hasWithin ? "border-t" : "panel"} />
-            </div>
-          </div>
-        )}
-      </div>
+      {boxes.length > 0 ? (
+        <ActivityBoxes id={boxesId} boxes={boxes} today={today} />
+      ) : (
+        <p id={boxesId} className="px-3 text-sm text-dim">
+          兩週內沒有活動
+        </p>
+      )}
     </section>
   )
 }

@@ -22,6 +22,7 @@ import {
 import { Status as SettingsStatus } from "@bindings/settings"
 
 import reminderDays from "@/test/reminderDays.json" with { type: "json" }
+import reminderPeriodDays from "@/test/reminderPeriodDays.json" with { type: "json" }
 
 import { methodById } from "./bindingIds"
 import { qrImage } from "./qrImage"
@@ -63,19 +64,17 @@ export function check(source: Partial<CheckResult> = {}): CheckResult {
     channel: Channel.ChannelWindows,
     times: ["00:00", "20:00"],
     counts: new Counts({ items: 21, events: 1 }),
-    preview: [
-      new PreviewEntry({ date: "2026-12-23", time: "00:00", kind: PreviewKind.PreviewTasks, names: ["每日任務", "每週 Boss", "公會水道"] }),
-      new PreviewEntry({ date: "2026-12-24", time: "20:00", kind: PreviewKind.PreviewNotices, names: ["週末加碼開始"] }),
-    ],
+    preview: [new PreviewEntry({ date: "2026-12-23", time: "00:00", kind: PreviewKind.PreviewTasks, names: ["每日任務", "每週 Boss", "公會水道"] })],
     events: [
       new ReminderEvent({
         name: "星期天楓之谷",
         time: "00:00",
         dates: [
-          new EventDate({ date: "2026-12-27", note: "咒文的痕跡強化費用 50% 折扣、發送挑戰者幸運箱 10 個（每個帳號 1 次）" }),
-          new EventDate({ date: "2027-01-03", note: "燃燒地圖最高第 15 階段" }),
+          new EventDate({ date: "2026-12-27", note: "咒文的痕跡強化費用 50% 折扣、發送挑戰者幸運箱 10 個（每個帳號 1 次）", lastDay: "2026-12-27" }),
+          new EventDate({ date: "2027-01-03", note: "燃燒地圖最高第 15 階段", lastDay: "2027-01-03" }),
         ],
       }),
+      new ReminderEvent({ name: "週末加碼", time: "20:00", dates: [new EventDate({ date: "2026-12-24", lastDay: "2026-12-26", until: "20:30" })] }),
     ],
     ...source,
   })
@@ -95,6 +94,14 @@ export const customList: Partial<State> = {
 }
 
 export function reminderDay(at: keyof typeof reminderDays, ticked: string[] = []): { now: Date; backend: Backend } {
+  return dayWith(at, reminderDays[at], ticked)
+}
+
+export function reminderPeriodDay(at: keyof typeof reminderPeriodDays): { now: Date; backend: Backend } {
+  return dayWith(at, reminderPeriodDays[at], [])
+}
+
+function dayWith(at: string, source: object, ticked: string[]): { now: Date; backend: Backend } {
   const day = at.slice(0, 10)
   const done = new Set(ticked)
   return {
@@ -105,7 +112,7 @@ export function reminderDay(at: keyof typeof reminderDays, ticked: string[] = []
         if (isDone) done.add(String(name))
         else done.delete(String(name))
       },
-      "reminders.Overview": () => overview({ check: CheckResult.createFrom({ ok: true, ...reminderDays[at] }) }),
+      "reminders.Overview": () => overview({ check: CheckResult.createFrom({ ok: true, ...source }) }),
     },
   }
 }

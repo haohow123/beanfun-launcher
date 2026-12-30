@@ -39,16 +39,14 @@ function goodCheck(source: Partial<CheckResult> = {}) {
     channel: Channel.ChannelDiscord,
     times: ["00:00", "20:00"],
     counts: new Counts({ items: 12, events: 2 }),
-    preview: [
-      new PreviewEntry({ date: day(0), time: "00:00", kind: PreviewKind.PreviewTasks, names: ["每日任務", "每週 Boss"] }),
-      new PreviewEntry({ date: day(1), time: "20:00", kind: PreviewKind.PreviewNotices, names: ["週末加碼開始"] }),
-    ],
+    preview: [new PreviewEntry({ date: day(0), time: "00:00", kind: PreviewKind.PreviewTasks, names: ["每日任務", "每週 Boss"] })],
     events: [
       new ReminderEvent({
         name: "Happy Day 加碼",
         time: "20:00",
-        dates: [new EventDate({ date: day(1), note: "加倍" })],
+        dates: [new EventDate({ date: day(1), note: "加倍", lastDay: day(1) })],
       }),
+      new ReminderEvent({ name: "週末加碼", time: "20:00", dates: [new EventDate({ date: day(1), lastDay: day(3), until: "20:30" })] }),
     ],
     ...source,
   })
@@ -286,7 +284,7 @@ describe("近期提醒只列內容，不寫清單和發送的狀態", () => {
     await user.click(await homeButton(/今天的待辦 0\/2/))
     const dialog = within(screen.getByRole("dialog", { name: "近期提醒" }))
 
-    expect(dialog.getByText("週末加碼開始")).toBeVisible()
+    expect(dialog.getByText("週末加碼")).toBeVisible()
     expect(dialog.queryByText(/排程|webhook|launcher|更新|清單|不提醒|通知/)).toBeNull()
   })
 })

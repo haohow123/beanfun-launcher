@@ -8,10 +8,10 @@ import reminderDays from "@/test/reminderDays.json" with { type: "json" }
 
 const TODAY = "2027-01-04"
 const task = new PreviewEntry({ date: TODAY, time: "00:00", kind: PreviewKind.PreviewTasks, names: ["週王"] })
-const notice = new PreviewEntry({ date: TODAY, time: "18:00", kind: PreviewKind.PreviewNotices, names: ["兔兔樂園開始"] })
+const started = new ReminderEvent({ name: "兔兔樂園", time: "18:00", dates: [new EventDate({ date: "2027-01-03", lastDay: "2027-01-05", until: "20:30" })] })
 
 function activity(name: string, date: string, note = "", time = "00:00") {
-  return new ReminderEvent({ name, time, dates: [new EventDate({ date, note })] })
+  return new ReminderEvent({ name, time, dates: [new EventDate({ date, note, lastDay: date })] })
 }
 
 async function cardText(at: string, check: Partial<CheckResult>, channel = Channel.ChannelWindows, ticks: Partial<State> = {}) {
@@ -44,7 +44,7 @@ describe("首頁卡片的五天標準答案", () => {
     [
       "2027-01-12 10:00",
       "今天 3 個活動、待辦 0/2",
-      ["貝蘿娜搶先擊破、幽靈衝擊波 最後一天", "動量通行證 第1波最後一天", "每日/怪公/Happy Day簽到・幸運箱/票卷商店方塊重置"],
+      ["貝蘿娜搶先擊破 最後一天", "幽靈衝擊波 最後一天", "動量通行證 第1波最後一天", "每日/怪公/Happy Day簽到・幸運箱/票卷商店方塊重置"],
     ],
   ])("%s", async (at, title, lines) => {
     const card = await cardText(at, CheckResult.createFrom(reminderDays[at]))
@@ -58,7 +58,7 @@ describe("首頁卡片的標題", () => {
   it.each<[string, Partial<CheckResult>, string, string[]]>([
     ["有活動，也有待辦", { events: [activity("羊群牧場", TODAY, "開始")], preview: [task] }, "今天 1 個活動、待辦 0/1", ["羊群牧場 開始", "週王"]],
     ["只有活動", { events: [activity("羊群牧場", TODAY, "開始", "18:00")], preview: [] }, "今天 1 個活動", ["18:00 羊群牧場 開始"]],
-    ["只有通知，也算一個活動", { events: [], preview: [notice] }, "今天 1 個活動", ["18:00 兔兔樂園開始"]],
+    ["進行中的也算一個活動", { events: [started], preview: [] }, "今天 1 個活動", ["兔兔樂園 進行中，到 1/05（二）20:30"]],
     ["只有待辦", { events: [], preview: [task] }, "今天的待辦 0/1", ["週王"]],
     ["都沒有", { events: [activity("羊群牧場", "2027-01-07")], preview: [] }, "今天沒有活動和待辦", ["1/07（四） 羊群牧場"]],
     ["近期沒有提醒", { events: [], preview: [] }, "近期沒有提醒", ["點開看怎麼新增"]],
@@ -110,7 +110,7 @@ describe("首頁卡片的進度", () => {
   it("有活動，待辦都做完了", async () => {
     const card = await ticked("2027-01-12 10:00", ["每日/怪公/Happy Day簽到", "幸運箱/票卷商店方塊重置"])
 
-    expect(card).toEqual({ title: "今天 3 個活動、待辦都完成了", lines: ["貝蘿娜搶先擊破、幽靈衝擊波 最後一天", "動量通行證 第1波最後一天"] })
+    expect(card).toEqual({ title: "今天 3 個活動、待辦都完成了", lines: ["貝蘿娜搶先擊破 最後一天", "幽靈衝擊波 最後一天", "動量通行證 第1波最後一天"] })
   })
 
   it("昨天勾的不算", async () => {

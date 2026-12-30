@@ -204,10 +204,12 @@ The layout follows #268 and #269, not the canvas linked in #144.
   It shows the same whether reminders are on or off; when nothing will be sent
   the bell is crossed out. The note about removed tasks is shown above it until
   知道了 is pressed and saved.
-- With a list, the card's title counts today's events and to-dos, each event on
-  its own and a notice as one event. Below it, one line each and cut off when
-  too long: up to three lines of today's events, today's to-dos, and, when there
-  is no event today, the next day within two weeks that has one.
+- With a list, the card's title counts today's events and to-dos. An event
+  counts when its box in 近期提醒 has a row for today, so one in progress counts
+  and the middle days of one longer than 7 days do not. Below it, one line each
+  and cut off when too long: up to three of today's rows (time, name, text),
+  today's to-dos, and, when no event has a row today, the next day within two
+  weeks that has one.
 - 近期提醒 has three parts, from top to bottom: 今天的待辦, 兩週內的活動 and 之後的待辦.
   It is one page that scrolls down and never sideways.
 - Each of today's to-dos has a checkbox, and the whole row ticks it. A ticked
@@ -227,19 +229,39 @@ The layout follows #268 and #269, not the canvas linked in #144.
   all are ticked. Its to-do line lists only the ones not ticked yet and is left
   out when none remain. A tick counts only when its date is the day on screen
   and its name is in today's list.
-- `events[].time` is when the message is sent, not when the event starts, so it
-  is never compared with the clock: an event today counts for the whole day.
-  When it starts is in `note`. A time other than 00:00 is shown before the name.
-- Events on the same day are sorted by `time`, then by their order in `events`.
-  Those with the same `time` and `note` share one line. The `notices` in
-  `preview` count as events without a note.
-- 兩週內的活動 covers today and the 13 days after it. 看全部 adds the later ones and
-  is there only when there are any; every visit starts at two weeks again.
-  Without any event or notice the whole part is left out.
+- The activities follow windows-discord-reminders#142 and must show the same
+  as the reminders web page. `src/test/reminderDays*.json` and
+  `reminderPeriodDays*.json` are copies of that repo's
+  `web/src/lib/fixtures/launcherDays*.json`: what the script gives the launcher
+  on a day, and the rows both sides must draw from it. Copy them again when the
+  module version changes.
+- One box per event, in the order of each box's first row (day, then time, then
+  the order in `events`). The name is written once, on the first row; each row
+  has its day on the left.
+- Each entry of `events[].dates` is one occurrence: `date` is its first day,
+  `lastDay` its last, `until` when it ends on the last day or empty. The script
+  also lists the occurrence that has started and not ended. Its rows:
+  - Starting today or later: a row on the first day with the time (00:00 is not
+    written) and the period, as `到 1/03（日）20:30`. Without a time the period is
+    written `開始，到 2/23（二）`. A single day has no period, or `到 20:30` with
+    `until`.
+  - Started, 7 days or shorter: a row on today, `進行中，到 1/03（日）20:30`. On
+    the last day it is `進行中，到今天 20:30`, or `今天最後一天` without `until`.
+  - Longer than 7 days (first to last day, both counted): no row in between, and
+    a row on the last day that is always listed: `最後一天`, or `最後一天，到 20:30`.
+  - The note follows the first row listed for that occurrence, after `；`.
+- Nothing is compared with the clock, only with the day: today's rows stay all
+  day, also after `time` or `until` has passed.
+- 兩週內的活動 covers today and the 13 days after it. A box with no row in that range
+  is left out. 看全部 shows every row and box and is there only when a row is
+  later than that; every visit starts at two weeks again. Without any event the
+  whole part is left out.
+- `preview` holds only to-dos. An old list's `kind: "notice"` items arrive in
+  `events`, so the launcher no longer reads notices from `preview`.
 - 之後的待辦 covers tomorrow to the seventh day. A to-do that is also there the day
   before is not listed again, and a day with nothing left is left out.
-- 近期沒有提醒 appears without a list, or when there is no to-do or notice in the 7
-  days and no event at all.
+- 近期沒有提醒 appears without a list, or when there is no to-do in the 7 days and
+  no event at all.
 - 近期提醒 shows only the events and to-dos, so that as many as possible fit
   in a small window. It has no text about which list is in use, how reminders
   are sent, a failed update, a refused file, a missing webhook or tasks from
