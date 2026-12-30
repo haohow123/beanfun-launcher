@@ -22,6 +22,7 @@ import {
 import { Status as SettingsStatus } from "@bindings/settings"
 
 import reminderDays from "@/test/reminderDays.json" with { type: "json" }
+import reminderJanuaryDays from "@/test/reminderJanuaryDays.json" with { type: "json" }
 import reminderPeriodDays from "@/test/reminderPeriodDays.json" with { type: "json" }
 
 import { methodById } from "./bindingIds"
@@ -93,21 +94,25 @@ export const customList: Partial<State> = {
   chosenOn: "2026-12-18",
 }
 
-export function reminderDay(at: keyof typeof reminderDays, ticked: string[] = []): { now: Date; backend: Backend } {
-  return dayWith(at, reminderDays[at], ticked)
+export function reminderDay(at: keyof typeof reminderDays, ticked: string[] = [], channel = Channel.ChannelOff): { now: Date; backend: Backend } {
+  return dayWith(at, reminderDays[at], ticked, channel)
+}
+
+export function reminderJanuaryDay(at: keyof typeof reminderJanuaryDays): { now: Date; backend: Backend } {
+  return dayWith(at, reminderJanuaryDays[at], [])
 }
 
 export function reminderPeriodDay(at: keyof typeof reminderPeriodDays): { now: Date; backend: Backend } {
   return dayWith(at, reminderPeriodDays[at], [])
 }
 
-function dayWith(at: string, source: object, ticked: string[]): { now: Date; backend: Backend } {
+function dayWith(at: string, source: object, ticked: string[], channel = Channel.ChannelOff): { now: Date; backend: Backend } {
   const day = at.slice(0, 10)
   const done = new Set(ticked)
   return {
     now: new Date(`${at.replace(" ", "T")}:00+08:00`),
     backend: {
-      "reminders.State": () => new State({ ...defaultList, updatedAt: `${day} 08:10`, doneOn: day, done: [...done] }),
+      "reminders.State": () => new State({ ...defaultList, updatedAt: `${day} 08:10`, channel, doneOn: day, done: [...done] }),
       "reminders.SetTaskDone": (_day, name, isDone) => {
         if (isDone) done.add(String(name))
         else done.delete(String(name))

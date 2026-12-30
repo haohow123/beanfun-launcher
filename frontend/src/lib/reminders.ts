@@ -189,87 +189,96 @@ export function laterTasks(check: CheckResult, today: string): TaskDay[] {
     .filter(({ names }) => names.length > 0)
 }
 
-export interface ActivityRow {
-  day: string
-  label: string
-  time: string
-  text: string
-}
-
-export interface ActivityBox {
-  name: string
-  rows: ActivityRow[]
-}
-
-const IN_PROGRESS_ROW_MAX_DAYS = 7
 const LAST_DAY_OFFSET = 13
 
-function joinText(separator: string, ...parts: string[]): string {
-  return parts.filter(Boolean).join(separator)
+function daysBetween(from: string, to: string): number {
+  return Math.round((parseDay(to).getTime() - parseDay(from).getTime()) / 86_400_000)
 }
 
-function occurrenceRows({ date, note, lastDay, until }: EventDate, eventTime: string, today: string): ActivityRow[] {
-  const time = eventTime === "00:00" ? "" : eventTime
-  const isLong = lastDay > addDays(date, IN_PROGRESS_ROW_MAX_DAYS - 1)
-  const untilText = until && `到 ${until}`
-  const periodText = lastDay === date ? untilText : `到 ${dayLabel(lastDay)}${until}`
-  const row = (day: string, text: string, shownTime = ""): ActivityRow => ({ day, label: dayName(day, today), time: shownTime, text })
-  const rows: ActivityRow[] = []
+const LISTED_DAYS_LEFT = 7
+const URGENT_DAYS_LEFT = 3
 
-  if (date >= today) rows.push(row(date, periodText && !time ? `開始，${periodText}` : periodText, time))
-  else if (!isLong && lastDay === today) rows.push(row(today, until ? `進行中，到今天 ${until}` : "今天最後一天"))
-  else if (!isLong) rows.push(row(today, `進行中，${periodText}`))
-  if (isLong) rows.push(row(lastDay, joinText("，", "最後一天", untilText)))
+export type OngoingTone = "info" | "warning" | "strong" | "dim"
 
-  return rows.map((shown, index) => (index === 0 ? { ...shown, text: joinText("；", shown.text, note) } : shown))
+export interface OngoingActivity {
+  name: string
+  left: string
+  tone: OngoingTone
+  period: string
+  note: string
+  lastDay: string
+  isListed: boolean
 }
 
-function firstRowOrder({ rows: [a] }: ActivityBox, { rows: [b] }: ActivityBox): number {
-  return `${a?.day} ${a?.time}`.localeCompare(`${b?.day} ${b?.time}`)
+export interface UpcomingActivity {
+  name: string
+  text: string
+  note: string
 }
 
-export function activityBoxes(check: CheckResult, today: string): { within: ActivityBox[]; all: ActivityBox[]; hasBeyond: boolean } {
+export interface UpcomingDay {
+  day: string
+  label: string
+  activities: UpcomingActivity[]
+}
+
+function periodEnd(lastDay: string, until: string, from: string): string {
+  if (lastDay === from) return until && `到 ${until}`
+  return `到 ${dayLabel(lastDay)}${until}`
+}
+
+function ongoingActivity(name: string, { date, note, lastDay, until }: EventDate, today: string): OngoingActivity {
+  const daysLeft = daysBetween(today, lastDay)
+  const base = { name, period: periodEnd(lastDay, until, today), note, lastDay }
+  if (date === today) return { ...base, left: "今天開始", tone: "info", isListed: true }
+  if (daysLeft === 0) return { ...base, left: "今天結束", tone: "warning", isListed: true }
+  if (daysLeft === 1) return { ...base, left: "明天結束", tone: "warning", isListed: true }
+  const left = `剩 ${daysLeft} 天`
+  if (daysLeft <= URGENT_DAYS_LEFT) return { ...base, left, tone: "warning", isListed: true }
+  if (daysLeft <= LISTED_DAYS_LEFT) return { ...base, left, tone: "strong", isListed: true }
+  return { ...base, left, tone: "dim", isListed: false }
+}
+
+function upcomingText(time: string, { date, lastDay, until }: EventDate): string {
+  const start = time === "00:00" ? "開始" : `${time} 開始`
+  if (lastDay === date && !until) return time === "00:00" ? "" : start
+  return `${start}，${periodEnd(lastDay, until, date)}`
+}
+
+export interface Activities {
+  ongoing: OngoingActivity[]
+  soonestEnd: string
+  within: UpcomingDay[]
+  beyond: UpcomingDay[]
+}
+
+export function activities(check: CheckResult, today: string): Activities {
   const lastShownDay = addDays(today, LAST_DAY_OFFSET)
-  const isWithin = ({ day }: ActivityRow) => day <= lastShownDay
-  const hasRows = ({ rows }: ActivityBox) => rows.length > 0
-  const all = check.events
-    .map(({ name, time, dates }) => ({ name, rows: dates.filter(({ lastDay }) => lastDay >= today).flatMap((date) => occurrenceRows(date, time, today)) }))
-    .filter(hasRows)
-    .toSorted(firstRowOrder)
-  return {
-    within: all.map(({ name, rows }) => ({ name, rows: rows.filter(isWithin) })).filter(hasRows),
-    all,
-    hasBeyond: all.some(({ rows }) => !rows.every(isWithin)),
+  const ongoing: OngoingActivity[] = []
+  const upcoming: { day: string; time: string; activity: UpcomingActivity }[] = []
+  for (const { name, time, dates } of check.events) {
+    for (const occurrence of dates) {
+      const { date, note, lastDay, until } = occurrence
+      if (lastDay < today) continue
+      const isSingleDay = lastDay === date && !until
+      const startsLaterToday = date === today && (isSingleDay || time !== "00:00")
+      if (date > today || startsLaterToday) upcoming.push({ day: date, time, activity: { name, text: upcomingText(time, occurrence), note } })
+      else ongoing.push(ongoingActivity(name, occurrence, today))
+    }
   }
-}
-
-const CARD_ACTIVITY_LINES = 3
-
-function cardTitle(activityCount: number, progress: TaskProgress): string {
-  const hasTasks = progress.tasks.length > 0
-  const tasksText = progress.left.length > 0 ? `待辦 ${progressText(progress)}` : "待辦都完成了"
-  if (activityCount > 0) return `今天 ${activityCount} 個活動${hasTasks ? `、${tasksText}` : ""}`
-  return hasTasks ? `今天的${tasksText}` : "今天沒有活動和待辦"
-}
-
-function nextActivityLine(boxes: ActivityBox[], today: string): string[] {
-  const later = boxes.flatMap(({ name, rows }) => rows.filter(({ day }) => day > today).map((row) => ({ name, ...row })))
-  const next = later.toSorted((a, b) => a.day.localeCompare(b.day))[0]
-  if (!next) return []
-  return [`${next.label} ${joinText("、", ...later.filter(({ day }) => day === next.day).map(({ name }) => name))}`]
-}
-
-export function cardSummary(check: CheckResult, ticks: Pick<State, "doneOn" | "done"> | undefined, today: string): { title: string; lines: string[] } {
-  if (hasNothingUpcoming(check)) return { title: NOTHING_UPCOMING_TEXT, lines: ["點開看怎麼新增"] }
-  const progress = taskProgress(check, ticks, today)
-  const { within } = activityBoxes(check, today)
-  const todayLines = within.flatMap(({ name, rows }) => rows.filter(({ day }) => day === today).map(({ time, text }) => joinText(" ", time, name, text)))
+  const byEnd = (a: OngoingActivity, b: OngoingActivity) => Number(b.isListed) - Number(a.isListed) || a.lastDay.localeCompare(b.lastDay)
+  const days = [...new Set(upcoming.map(({ day }) => day))].toSorted().map((day) => ({
+    day,
+    label: dayName(day, today),
+    activities: upcoming
+      .filter((entry) => entry.day === day)
+      .toSorted((a, b) => a.time.localeCompare(b.time))
+      .map(({ activity }) => activity),
+  }))
   return {
-    title: cardTitle(todayLines.length, progress),
-    lines: [
-      ...todayLines.slice(0, CARD_ACTIVITY_LINES),
-      ...(progress.left.length > 0 ? [progress.left.join("・")] : []),
-      ...(todayLines.length > 0 ? [] : nextActivityLine(within, today)),
-    ],
+    ongoing: ongoing.toSorted(byEnd),
+    soonestEnd: ongoing.map(({ lastDay }) => lastDay).toSorted()[0] ?? "",
+    within: days.filter(({ day }) => day <= lastShownDay),
+    beyond: days.filter(({ day }) => day > lastShownDay),
   }
 }
