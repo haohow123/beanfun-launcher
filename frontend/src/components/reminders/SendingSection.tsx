@@ -64,7 +64,7 @@ function DiscordFields({ form, onSubmit }: { form: DiscordForm; onSubmit: () => 
     if (isDirty && !save.isPending) onSubmit()
   }
 
-  if (saved.isPending) return <p className="text-xs text-muted-foreground">讀取 Discord 設定中…</p>
+  if (saved.isPending && saved.errorUpdateCount === 0) return <p className="text-xs text-muted-foreground">讀取 Discord 設定中…</p>
   if (!saved.data) {
     return <LoadError size="sm" subject="Discord 設定" error={saved.error} onRetry={() => void saved.refetch()} isRetrying={saved.isFetching} />
   }

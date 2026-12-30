@@ -119,11 +119,9 @@ export function LoginGroup({ login, logoutPending, onLogout, renderCard }: Login
   }
 
   function renderBody() {
-    if (accounts.isPending) {
-      return <p className="text-sm text-muted-foreground">載入帳號中…</p>
-    }
-    if (accounts.isLoadingError) {
-      return <LoadError subject="遊戲帳號" error={accounts.error} onRetry={retry} />
+    if (accounts.data === undefined) {
+      if (accounts.errorUpdateCount === 0) return <p className="text-sm text-muted-foreground">載入帳號中…</p>
+      return <LoadError subject="遊戲帳號" error={accounts.error} onRetry={retry} isRetrying={accounts.isFetching} />
     }
     if (accounts.data.length === 0) {
       return (

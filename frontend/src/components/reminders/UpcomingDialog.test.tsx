@@ -53,6 +53,19 @@ afterEach(() => {
 })
 
 describe("近期提醒", () => {
+  it("讀不到之後按重試，讀取期間錯誤那一塊留著", async () => {
+    const user = await openWith({})
+    vi.mocked(RemindersService.Overview).mockRejectedValue(new Error("boom"))
+    await queryClient.resetQueries()
+    await screen.findByText(/讀不到提醒設定：/)
+
+    vi.mocked(RemindersService.Overview).mockReturnValue(new Promise(() => undefined) as never)
+    await user.click(screen.getByRole("button", { name: "重試" }))
+
+    expect(await screen.findByRole("button", { name: "重試中…" })).toBeDisabled()
+    expect(screen.queryByText("讀取提醒設定中…")).toBeNull()
+  })
+
   it("由上到下是今天的待辦、兩週內的活動、之後的待辦", async () => {
     await openWith(reminderDays["2026-12-30 10:00"])
 

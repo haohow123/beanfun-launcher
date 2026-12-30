@@ -38,10 +38,14 @@ login page with no hint: there is nothing older to protect. The exception
 is after a QR login is approved: the page is waiting for the reloaded list,
 so a failed reload shows `讀不到登入狀態` with 重試 where 登入成功,載入中… was.
 
-The login-list error page stays on screen while its retry runs, with
-`重新讀取登入狀態中…` and a disabled 重試中… button. A query with no data goes
-back to pending when it is read again, so the route keys on "a read has
-failed before", not on the current error.
+An error block stays on screen while its retry runs, with
+`重新讀取<what>中…` and a disabled 重試中… button, so nothing disappears and
+comes back (design-language: 畫面不要自己變). A query with no data goes
+back to pending when it is read again, so each place keys on "a read has
+failed before" (`errorUpdateCount`), not on the current error. This holds
+for the login list, a login's game accounts, the reminder settings on the
+settings page and in 近期提醒, and the saved Discord settings. The home
+reminder card keeps its download failure text while 重試 downloads again.
 
 The game path placeholder is empty whenever no game path has loaded,
 including while the first read or a retry is running.
