@@ -81,7 +81,7 @@ Use `task` (go-task) as the canonical entry point — it wraps `wails3` with thi
 - UI limits a design works within:
     - The window is fixed at 480×640 and cannot be resized. There is no URL or history; the page shown depends on state in `frontend/src/App.tsx`.
     - Pages live in `frontend/src/pages`, components in `frontend/src/components`.
-    - `docs/ui-mockups.md` records earlier UI decisions. A proposal that contradicts one says so; it does not silently override it.
+    - `docs/ui-mockups.md` records earlier UI decisions, by pass, so an older pass can state a size or style a later one replaced; the reminder screens' decisions are in `docs/reminders.md` § Screens. A proposal that contradicts one says so; it does not silently override it.
     - Content on the banner image uses `scheme-dark` and re-specifies `color`; anything that blends into the page stays outside it.
 - Browser target: the latest Evergreen WebView2 (part of Windows 11; when it is missing the launcher says where to get it). Use Chromium features without fallbacks for older Chromium, Firefox or Safari. `task dev` on macOS runs WKWebView (Safari's engine), which lacks some of them, so check Chromium-only UI on Windows.
 - This project tracks the latest Wails. Before starting a task, check for an open `升級 Wails 到 …` issue (`gh issue list --search 'in:title "升級 Wails 到"'`) and mention it to me if one exists. `.github/workflows/wails-version-watch.yml` opens or updates that issue every Monday. Bump the Go module, `@wailsio/runtime` and the `wails3` CLI in `.github/workflows/release.yml` together, to the same version. If the new Wails raises the `go` directive, check that the golangci-lint pinned in `.github/workflows/ci.yml` was built with at least that Go.
