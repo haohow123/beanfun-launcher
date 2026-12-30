@@ -188,13 +188,14 @@ browser does not run as administrator. The address is a constant.
 
 ## Screens
 
-The layout follows #268 and #269, not the canvas linked in #144.
+The layout follows #268 and #269, not the canvas linked in #144. The activity
+parts of 近期提醒 and the home card with a list follow #281 and #282 instead.
 
 - The home card shows one state, the first that applies:
 
   | State | Card |
   |---|---|
-  | There is a list | Today's events and to-dos, or what comes next. A failed update, a refused new file and tasks from elsewhere change nothing here. |
+  | There is a list | Today's to-dos, and that opening it shows the activities. A failed update, a refused new file and tasks from elsewhere change nothing here. |
   | The user's own list is gone | A warning, with 重新選擇 |
   | No list, and the chosen file was refused | How many problems it has, with 設定 |
   | The default list is chosen but not there yet | 還沒下載到清單 and the reason, with 重試 |
@@ -204,11 +205,20 @@ The layout follows #268 and #269, not the canvas linked in #144.
   It shows the same whether reminders are on or off; when nothing will be sent
   the bell is crossed out. The note about removed tasks is shown above it until
   知道了 is pressed and saved.
-- With a list, the card's title counts today's events and to-dos, by the
-  card's own rows (see "The home card's rows" below; #281 left the card as it
-  was). Below the title, one line each and cut off when too long: up to three
-  of today's rows (time, name, text), today's to-dos, and, when no event has a
-  row today, the next day within two weeks that has one.
+- With a list the card is about today's to-dos only and never names an
+  activity: it reminds that to-dos are left and says that opening it shows the
+  activities. It is always two lines, so its height never changes, also not
+  when 讀取中… becomes the content:
+
+  | Today | First line |
+  |---|---|
+  | To-dos left | 今天的待辦 3/7 in bold, then on the same line the ones not ticked, joined by `・`, normal colour and weight, cut off when too long. The title is never cut. |
+  | All ticked | 今天的待辦都完成了 |
+  | No to-do | 今天沒有待辦 |
+
+  The second line is always 看進行中和接下來的活動, small and dim. A tick counts
+  only when its date is the day on screen and its name is in today's list.
+  When the list has nothing at all the card says 近期沒有提醒 and 點開看怎麼新增.
 - 近期提醒 has four parts, from top to bottom: 今天的待辦, 進行中的活動, 接下來兩週 and
   之後的待辦. It is one page that scrolls down and never sideways.
 - Each of today's to-dos has a checkbox, and the whole row ticks it. A ticked
@@ -223,11 +233,6 @@ The layout follows #268 and #269, not the canvas linked in #144.
   under the heading. It stays until a tick clicked after the failure is saved;
   one that was already clicked when it failed does not remove it. Opening
   近期提醒 again starts without it.
-- With to-dos today, the card's title says the progress instead of the count:
-  今天 1 個活動、待辦 5/11, or 今天的待辦 5/11 without an event, and 待辦都完成了 when
-  all are ticked. Its to-do line lists only the ones not ticked yet and is left
-  out when none remain. A tick counts only when its date is the day on screen
-  and its name is in today's list.
 - The activities follow #281, whose rules are shared with the reminders web
   page (windows-discord-reminders#152): both must show the same. The examples
   in #281 are tests in `src/lib/activities.test.ts`, run on
@@ -278,19 +283,11 @@ The layout follows #268 and #269, not the canvas linked in #144.
 - The scrollbar of the real window takes 15px once the page scrolls, so the
   content is 433px wide, not 448px. The two January screen tests take that
   width away, because the test browser hides scrollbars.
-- The home card's rows. The card still follows windows-discord-reminders#142.
-  `src/test/reminderDays*.json` and `reminderPeriodDays*.json` are copies of
-  that repo's `web/src/lib/fixtures/launcherDays*.json`. An occurrence has
-  these rows, and it counts for today when one of them is today's:
-  - Starting today or later: a row on the first day with the time (00:00 is not
-    written) and the period, as `到 1/03（日）20:30`. Without a time the period is
-    written `開始，到 2/23（二）`. A single day has no period, or `到 20:30` with
-    `until`.
-  - Started, 7 days or shorter: a row on today, `進行中，到 1/03（日）20:30`. On
-    the last day it is `進行中，到今天 20:30`, or `今天最後一天` without `until`.
-  - Longer than 7 days (first to last day, both counted): no row in between, and
-    a row on the last day: `最後一天`, or `最後一天，到 20:30`.
-  - The note follows the first row listed for that occurrence, after `；`.
+- `src/test/reminderDays*.json` and `reminderPeriodDays*.json` are copies of
+  windows-discord-reminders' `web/src/lib/fixtures/launcherDays*.json`
+  (windows-discord-reminders#142). The launcher compares only their to-dos
+  with its own; the activity rows in the answers belong to the layout before
+  #281 and are not read.
 - `preview` holds only to-dos. An old list's `kind: "notice"` items arrive in
   `events`, so the launcher no longer reads notices from `preview`.
 - 之後的待辦 covers tomorrow to the seventh day. A to-do that is also there the day

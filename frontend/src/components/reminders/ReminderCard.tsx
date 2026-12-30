@@ -6,7 +6,19 @@ import { ReminderNotice } from "@/components/reminders/ReminderNotice"
 import { keepFocusAfterRender, REMINDER_CARD_ID, useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { Button } from "@/components/ui/button"
 import { friendlyError, isNoDesktopUser } from "@/lib/errors"
-import { cardSummary, dayOf, isFileMissing, isSending, MISSING_FILE_TEXT, NOT_DOWNLOADED_TEXT, usesDefaultList } from "@/lib/reminders"
+import {
+  dayOf,
+  hasNothingUpcoming,
+  isFileMissing,
+  isSending,
+  MISSING_FILE_TEXT,
+  NOT_DOWNLOADED_TEXT,
+  NOTHING_UPCOMING_TEXT,
+  progressText,
+  taskProgress,
+  type TaskProgress,
+  usesDefaultList,
+} from "@/lib/reminders"
 import { cn } from "@/lib/utils"
 import {
   useDefaultListMutation,
@@ -20,12 +32,13 @@ const NAME = "活動與提醒"
 
 interface RowProps {
   title: string
+  rest?: string
   detail?: string
   off?: boolean
   className?: string
 }
 
-function CardRow({ title, detail, off = false, className }: RowProps) {
+function CardRow({ title, rest, detail, off = false, className }: RowProps) {
   const { openUpcoming } = useReminderDialogs()
   return (
     <button
@@ -39,8 +52,11 @@ function CardRow({ title, detail, off = false, className }: RowProps) {
     >
       {off ? <BellOff className="size-4 shrink-0 text-dim" /> : <Bell className="size-4 shrink-0" />}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-sm font-semibold">{title}</span>
-        {detail && <span className="overflow-hidden text-xs/4.5 text-ellipsis whitespace-pre text-muted-foreground">{detail}</span>}
+        <span className="flex min-w-0 items-baseline gap-2 text-sm">
+          <span className="shrink-0 font-semibold">{title}</span>
+          {rest && <span className="truncate">{rest}</span>}
+        </span>
+        {detail && <span className="truncate text-xs/4.5 text-dim">{detail}</span>}
         {off && <span className="sr-only">目前不會發提醒</span>}
       </span>
       <ChevronRight className="size-4 shrink-0 text-dim" />
@@ -157,6 +173,12 @@ function loadFailureText(error: unknown): string {
   return "讀不到提醒設定，點開可以重試。"
 }
 
+function tasksTitle(progress: TaskProgress): string {
+  if (progress.tasks.length === 0) return "今天沒有待辦"
+  if (progress.left.length === 0) return "今天的待辦都完成了"
+  return `今天的待辦 ${progressText(progress)}`
+}
+
 function ConfiguredCard({ state }: { state: State }) {
   const overview = useRemindersOverviewQuery()
   if (!overview.data) {
@@ -165,8 +187,10 @@ function ConfiguredCard({ state }: { state: State }) {
   }
   const { check } = overview.data
   if (!check.ok) return <ProblemCard>清單有問題，提醒不會發送。點開後到設定看是哪裡。</ProblemCard>
-  const { title, lines } = cardSummary(check, state, dayOf(overview.dataUpdatedAt))
-  return <CardRow className="panel" off={!isSending(state)} title={title} detail={lines.join("\n")} />
+  const off = !isSending(state)
+  if (hasNothingUpcoming(check)) return <CardRow className="panel" off={off} title={NOTHING_UPCOMING_TEXT} detail="點開看怎麼新增" />
+  const progress = taskProgress(check, state, dayOf(overview.dataUpdatedAt))
+  return <CardRow className="panel" off={off} title={tasksTitle(progress)} rest={progress.left.join("・")} detail="看進行中和接下來的活動" />
 }
 
 function TasksRemovedNote({ count }: { count: number }) {
