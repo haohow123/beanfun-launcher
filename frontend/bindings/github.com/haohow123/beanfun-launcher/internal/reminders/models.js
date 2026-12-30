@@ -286,6 +286,20 @@ export class EventDate {
              */
             this["note"] = "";
         }
+        if (!("lastDay" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["lastDay"] = "";
+        }
+        if (!("until" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["until"] = "";
+        }
 
         Object.assign(this, $$source);
     }
@@ -424,7 +438,6 @@ export const PreviewKind = {
     $zero: "",
 
     PreviewTasks: "tasks",
-    PreviewNotices: "notices",
 };
 
 export class State {

@@ -37,10 +37,7 @@ const (
 
 type PreviewKind string
 
-const (
-	PreviewTasks   PreviewKind = "tasks"
-	PreviewNotices PreviewKind = "notices"
-)
+const PreviewTasks PreviewKind = "tasks"
 
 type PreviewEntry struct {
 	Date  string      `json:"date"`
@@ -50,8 +47,10 @@ type PreviewEntry struct {
 }
 
 type EventDate struct {
-	Date string `json:"date"`
-	Note string `json:"note"`
+	Date    string `json:"date"`
+	Note    string `json:"note"`
+	LastDay string `json:"lastDay"`
+	Until   string `json:"until"`
 }
 
 type Event struct {

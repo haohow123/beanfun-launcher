@@ -2,7 +2,7 @@ import { type Page } from "@playwright/test"
 
 import { Channel, Chosen, Discord, ListKind, State, TaskOwner, Tasks, TestResult } from "@bindings/reminders"
 
-import { check, customList, defaultList, failWith, overview, reminderDay } from "./fakeBackend"
+import { check, customList, defaultList, failWith, overview, reminderDay, reminderPeriodDay } from "./fakeBackend"
 import { expect, test } from "./launcher"
 
 const OFFLINE = "reminders: could not download the preset: timeout"
@@ -44,7 +44,7 @@ function widthOutsideTheWindow(page: Page) {
   })
 }
 
-test("近期提醒先看到今天的待辦，兩個星期天都在兩週內，看全部才有更遠的", async ({ launcher, page }) => {
+test("近期提醒先看到今天的待辦，星期天楓之谷一格裡有兩個星期天，看全部才有更遠的", async ({ launcher, page }) => {
   await launcher.open(reminderDay("2026-12-30 10:00"))
   const dialog = await openUpcoming(page)
   await expect(dialog.getByRole("region", { name: /^今天的待辦/ }).getByRole("checkbox")).toHaveCount(11)
@@ -52,7 +52,8 @@ test("近期提醒先看到今天的待辦，兩個星期天都在兩週內，�
   await launcher.shot("提醒-近期提醒1230")
 
   const secondSunday = dialog.getByText("1/10（日）")
-  await expect(dialog.getByText("星期天楓之谷")).toHaveCount(2)
+  await expect(dialog.getByText("星期天楓之谷")).toHaveCount(1)
+  await expect(dialog.locator("dl").filter({ hasText: "星期天楓之谷" }).getByRole("term")).toHaveText(["1/03（日）", "1/10（日）"])
   await secondSunday.evaluate((label) => label.scrollIntoView({ block: "center" }))
   await expect(secondSunday).toBeInViewport()
   await launcher.shot("提醒-近期提醒1230第二個星期天")
@@ -113,6 +114,36 @@ test("勾選存不進去時還原那一項，標題下面寫原因", async ({ la
   await expect(dialog.getByRole("checkbox", { name: "師徒商店" })).not.toBeChecked()
   await expect(dialog.getByRole("heading", { name: "今天的待辦 5/11" })).toBeVisible()
   await launcher.shot("提醒-近期提醒勾選存不進去")
+})
+
+test("週六兔兔樂園進行中：首頁算一個活動，近期提醒列在今天，下一次在同一格", async ({ launcher, page }) => {
+  await launcher.open(reminderPeriodDay("2027-01-02 10:00"))
+  await expect(page.getByText("今天 1 個活動、待辦 0/2")).toBeVisible()
+  await expect(page.getByText("兔兔樂園 進行中，到 1/03（日）20:30")).toBeVisible()
+  await launcher.shot("提醒-首頁0102兔兔樂園進行中")
+
+  const dialog = await openUpcoming(page)
+  const rabbit = dialog.locator("dl").filter({ hasText: "兔兔樂園" })
+  await expect(rabbit.getByRole("definition")).toHaveText(["兔兔樂園進行中，到 1/03（日）20:30", "18:00到 1/17（日）20:30"])
+  await expect(rabbit.getByRole("term")).toHaveText(["今天", "1/15（五）"])
+  await expect(dialog.getByText("4/06（二）")).toBeHidden()
+  expect(await widthOutsideTheWindow(page)).toBe(0)
+  await launcher.shot("提醒-近期提醒0102兔兔樂園進行中")
+
+  await dialog.getByRole("button", { name: "看全部" }).click()
+  await expect(dialog.getByText("4/06（二）")).toBeVisible()
+  await expect(dialog.getByText("最後一天；挑戰者硬幣/幸運票券花完、階級獎勵領完")).toBeVisible()
+  expect(await widthOutsideTheWindow(page)).toBe(0)
+  await page.setViewportSize({ width: 480, height: 1240 })
+  await launcher.shot("提醒-近期提醒0102看全部")
+})
+
+test("週日 21:00 兔兔樂園結束後，今天那列還在", async ({ launcher, page }) => {
+  await launcher.open(reminderPeriodDay("2027-01-03 21:00"))
+  await expect(page.getByText("今天 2 個活動、待辦 0/3")).toBeVisible()
+  const dialog = await openUpcoming(page)
+  await expect(dialog.getByText("進行中，到今天 20:30")).toBeVisible()
+  await launcher.shot("提醒-近期提醒0103兔兔樂園最後一天")
 })
 
 test("首頁一行一件事：1/12 有三個活動和兩個待辦", async ({ launcher, page }) => {

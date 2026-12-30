@@ -1,4 +1,4 @@
-import { Channel, ListKind, PreviewKind, State, type CheckResult, type Overview, type TestResult } from "@bindings/reminders"
+import { Channel, ListKind, PreviewKind, State, type CheckResult, type EventDate, type Overview, type TestResult } from "@bindings/reminders"
 
 import { friendlyError } from "@/lib/errors"
 import { type SectionValue, warning } from "@/lib/sectionValue"
@@ -189,63 +189,57 @@ export function laterTasks(check: CheckResult, today: string): TaskDay[] {
     .filter(({ names }) => names.length > 0)
 }
 
-interface Activity {
-  day: string
-  time: string
-  name: string
-  note: string
-}
-
-function noticeActivities(check: CheckResult): Activity[] {
-  return check.preview
-    .filter((entry) => entry.kind === PreviewKind.PreviewNotices)
-    .flatMap((entry) => entry.names.map((name) => ({ day: entry.date, time: entry.time, name, note: "" })))
-}
-
-function activitiesFrom(check: CheckResult, today: string): Activity[] {
-  const events = check.events.flatMap(({ name, time, dates }) => dates.map(({ date, note }) => ({ day: date, time, name, note })))
-  return [...events, ...noticeActivities(check)].filter(({ day }) => day >= today).toSorted((a, b) => `${a.day} ${a.time}`.localeCompare(`${b.day} ${b.time}`))
-}
-
-function joinNames(activities: Activity[]): string {
-  return activities.map(({ name }) => name).join("、")
-}
-
-export interface ActivityLine {
-  time: string
-  names: string
-  note: string
-}
-
-function mergeLines(activities: Activity[]): ActivityLine[] {
-  return [...Map.groupBy(activities, ({ time, note }) => `${time} ${note}`).values()].flatMap((group) =>
-    group.slice(0, 1).map(({ time, note }) => ({ time: time === "00:00" ? "" : time, names: joinNames(group), note })),
-  )
-}
-
-export interface ActivityDay {
+export interface ActivityRow {
   day: string
   label: string
-  isToday: boolean
-  lines: ActivityLine[]
+  time: string
+  text: string
 }
 
+export interface ActivityBox {
+  name: string
+  rows: ActivityRow[]
+}
+
+const IN_PROGRESS_ROW_MAX_DAYS = 7
 const LAST_DAY_OFFSET = 13
 
-function isWithinTwoWeeks(day: string, today: string): boolean {
-  return day <= addDays(today, LAST_DAY_OFFSET)
+function joinText(separator: string, ...parts: string[]): string {
+  return parts.filter(Boolean).join(separator)
 }
 
-export function activityDays(check: CheckResult, today: string): { within: ActivityDay[]; beyond: ActivityDay[] } {
-  const days = [...Map.groupBy(activitiesFrom(check, today), ({ day }) => day)].map(([day, activities]) => ({
-    day,
-    label: dayName(day, today),
-    isToday: day === today,
-    lines: mergeLines(activities),
-  }))
+function occurrenceRows({ date, note, lastDay, until }: EventDate, eventTime: string, today: string): ActivityRow[] {
+  const time = eventTime === "00:00" ? "" : eventTime
+  const isLong = lastDay > addDays(date, IN_PROGRESS_ROW_MAX_DAYS - 1)
+  const untilText = until && `到 ${until}`
+  const periodText = lastDay === date ? untilText : `到 ${dayLabel(lastDay)}${until}`
+  const row = (day: string, text: string, shownTime = ""): ActivityRow => ({ day, label: dayName(day, today), time: shownTime, text })
+  const rows: ActivityRow[] = []
+
+  if (date >= today) rows.push(row(date, periodText && !time ? `開始，${periodText}` : periodText, time))
+  else if (!isLong && lastDay === today) rows.push(row(today, until ? `進行中，到今天 ${until}` : "今天最後一天"))
+  else if (!isLong) rows.push(row(today, `進行中，${periodText}`))
+  if (isLong) rows.push(row(lastDay, joinText("，", "最後一天", untilText)))
+
+  return rows.map((shown, index) => (index === 0 ? { ...shown, text: joinText("；", shown.text, note) } : shown))
+}
+
+function firstRowOrder({ rows: [a] }: ActivityBox, { rows: [b] }: ActivityBox): number {
+  return `${a?.day} ${a?.time}`.localeCompare(`${b?.day} ${b?.time}`)
+}
+
+export function activityBoxes(check: CheckResult, today: string): { within: ActivityBox[]; all: ActivityBox[]; hasBeyond: boolean } {
+  const lastShownDay = addDays(today, LAST_DAY_OFFSET)
+  const isWithin = ({ day }: ActivityRow) => day <= lastShownDay
+  const hasRows = ({ rows }: ActivityBox) => rows.length > 0
+  const all = check.events
+    .map(({ name, time, dates }) => ({ name, rows: dates.filter(({ lastDay }) => lastDay >= today).flatMap((date) => occurrenceRows(date, time, today)) }))
+    .filter(hasRows)
+    .toSorted(firstRowOrder)
   return {
-    within: days.filter(({ day }) => isWithinTwoWeeks(day, today)),
-    beyond: days.filter(({ day }) => !isWithinTwoWeeks(day, today)),
+    within: all.map(({ name, rows }) => ({ name, rows: rows.filter(isWithin) })).filter(hasRows),
+    all,
+    hasBeyond: all.some(({ rows }) => !rows.every(isWithin)),
   }
 }
 
@@ -258,22 +252,24 @@ function cardTitle(activityCount: number, progress: TaskProgress): string {
   return hasTasks ? `今天的${tasksText}` : "今天沒有活動和待辦"
 }
 
-function nextActivityLine(activities: Activity[], today: string): string[] {
-  const next = activities[0]
-  if (!next || next.day === today || !isWithinTwoWeeks(next.day, today)) return []
-  return [`${dayName(next.day, today)} ${joinNames(activities.filter(({ day }) => day === next.day))}`]
+function nextActivityLine(boxes: ActivityBox[], today: string): string[] {
+  const later = boxes.flatMap(({ name, rows }) => rows.filter(({ day }) => day > today).map((row) => ({ name, ...row })))
+  const next = later.toSorted((a, b) => a.day.localeCompare(b.day))[0]
+  if (!next) return []
+  return [`${next.label} ${joinText("、", ...later.filter(({ day }) => day === next.day).map(({ name }) => name))}`]
 }
 
 export function cardSummary(check: CheckResult, ticks: Pick<State, "doneOn" | "done"> | undefined, today: string): { title: string; lines: string[] } {
   if (hasNothingUpcoming(check)) return { title: NOTHING_UPCOMING_TEXT, lines: ["點開看怎麼新增"] }
   const progress = taskProgress(check, ticks, today)
-  const activities = activitiesFrom(check, today)
-  const activitiesToday = activities.filter(({ day }) => day === today)
-  const activityLines = mergeLines(activitiesToday)
-    .slice(0, CARD_ACTIVITY_LINES)
-    .map(({ time, names, note }) => [time, names, note].filter(Boolean).join(" "))
+  const { within } = activityBoxes(check, today)
+  const todayLines = within.flatMap(({ name, rows }) => rows.filter(({ day }) => day === today).map(({ time, text }) => joinText(" ", time, name, text)))
   return {
-    title: cardTitle(activitiesToday.length, progress),
-    lines: [...activityLines, ...(progress.left.length > 0 ? [progress.left.join("・")] : []), ...nextActivityLine(activities, today)],
+    title: cardTitle(todayLines.length, progress),
+    lines: [
+      ...todayLines.slice(0, CARD_ACTIVITY_LINES),
+      ...(progress.left.length > 0 ? [progress.left.join("・")] : []),
+      ...(todayLines.length > 0 ? [] : nextActivityLine(within, today)),
+    ],
   }
 }

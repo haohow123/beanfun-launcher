@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { Channel, CheckResult, Counts, Event, EventDate, ListKind, PreviewEntry, PreviewKind, State, TestResult } from "@bindings/reminders"
 import {
-  activityDays,
+  activityBoxes,
   cardSummary,
   dayLabel,
   dayOf,
@@ -17,6 +17,9 @@ import {
   withTaskDone,
 } from "@/lib/reminders"
 import reminderDays from "@/test/reminderDays.json" with { type: "json" }
+import reminderDaysAnswers from "@/test/reminderDaysAnswers.json" with { type: "json" }
+import reminderPeriodDays from "@/test/reminderPeriodDays.json" with { type: "json" }
+import reminderPeriodDaysAnswers from "@/test/reminderPeriodDaysAnswers.json" with { type: "json" }
 
 const today = "2026-12-14"
 
@@ -24,16 +27,20 @@ function tasks(date: string, ...names: string[]) {
   return new PreviewEntry({ date, time: "00:00", kind: PreviewKind.PreviewTasks, names })
 }
 
-function notices(date: string, time: string, ...names: string[]) {
-  return new PreviewEntry({ date, time, kind: PreviewKind.PreviewNotices, names })
+function period(name: string, time: string, date: string, lastDay: string, until = "", note = "") {
+  return new Event({ name, time, dates: [new EventDate({ date, note, lastDay, until })] })
 }
 
 function event(name: string, time: string, ...dates: string[]) {
-  return new Event({ name, time, dates: dates.map((date) => new EventDate({ date, note: "" })) })
+  return new Event({ name, time, dates: dates.map((date) => new EventDate({ date, note: "", lastDay: date })) })
 }
 
 function noted(name: string, date: string, note: string, time = "00:00") {
-  return new Event({ name, time, dates: [new EventDate({ date, note })] })
+  return period(name, time, date, date, "", note)
+}
+
+function shown(boxes: { name: string; rows: { label: string; time: string; text: string }[] }[]) {
+  return boxes.map(({ name, rows }) => [name, ...rows.map(({ label, time, text }) => `${label}|${time}|${text}`)])
 }
 
 function check(source: Partial<CheckResult>) {
@@ -57,120 +64,121 @@ describe("日期標示", () => {
   })
 })
 
-const SUNDAY = "星期天楓之谷"
+const standardDays = [
+  ...Object.entries(reminderDays).map(([at, source]) => ({ at, name: at, source, answer: reminderDaysAnswers[at as keyof typeof reminderDaysAnswers] })),
+  ...Object.entries(reminderPeriodDays).map(([at, source]) => ({
+    at,
+    name: `${at}（有期間的活動）`,
+    source,
+    answer: reminderPeriodDaysAnswers[at as keyof typeof reminderPeriodDaysAnswers],
+  })),
+]
 
-describe.each([
-  {
-    at: "2026-12-30 10:00",
-    title: "今天 1 個活動、待辦 0/11",
-    taskCount: 11,
-    taskLine: 1,
-    others: ["商人團物資支援II 維護後開始，到 1/26"],
-    within: ["今天", "明天", "1/01（五）", "1/03（日）", "1/07（四）", "1/10（日）", "1/12（二）"],
-    beyond: ["1/13（三）", "1/15（五）", "1/26（二）", "2/23（二）", "4/06（二）"],
-  },
-  {
-    at: "2027-01-02 10:00",
-    title: "今天的待辦 0/2",
-    taskCount: 2,
-    taskLine: 0,
-    others: ["明天 星期天楓之谷"],
-    within: ["明天", "1/07（四）", "1/10（日）", "1/12（二）", "1/13（三）", "1/15（五）"],
-    beyond: ["1/26（二）", "2/23（二）", "4/06（二）"],
-  },
-  {
-    at: "2027-01-03 10:00",
-    title: "今天 1 個活動、待辦 0/3",
-    taskCount: 3,
-    taskLine: 1,
-    others: [
-      "星期天楓之谷 燃燒地圖最高第15階段／治癒速度提升／維持時間增加、[HEXA矩陣]主要屬性第5階段以上，主要屬性強化機率增加20%、發送挑戰者幸運箱10個(每個帳號1次)",
-    ],
-    within: ["今天", "1/07（四）", "1/10（日）", "1/12（二）", "1/13（三）", "1/15（五）"],
-    beyond: ["1/26（二）", "2/23（二）", "4/06（二）"],
-  },
-  {
-    at: "2027-01-06 10:00",
-    title: "今天的待辦 0/12",
-    taskCount: 12,
-    taskLine: 0,
-    others: ["明天 羊群牧場、貝蘿娜搶先擊破"],
-    within: ["明天", "1/10（日）", "1/12（二）", "1/13（三）", "1/15（五）", "1/17（日）"],
-    beyond: ["1/26（二）", "2/23（二）", "4/06（二）"],
-  },
-  {
-    at: "2027-01-12 10:00",
-    title: "今天 3 個活動、待辦 0/2",
-    taskCount: 2,
-    taskLine: 2,
-    others: ["貝蘿娜搶先擊破、幽靈衝擊波 最後一天", "動量通行證 第1波最後一天"],
-    within: ["今天", "明天", "1/15（五）", "1/17（日）", "1/24（日）"],
-    beyond: ["1/26（二）", "2/23（二）", "4/06（二）"],
-  },
-] as const)("五天的標準答案：$at", ({ at, title, taskCount, taskLine, others, within, beyond }) => {
+describe.each(standardDays)("跟 reminders 網頁共用的標準答案：$name", ({ at, source, answer }) => {
   const day = at.slice(0, 10)
-  const result = CheckResult.createFrom({ ok: true, ...reminderDays[at] })
+  const result = CheckResult.createFrom({ ok: true, ...source })
 
-  it("首頁的標題和下面幾行", () => {
-    const names = tasksOn(result, day)
-    expect(names).toHaveLength(taskCount)
-    expect(cardSummary(result, undefined, day)).toEqual({ title, lines: [...others.slice(0, taskLine), names.join("・"), ...others.slice(taskLine)] })
-  })
-
-  it("兩週內和更遠的日期", () => {
-    const days = activityDays(result, day)
-    expect(days.within.map(({ label }) => label)).toEqual(within)
-    expect(days.beyond.map(({ label }) => label)).toEqual(beyond)
-  })
-
-  it("兩週內看得到兩個星期天楓之谷", () => {
-    const sundays = activityDays(result, day).within.filter(({ lines }) => lines.some(({ names }) => names === SUNDAY))
-    expect(sundays).toHaveLength(2)
+  it("三段的內容跟網頁一樣", () => {
+    expect({ todayTasks: tasksOn(result, day), ...activityBoxes(result, day), laterTasks: laterTasks(result, day) }).toEqual(answer)
   })
 })
 
-describe("一天一列的活動", () => {
+describe.each([
+  ["2026-12-30 10:00", reminderDays, "今天 1 個活動、待辦 0/11", ["商人團物資支援II 維護後開始，到 1/26"], []],
+  ["2027-01-02 10:00", reminderDays, "今天的待辦 0/2", [], ["明天 星期天楓之谷"]],
+  ["2027-01-06 10:00", reminderDays, "今天的待辦 0/12", [], ["明天 羊群牧場、貝蘿娜搶先擊破"]],
+  ["2027-01-12 10:00", reminderDays, "今天 3 個活動、待辦 0/2", ["貝蘿娜搶先擊破 最後一天", "幽靈衝擊波 最後一天", "動量通行證 第1波最後一天"], []],
+  ["2026-12-31 10:00", reminderPeriodDays, "今天 1 個活動、待辦 0/7", ["狂信者的資格（貝蘿娜） 開始，到 1/26（二）"], []],
+  ["2027-01-01 12:00", reminderPeriodDays, "今天 1 個活動、待辦 0/3", ["18:00 兔兔樂園 到 1/03（日）20:30"], []],
+  ["2027-01-01 19:00", reminderPeriodDays, "今天 1 個活動、待辦 0/3", ["18:00 兔兔樂園 到 1/03（日）20:30"], []],
+  ["2027-01-02 10:00", reminderPeriodDays, "今天 1 個活動、待辦 0/2", ["兔兔樂園 進行中，到 1/03（日）20:30"], []],
+  ["2027-01-03 21:00", reminderPeriodDays, "今天 2 個活動、待辦 0/3", ["兔兔樂園 進行中，到今天 20:30", expect.stringMatching(/^星期天楓之谷 燃燒地圖/)], []],
+] as const)("標準答案那幾天的首頁卡片：%s", (at, days, title, before, after) => {
+  it("標題、今天的活動、待辦、下一個有活動的日子", () => {
+    const day = at.slice(0, 10)
+    const result = CheckResult.createFrom({ ok: true, ...(days as Record<string, object>)[at] })
+    expect(cardSummary(result, undefined, day)).toEqual({ title, lines: [...before, tasksOn(result, day).join("・"), ...after] })
+  })
+})
+
+describe("一個活動一格", () => {
   it("第 14 天在兩週內，第 15 天不在", () => {
-    const days = activityDays(check({ events: [event("a", "00:00", "2026-12-27", "2026-12-28")] }), today)
-    expect(days.within.map(({ day }) => day)).toEqual(["2026-12-27"])
-    expect(days.beyond.map(({ day }) => day)).toEqual(["2026-12-28"])
+    const boxes = activityBoxes(check({ events: [event("a", "00:00", "2026-12-27", "2026-12-28")] }), today)
+    expect(shown(boxes.within)).toEqual([["a", "12/27（日）||"]])
+    expect(shown(boxes.all)).toEqual([["a", "12/27（日）||", "12/28（一）||"]])
+    expect(boxes.hasBeyond).toBe(true)
   })
 
-  it("時間和說明都一樣才併成一行，先照時間再照清單的順序", () => {
+  it("格子照第一列的日期和時間排，一樣的照清單的順序", () => {
     const events = [
-      noted("晚", today, "開始", "20:00"),
-      noted("甲", today, "最後一天"),
-      noted("乙", today, "開始"),
-      noted("丙", today, "最後一天"),
-      noted("早", today, "開始", "09:00"),
+      event("晚", "20:00", today),
+      event("甲", "00:00", today),
+      event("明天的", "00:00", "2026-12-15"),
+      event("乙", "00:00", today),
+      event("早", "09:00", today),
     ]
-    expect(activityDays(check({ events }), today).within).toEqual([
-      {
-        day: today,
-        label: "今天",
-        isToday: true,
-        lines: [
-          { time: "", names: "甲、丙", note: "最後一天" },
-          { time: "", names: "乙", note: "開始" },
-          { time: "09:00", names: "早", note: "開始" },
-          { time: "20:00", names: "晚", note: "開始" },
-        ],
-      },
+    expect(activityBoxes(check({ events }), today).within.map(({ name }) => name)).toEqual(["甲", "乙", "早", "晚", "明天的"])
+  })
+
+  it.each([
+    ["今天開始，有時間", period("a", "18:00", today, "2026-12-16", "20:30"), ["今天|18:00|到 12/16（三）20:30"]],
+    ["之後開始，00:00 不寫時間", period("a", "00:00", "2026-12-15", "2026-12-17"), ["明天||開始，到 12/17（四）"]],
+    ["只有一天", period("a", "00:00", today, today), ["今天||"]],
+    ["只有一天但有結束時間", period("a", "18:00", today, today, "20:30"), ["今天|18:00|到 20:30"]],
+    ["已經開始，還沒到最後一天", period("a", "18:00", "2026-12-13", "2026-12-15", "20:30"), ["今天||進行中，到 12/15（二）20:30"]],
+    ["已經開始，今天最後一天", period("a", "18:00", "2026-12-12", today, "20:30"), ["今天||進行中，到今天 20:30"]],
+    ["已經開始，今天最後一天，沒有結束時間", period("a", "00:00", "2026-12-12", today), ["今天||今天最後一天"]],
+    ["剛好 7 天算 7 天以內", period("a", "00:00", "2026-12-10", "2026-12-16"), ["今天||進行中，到 12/16（三）"]],
+    ["8 天，已經開始，只有最後一天那列", period("a", "00:00", "2026-12-10", "2026-12-17"), ["12/17（四）||最後一天"]],
+    [
+      "超過 7 天，還沒開始，兩列",
+      period("a", "00:00", "2026-12-15", "2027-01-26", "20:30"),
+      ["明天||開始，到 1/26（二）20:30", "1/26（二）||最後一天，到 20:30"],
+    ],
+    ["超過 7 天，今天是最後一天", period("a", "00:00", "2026-11-01", today), ["今天||最後一天"]],
+  ])("%s", (_, source, rows) => {
+    expect(shown(activityBoxes(check({ events: [source] }), today).all)).toEqual([["a", ...rows]])
+  })
+
+  it("說明接在這一次第一個列出來的那一列後面", () => {
+    const events = [
+      period("還沒開始", "00:00", "2026-12-15", "2027-01-26", "", "先領獎勵"),
+      period("已經開始", "00:00", "2026-12-02", "2027-02-23", "", "硬幣花完"),
+    ]
+    expect(shown(activityBoxes(check({ events }), today).all)).toEqual([
+      ["還沒開始", "明天||開始，到 1/26（二）；先領獎勵", "1/26（二）||最後一天"],
+      ["已經開始", "2/23（二）||最後一天；硬幣花完"],
     ])
   })
 
-  it("今天和之後的通知當成那天的活動", () => {
-    const result = check({ preview: [notices(today, "18:00", "兔兔樂園開始"), notices("2026-12-16", "00:00", "a", "b")] })
-    expect(activityDays(result, today).within).toEqual([
-      { day: today, label: "今天", isToday: true, lines: [{ time: "18:00", names: "兔兔樂園開始", note: "" }] },
-      { day: "2026-12-16", label: "12/16（三）", isToday: false, lines: [{ time: "", names: "a、b", note: "" }] },
+  it("一個活動的好幾次都在同一格", () => {
+    const rabbit = new Event({
+      name: "兔兔樂園",
+      time: "18:00",
+      dates: [
+        new EventDate({ date: "2026-12-13", note: "", lastDay: "2026-12-15", until: "20:30" }),
+        new EventDate({ date: "2026-12-27", note: "", lastDay: "2026-12-29", until: "20:30" }),
+      ],
+    })
+    expect(shown(activityBoxes(check({ events: [rabbit] }), today).within)).toEqual([
+      ["兔兔樂園", "今天||進行中，到 12/15（二）20:30", "12/27（日）|18:00|到 12/29（二）20:30"],
     ])
   })
 
-  it("兩週內沒有，更遠才有", () => {
-    const days = activityDays(check({ events: [event("a", "00:00", "2027-02-01")] }), today)
-    expect(days.within).toEqual([])
-    expect(days.beyond).toHaveLength(1)
+  it("兩週內沒有任何一列的格子，按看全部才有", () => {
+    const boxes = activityBoxes(check({ events: [event("a", "00:00", "2027-02-01")] }), today)
+    expect(boxes.within).toEqual([])
+    expect(boxes.all).toHaveLength(1)
+    expect(boxes.hasBeyond).toBe(true)
+  })
+
+  it("都在兩週內就沒有更遠的", () => {
+    expect(activityBoxes(check({ events: [event("a", "00:00", today)] }), today).hasBeyond).toBe(false)
+  })
+
+  it("已經結束的那一次不列出來", () => {
+    const boxes = activityBoxes(check({ events: [event("羊群牧場", "00:00", "2026-12-13", today), event("結束了", "00:00", "2026-12-13")] }), today)
+    expect(shown(boxes.all)).toEqual([["羊群牧場", "今天||"]])
   })
 })
 
@@ -193,12 +201,6 @@ describe("之後的待辦", () => {
     expect(laterTasks(check({ preview }), today).map(({ day }) => day)).toEqual(["2026-12-15", "2026-12-17"])
   })
 
-  it("通知不算待辦", () => {
-    const result = check({ preview: [notices(today, "18:00", "a"), notices("2026-12-15", "18:00", "b")] })
-    expect(tasksOn(result, today)).toEqual([])
-    expect(laterTasks(result, today)).toEqual([])
-  })
-
   it("12/30 的資料，每天重複的只列第一次", () => {
     const result = CheckResult.createFrom({ ok: true, ...reminderDays["2026-12-30 10:00"] })
     expect(laterTasks(result, "2026-12-30").map(({ label, names }) => [label, ...names])).toEqual([
@@ -211,15 +213,20 @@ describe("之後的待辦", () => {
 })
 
 describe("首頁卡片的文字", () => {
-  it("活動和通知一個一個算，不是 00:00 的前面寫時間", () => {
+  it("今天有列的活動一個一個算，不是 00:00 的前面寫時間", () => {
     const result = check({
-      preview: [tasks(today, "每日任務", "冬季活動"), notices(today, "18:00", "加碼開始")],
-      events: [event("Happy Day", "09:00", today, "2026-12-21")],
+      preview: [tasks(today, "每日任務", "冬季活動")],
+      events: [event("Happy Day", "09:00", today, "2026-12-21"), period("兔兔樂園", "18:00", "2026-12-13", "2026-12-15", "20:30")],
     })
     expect(cardSummary(result, undefined, today)).toEqual({
       title: "今天 2 個活動、待辦 0/2",
-      lines: ["09:00 Happy Day", "18:00 加碼開始", "每日任務・冬季活動"],
+      lines: ["兔兔樂園 進行中，到 12/15（二）20:30", "09:00 Happy Day", "每日任務・冬季活動"],
     })
+  })
+
+  it("超過 7 天的活動中間的日子不算今天的活動", () => {
+    const events = [period("挑戰者S4", "00:00", "2026-12-02", "2026-12-20")]
+    expect(cardSummary(check({ events }), undefined, today)).toEqual({ title: "今天沒有活動和待辦", lines: ["12/20（日） 挑戰者S4"] })
   })
 
   it("今天只有活動，最多寫三行", () => {
@@ -244,7 +251,6 @@ describe("首頁卡片的文字", () => {
 
   it.each([
     ["待辦", { preview: [tasks("2026-12-15", "a")] }],
-    ["通知", { preview: [notices("2026-12-15", "18:00", "a")] }],
     ["兩週後的活動", { events: [event("a", "00:00", "2027-02-01")] }],
   ])("只有之後的%s，不算完全沒有", (_, source) => {
     expect(hasNothingUpcoming(check(source))).toBe(false)
@@ -350,9 +356,4 @@ describe("先改畫面上的勾選", () => {
     expect({ doneOn: next.doneOn, done: next.done }).toEqual({ doneOn: day, done })
     expect(saved.done).toEqual(["每日任務"])
   })
-})
-
-it("今天以前的活動日期不列出來", () => {
-  const days = activityDays(check({ events: [event("羊群牧場", "00:00", "2026-12-13", today)] }), today)
-  expect(days.within.map(({ day }) => day)).toEqual([today])
 })
