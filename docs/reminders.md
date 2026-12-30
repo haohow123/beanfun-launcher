@@ -236,17 +236,16 @@ parts of 近期提醒 and the home card with a list follow #281 and #282 instead
 - The activities follow #281, whose rules are shared with the reminders web
   page (windows-discord-reminders#152): both must show the same. The examples
   in #281 are tests in `src/lib/activities.test.ts`, run on
-  `src/test/reminderJanuaryDays.json`: what the module's v0.5.0 scripts give
+  `src/test/reminderJanuaryDays.json`: what the module's v0.6.0 scripts give
   for the January default list on six days.
 - Each entry of `events[].dates` is one occurrence: `date` is its first day,
   `lastDay` its last, `until` when it ends on the last day or empty. The script
   also lists the occurrence that has started and not ended, and a repeating
-  event's occurrences only within 14 days. The module is being changed to add
-  one more: a repeating event's next occurrence after those 14 days. The
-  format stays the same, so it arrives as one more entry and lands under 兩週之後.
-  `src/test/reminderJanuaryNextParty.ts` adds that entry to the January data
-  for 12/31 (1/15) and 1/02 (1/29) until the fixture is made again with the
-  released scripts.
+  event's occurrences only within 14 days. Since module v0.6.0 it
+  adds one more for a repeating event: its next occurrence after those 14
+  days. So `dates` can hold a day outside the two weeks, and the launcher
+  sorts by date itself: that entry lands under 兩週之後 and never in 接下來兩週.
+  With the January list, 12/31 has 1/15 派對樂園 there and 1/02 has 1/29.
 - Nothing is compared with the clock, only with the day, so a row never moves
   while the page is open: an occurrence that starts or ends today stays where
   it is all day, also after `time` or `until` has passed.

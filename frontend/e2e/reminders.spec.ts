@@ -4,17 +4,7 @@ import { Channel, CheckResult, Chosen, Discord, ListKind, State, TaskOwner, Task
 
 import reminderDays from "@/test/reminderDays.json" with { type: "json" }
 
-import {
-  check,
-  customList,
-  defaultList,
-  failWith,
-  overview,
-  reminderDay,
-  reminderJanuaryDay,
-  reminderJanuaryDayWithNextParty,
-  reminderPeriodDay,
-} from "./fakeBackend"
+import { check, customList, defaultList, failWith, overview, reminderDay, reminderJanuaryDay, reminderPeriodDay } from "./fakeBackend"
 import { expect, test } from "./launcher"
 
 const OFFLINE = "reminders: could not download the preset: timeout"
@@ -128,38 +118,30 @@ test("1/02 派對樂園明天結束，打開就看得到", async ({ launcher, pa
   await launcher.shot("提醒-近期提醒0102")
 })
 
-for (const [at, shot, label] of [
-  ["2026-12-31 10:00", "1231", "1/15（五）"],
-  ["2027-01-02 10:00", "0102", "1/29（五）"],
+for (const [at, shot, label, ongoingTerms] of [
+  ["2026-12-31 10:00", "1231", "1/15（五）", ["今天開始"]],
+  ["2027-01-02 10:00", "0102", "1/29（五）", ["明天結束"]],
 ] as const) {
-  test(`腳本多給下一次派對樂園時，${shot} 按看全部才看到兩週之後的 ${label}`, async ({ launcher, page }) => {
-    const plainDay = reminderJanuaryDay(at)
-    let shown = plainDay
-    await launcher.open({ ...plainDay, backend: { ...plainDay.backend, "reminders.Overview": () => shown.backend["reminders.Overview"]?.() } })
-    const plain = await openUpcoming(page)
-    const ongoingBefore = await plain.getByRole("region", { name: "進行中的活動" }).innerText()
-    const comingBefore = await plain.getByRole("region", { name: "接下來兩週" }).locator("dl").first().innerText()
-    await expect(plain.getByRole("region", { name: "接下來兩週" }).getByRole("button")).toHaveCount(0)
-
-    shown = reminderJanuaryDayWithNextParty(at)
-    await page.reload()
+  test(`${shot} 按接下來的看全部才看到兩週之後 ${label} 的派對樂園`, async ({ launcher, page }) => {
+    await launcher.open(reminderJanuaryDay(at))
     const dialog = await openUpcoming(page)
+    const ongoing = dialog.getByRole("region", { name: "進行中的活動" })
     const coming = dialog.getByRole("region", { name: "接下來兩週" })
-    expect(await dialog.getByRole("region", { name: "進行中的活動" }).innerText()).toBe(ongoingBefore)
-    expect(await coming.locator("dl").first().innerText()).toBe(comingBefore)
+    await expect(ongoing.getByRole("term")).toHaveText([...ongoingTerms])
+    const withinTwoWeeks = await coming.locator("dl").first().innerText()
     await expect(dialog.getByText(label)).toHaveCount(0)
     await expect(coming.getByRole("button", { name: "看全部" })).toHaveAttribute("aria-expanded", "false")
-    await launcher.shot(`提醒-近期提醒${shot}有下一次派對樂園`)
 
     await coming.getByRole("button", { name: "看全部" }).click()
     const all = dialog.getByRole("region", { name: "接下來的活動" })
     await expect(all.getByRole("heading", { name: "兩週之後" })).toBeVisible()
-    await expect(all.getByRole("term").last()).toHaveText(label)
-    await expect(all.getByRole("definition").last()).toHaveText(/^派對樂園18:00 開始，到 1\/(17|31)（日）20:30$/)
-    expect(await dialog.getByRole("region", { name: "進行中的活動" }).innerText()).toBe(ongoingBefore)
+    await expect(all.locator("dl").last().getByRole("term")).toHaveText([label])
+    await expect(all.locator("dl").last().getByRole("definition")).toHaveText(/^派對樂園18:00 開始，到 1\/(17|31)（日）20:30$/)
+    expect(await all.locator("dl").first().innerText()).toBe(withinTwoWeeks)
+    await expect(ongoing.getByRole("term")).toHaveText([...ongoingTerms])
     expect(await widthOutsideTheWindow(page)).toBe(0)
     await page.setViewportSize({ width: 480, height: 1240 })
-    await launcher.shot(`提醒-近期提醒${shot}有下一次派對樂園看全部`)
+    await launcher.shot(`提醒-近期提醒${shot}接下來看全部`)
   })
 }
 

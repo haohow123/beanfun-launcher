@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest"
 import { CheckResult } from "@bindings/reminders"
 import { activities } from "@/lib/reminders"
 import january from "@/test/reminderJanuaryDays.json" with { type: "json" }
-import { januaryWithNextParty, type NextPartyDay } from "@/test/reminderJanuaryNextParty"
 
 type JanuaryDay = keyof typeof january
 
@@ -157,18 +156,20 @@ describe("分到哪一塊", () => {
   })
 })
 
-describe("腳本多給兩週之後的下一次派對樂園", () => {
-  it.each<[string, string]>([
-    ["2026-12-31", "1/15（五）"],
-    ["2027-01-02", "1/29（五）"],
-  ])("%s：進行中和兩週內都不變，兩週之後多 %s", (day, label) => {
-    const before = on(day)
-    const after = activities(CheckResult.createFrom({ ok: true, ...januaryWithNextParty(`${day} 10:00` as NextPartyDay) }), day)
+describe("腳本多給的兩週之後的下一次派對樂園", () => {
+  it.each<[string, string, string]>([
+    ["2026-12-31", "1/15（五）", "1/17"],
+    ["2027-01-01", "1/15（五）", "1/17"],
+    ["2027-01-02", "1/29（五）", "1/31"],
+    ["2027-01-03", "1/29（五）", "1/31"],
+    ["2027-01-04", "1/29（五）", "1/31"],
+    ["2027-01-05", "1/29（五）", "1/31"],
+  ])("%s：%s 只在兩週之後，不在兩週內，也不在進行中", (day, label, lastDay) => {
+    const { ongoing, within, beyond } = on(day)
 
-    expect(before.beyond).toEqual([])
-    expect(upcomingRows(after.beyond)).toEqual([[label, `派對樂園｜18:00 開始，到 ${label === "1/15（五）" ? "1/17" : "1/31"}（日）20:30`]])
-    expect(after.ongoing).toEqual(before.ongoing)
-    expect(after.soonestEnd).toBe(before.soonestEnd)
-    expect(after.within).toEqual(before.within)
+    expect(upcomingRows(beyond)).toEqual([[label, `派對樂園｜18:00 開始，到 ${lastDay}（日）20:30`]])
+    expect(within.map((shown) => shown.label)).not.toContain(label)
+    expect(within.every((shown) => shown.day < beyond[0].day)).toBe(true)
+    expect(ongoing.filter(({ name }) => name === "派對樂園").length).toBeLessThanOrEqual(1)
   })
 })
