@@ -376,6 +376,28 @@ func TestStopDefaultList(t *testing.T) {
 			})
 		}
 	})
+	t.Run("choosing the default list again sends today, even with a minute passing during the download", func(t *testing.T) {
+		tests := []struct {
+			name    string
+			arrange func(*site)
+		}{
+			{"the same list online", func(*site) {}},
+			{"offline", func(p *site) { p.err = errOffline }},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				w, site := freshWorld(t, "2026-12-22 19:00:00", `["20:00"]`)
+				w.use(t, w.svc.UseDefaultList)
+				w.use(t, func() error { return w.svc.SetChannel(ChannelWindows) })
+				w.use(t, w.svc.StopDefaultList)
+				tc.arrange(site)
+				site.during = func() { w.beatAt(t, "2026-12-22 19:30:00") }
+				w.use(t, w.svc.UseDefaultList)
+				w.beatAt(t, "2026-12-22 20:00:00")
+				w.wantSends(t, "2026-12-22 20:00")
+			})
+		}
+	})
 	t.Run("with an own list that one is used", func(t *testing.T) {
 		w, _ := freshWorld(t, "2026-12-22 12:00:00", `[]`)
 		w.choose(t, plainList)

@@ -250,6 +250,7 @@ func (s *Service) fallBackToSavedDefault(choice int, cause error) error {
 	if choice != s.lastChoice() || !isFile(s.listPath(ListDefault)) {
 		return cause
 	}
+	s.readTimesAgain()
 	if err := s.useSaved(ListDefault); err != nil {
 		return err
 	}
@@ -345,8 +346,9 @@ func (s *Service) downloadDefault(ctx context.Context, choice int) error {
 			return ErrListChanged
 		}
 	}
+	wasInUse := s.hasFile()
 	err = s.useList(ListDefault, list, func(p *Prefs) { p.UpdatedAt = s.now().Format(updatedFmt) })
-	if err == nil && isNew {
+	if err == nil && (isNew || !wasInUse) {
 		s.readTimesAgain()
 	}
 	return err

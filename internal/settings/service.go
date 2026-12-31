@@ -1,6 +1,5 @@
 package settings
 
-// Service is the Wails-bound facade that lets the UI ask whether the settings file is healthy.
 type Service struct {
 	file    *File
 	version string

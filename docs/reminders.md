@@ -360,7 +360,7 @@ browser, the same way as the editor page:
 | Where | What is shown |
 | --- | --- |
 | The scripts refuse the new default list, nothing downloaded yet (home card) | The reason, then the link 下載新版; 重試 stays |
-| The same, with an older copy in use (settings) | The update warning with 下載新版 in place of 重試; 立即更新 is the retry |
+| The same in the settings, with or without an older copy | The update warning with 下載新版 in place of 重試; 立即更新 is the retry |
 | The default list in use fails the check | 先按「立即更新」。還是不行，可能是這一版 launcher 太舊。 with the link 下載新版 |
 | A list of the user's own fails the check, or a chosen file is refused | 開啟網頁修正, and on a second line 剛從網頁下載的檔案也不行，可能是這一版 launcher 太舊。 with the link 下載新版 |
 | 設定, last row | launcher 版本, the version this binary was built as, and 開啟下載頁 |
