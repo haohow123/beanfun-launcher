@@ -20,6 +20,17 @@ Vitest file.
 - It stops the timer the runtime starts while loading. The timer only repeats a
   setup that is already done, and when it fired after a short test file had
   ended, the whole run failed with `window is not defined`.
+- It waits up to 10 seconds for `findBy…` and `waitFor`, and
+  `frontend/vitest.config.ts` gives each test 30 seconds. With the defaults
+  (1 and 5 seconds) the first render of a test file was too slow when the PC
+  was busy, for example while another session ran the same tests (#221). A
+  passing test takes no longer; a `findBy…` that never matches takes 10
+  seconds to say so.
+- `frontend/src/css-build.test.ts` runs `vite build` with `--bypass-lock`.
+  Vite 8 refuses a second build of the same folder and mode while one is
+  running, so the test failed during `npm run test:screens` or a second
+  `npm test` in the same folder. The lock guards the output folder, and the
+  test builds into a temporary folder of its own.
 
 ## Releases
 
