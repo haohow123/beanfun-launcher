@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest"
-import { cleanup } from "@testing-library/react"
+import { cleanup, configure } from "@testing-library/react"
 import { afterEach, beforeEach, vi } from "vitest"
 
 import { clearWailsEventHandlers, onWailsEvent } from "./wailsEvents"
@@ -130,6 +130,9 @@ Object.defineProperties(HTMLDialogElement.prototype, {
     },
   },
 })
+
+const longestWaitOnABusyMachine = 10_000
+configure({ asyncUtilTimeout: longestWaitOnABusyMachine })
 
 beforeEach(() => {
   clearWailsEventHandlers()

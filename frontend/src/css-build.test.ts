@@ -11,10 +11,14 @@ let css = ""
 beforeAll(() => {
   outDir = mkdtempSync(join(tmpdir(), "css-build-"))
   const vite = join(frontend, "node_modules", "vite", "bin", "vite.js")
-  const result = spawnSync(process.execPath, [vite, "build", "--mode", "production", "--outDir", outDir, "--emptyOutDir", "--logLevel", "error"], {
-    cwd: frontend,
-    encoding: "utf8",
-  })
+  const result = spawnSync(
+    process.execPath,
+    [vite, "build", "--mode", "production", "--outDir", outDir, "--emptyOutDir", "--logLevel", "error", "--bypass-lock"],
+    {
+      cwd: frontend,
+      encoding: "utf8",
+    },
+  )
   if (result.status !== 0) throw new Error(`vite build failed: ${result.stderr}`)
   const assets = join(outDir, "assets")
   css = readdirSync(assets)
