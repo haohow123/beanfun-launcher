@@ -754,3 +754,77 @@ describe("發送方式", () => {
     expect(manage.getByRole("radio", { name: "關" })).toBeChecked()
   })
 })
+
+describe("可能是 launcher 太舊時，可以開啟開啟下載頁的網頁", () => {
+  const REFUSED = "reminders: the scripts refuse the new default list"
+
+  it("首頁沒下載到是因為這一版用不了新清單時，卡片上的重試換成開啟下載頁", async () => {
+    seed({ hasFile: false, list: ListKind.ListDefault, updateError: REFUSED })
+    const { user } = await renderHome()
+    const alert = await screen.findByRole("alert")
+    expect(alert.textContent).toBe("新的清單這一版 launcher 用不了。")
+    expect(screen.queryByRole("button", { name: "重試" })).toBeNull()
+    await user.click(screen.getByRole("button", { name: "開啟下載頁" }))
+
+    expect(reminders.OpenReleases).toHaveBeenCalledOnce()
+  })
+
+  it("首頁的開啟下載頁打不開時會說明", async () => {
+    seed({ hasFile: false, list: ListKind.ListDefault, updateError: REFUSED })
+    reminders.OpenReleases.mockRejectedValue(new Error("壞了"))
+    const { user } = await renderHome()
+    await user.click(await screen.findByRole("button", { name: "開啟下載頁" }))
+
+    expect(await screen.findByText(/網頁沒有打開/)).toBeVisible()
+  })
+
+  it("首頁沒下載到是因為連不上時，沒有開啟下載頁", async () => {
+    seed({ hasFile: false, list: ListKind.ListDefault, updateError: OFFLINE })
+    await renderHome()
+    expect(await screen.findByRole("alert")).toHaveTextContent("連不上網路")
+    expect(screen.getByRole("button", { name: "重試" })).toBeVisible()
+    expect(screen.queryByRole("button", { name: "開啟下載頁" })).toBeNull()
+  })
+
+  it("設定裡舊清單還在用、新清單這一版用不了時，重試換成開啟下載頁", async () => {
+    seed({ ...preset, updateError: REFUSED })
+    const view = await renderHome()
+    const manage = await openManage(view, /今天的待辦 0\/2/)
+    const alert = manage.getByRole("alert")
+    expect(alert).toHaveTextContent("清單是今天 08:10 的，這次沒更新成功：新的清單這一版 launcher 用不了。開啟下載頁")
+    expect(within(alert).queryByRole("button", { name: "重試" })).toBeNull()
+    await view.user.click(within(alert).getByRole("button", { name: "開啟下載頁" }))
+
+    expect(reminders.OpenReleases).toHaveBeenCalledOnce()
+    expect(manage.getByRole("button", { name: "立即更新" })).toBeVisible()
+  })
+
+  it("使用中的預設清單沒通過檢查時，先請使用者更新清單，再提 launcher 太舊", async () => {
+    seed({ ...preset }, { check: new CheckResult({ ok: false, errors: ["設定檔：extra 不是允許的欄位"] }) })
+    reminders.OpenReleases.mockRejectedValue(new Error("壞了"))
+    const view = await renderHome()
+    const manage = await openManage(view, /活動與提醒/)
+    const problems = await manage.findByRole("alert")
+    expect(problems).toHaveTextContent("先按「立即更新」。還是不行，可能是這一版 launcher 太舊。開啟下載頁")
+    await view.user.click(within(problems).getByRole("button", { name: "開啟下載頁" }))
+
+    expect(await manage.findByText(/網頁沒有打開/)).toBeVisible()
+  })
+
+  it.each([
+    ["使用中的自訂清單沒通過檢查", { hasFile: true }, { check: new CheckResult({ ok: false, errors: ["壞了"] }) }, /活動與提醒/],
+    ["新選的檔案被拒絕", { hasFile: true, refused: ["設定檔：extra 不是允許的欄位"] }, {}, /今天的待辦 0\/2/],
+  ])("%s時，網頁修正和開啟下載頁都找得到", async (_, state, overview, opener) => {
+    seed(state, overview)
+    const view = await renderHome()
+    const manage = await openManage(view, opener)
+    const problems = await manage.findByRole("alert")
+    expect(problems).toHaveTextContent("到網頁修正後重新下載，再選一次。開啟網頁修正")
+    expect(problems).toHaveTextContent("如果剛從網頁下載的檔案也不行，可能是這一版 launcher 太舊。開啟下載頁")
+    await view.user.click(within(problems).getByRole("button", { name: "開啟下載頁" }))
+    await view.user.click(within(problems).getByRole("button", { name: "開啟網頁修正" }))
+
+    expect(reminders.OpenReleases).toHaveBeenCalledOnce()
+    expect(reminders.OpenEditor).toHaveBeenCalledOnce()
+  })
+})

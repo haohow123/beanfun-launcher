@@ -3,20 +3,21 @@ import { TriangleAlert } from "lucide-react"
 import { useId, useState } from "react"
 
 import { ListKind, type Overview, type State } from "@bindings/reminders"
-import { OpenEditorButton, OpenEditorError, OpenEditorLink } from "@/components/reminders/OpenEditor"
+import { OpenEditorButton, OpenEditorError, OpenEditorLink, OpenReleasesLink } from "@/components/reminders/OpenEditor"
 import { ReminderNotice, ReminderProblems } from "@/components/reminders/ReminderNotice"
 import { headingClass } from "@/components/reminders/SendingSection"
 import { UpdateFailure } from "@/components/reminders/UpdateFailure"
 import { keepFocusAfterRender } from "@/components/reminders/useReminderDialogs"
 import { SegmentedRadio } from "@/components/SegmentedRadio"
 import { Button } from "@/components/ui/button"
-import { friendlyError, isDialogCancelled } from "@/lib/errors"
+import { friendlyError, isDialogCancelled, isListRefused } from "@/lib/errors"
 import { hasNoList, isFileMissing, listSummary, MISSING_FILE_TEXT, updateFailureText, usesDefaultList } from "@/lib/reminders"
 import {
   noteRemindersDialogCancelled,
   useChooseRemindersMutation,
   useCustomListMutation,
   useDefaultListMutation,
+  useOpenReleasesMutation,
   useOpenRemindersEditorMutation,
   useStopDefaultListMutation,
   useToday,
@@ -186,13 +187,42 @@ function failureText(state: State, actions: ListActions, today: string): string 
   return updateFailureText(state, today)
 }
 
-function Problems({ state, overview, actions, editor }: { state: State; overview: Overview | undefined; actions: ListActions; editor: Editor }) {
+interface ProblemsProps {
+  state: State
+  overview: Overview | undefined
+  actions: ListActions
+  editor: Editor
+  releases: Editor
+}
+
+function CustomFileAdvice({ editor, releases }: { editor: Editor; releases: Editor }) {
+  return (
+    <>
+      到網頁修正後重新下載，再選一次。
+      <OpenEditorLink editor={editor} />
+      <span className="mt-2 block">
+        如果剛從網頁下載的檔案也不行，可能是這一版 launcher 太舊。
+        <OpenReleasesLink releases={releases} />
+      </span>
+    </>
+  )
+}
+
+function Problems({ state, overview, actions, editor, releases }: ProblemsProps) {
   const failure = failureText(state, actions, useToday())
+  const isRefused = isListRefused(actions.downloadError ?? state.updateError)
   const check = state.hasFile ? overview?.check : undefined
   const { refused } = state
   return (
     <>
-      {failure && <UpdateFailure text={failure} isRetrying={actions.isDownloading} onRetry={actions.update} />}
+      {failure && (
+        <UpdateFailure
+          text={failure}
+          isRetrying={actions.isDownloading}
+          onRetry={actions.update}
+          onDownload={isRefused ? () => releases.mutate() : undefined}
+        />
+      )}
       {Boolean(actions.error) && (
         <p role="alert" className="text-xs text-destructive">
           清單沒有換成功：{friendlyError(actions.error)}
@@ -201,19 +231,19 @@ function Problems({ state, overview, actions, editor }: { state: State; overview
       {check?.ok === false && check.errors.length > 0 && (
         <ReminderProblems title={`目前的清單有 ${check.errors.length} 個問題，launcher 不會發送`} errors={check.errors}>
           {usesDefaultList(state) ? (
-            "可能是 launcher 的版本太舊，更新 launcher 後再試一次。"
-          ) : (
             <>
-              到網頁修正後重新下載，再選一次。
-              <OpenEditorLink editor={editor} />
+              先按「立即更新」。還是不行，可能是這一版 launcher 太舊。
+              <OpenReleasesLink releases={releases} />
             </>
+          ) : (
+            <CustomFileAdvice editor={editor} releases={releases} />
           )}
         </ReminderProblems>
       )}
       {refused.length > 0 && (
         <ReminderProblems title={`${state.hasFile ? "新選的檔案" : "自訂清單"}有 ${refused.length} 個問題，沒有套用`} errors={refused}>
-          {state.hasFile && "目前仍使用原本的清單。"}到網頁修正後重新下載，再選一次。
-          <OpenEditorLink editor={editor} />
+          {state.hasFile && "目前仍使用原本的清單。"}
+          <CustomFileAdvice editor={editor} releases={releases} />
         </ReminderProblems>
       )}
     </>
@@ -229,6 +259,7 @@ function helpText(state: State): string {
 export function ListSection({ state, overview, onChange }: { state: State; overview: Overview | undefined; onChange: () => void }) {
   const actions = useListActions(state, onChange)
   const editor = useOpenRemindersEditorMutation()
+  const releases = useOpenReleasesMutation()
   const headingId = useId()
   const noteId = useId()
   const isEmpty = hasNoList(state)
@@ -252,7 +283,8 @@ export function ListSection({ state, overview, onChange }: { state: State; overv
           <ListInUse state={state} overview={overview} actions={actions} />
         </>
       )}
-      <Problems state={state} overview={overview} actions={actions} editor={editor} />
+      <Problems state={state} overview={overview} actions={actions} editor={editor} releases={releases} />
+      <OpenEditorError editor={releases} />
       <p id={usesDefaultList(state) ? noteId : undefined} className="text-xs text-pretty text-muted-foreground">
         {helpText(state)}
       </p>

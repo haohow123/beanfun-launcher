@@ -52,6 +52,13 @@ export function OpenEditor() {
 }
 
 /**
+ * @returns {$CancellablePromise<void>}
+ */
+export function OpenReleases() {
+    return $Call.ByID(3457053652);
+}
+
+/**
  * @returns {$CancellablePromise<$models.Overview>}
  */
 export function Overview() {

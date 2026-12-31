@@ -130,11 +130,7 @@ describe("清單的狀態", () => {
 
   it.each([
     ["2026-12-20 23:00", "reminders: could not download the preset: timeout", "清單是 12/20 的，今天沒更新成功：連不上網路，或清單的網頁暫時有問題。"],
-    [
-      "2026-12-22 08:10",
-      "reminders: the scripts refuse the new default list",
-      "清單是今天 08:10 的，這次沒更新成功：新的清單這一版 launcher 用不了，更新 launcher 後再試。",
-    ],
+    ["2026-12-22 08:10", "reminders: the scripts refuse the new default list", "清單是今天 08:10 的，這次沒更新成功：新的清單這一版 launcher 用不了。"],
   ])("清單是 %s 的，更新失敗時寫原因", (updatedAt, updateError, text) => {
     expect(updateFailureText(Object.assign(new State(), preset, { updatedAt, updateError }), updatedDay)).toBe(text)
   })

@@ -350,6 +350,10 @@ func (s *Service) OpenEditor() error {
 	return s.client.OpenEditor(context.Background())
 }
 
+func (s *Service) OpenReleases() error {
+	return s.client.OpenReleases(context.Background())
+}
+
 func (s *Service) NoteDialogCancelled(detail string) {
 	slog.Info("reminders: file dialog closed without a selection", "detail", detail)
 }

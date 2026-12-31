@@ -57,8 +57,8 @@ the user's own. `snapshot.json` is copied to the matching file below.
 
 - `default.json` and `custom.json` in the scripts folder: the default list as
   last downloaded, and the content of the file the user chose. Neither holds a
-  webhook or role. Both are kept while the other is in use, so going back
-  needs no choosing again. Editing or deleting the chosen file changes nothing
+  webhook or role. Both are kept while the other is in use, and
+  `default.json` after 停用, so going back needs no choosing again. Editing or deleting the chosen file changes nothing
   until it is chosen again.
 - `snapshot.json` in the same folder: what the scripts read, built from the
   list in use and the destination above. Every start builds it again, so a
@@ -198,7 +198,7 @@ parts of 近期提醒 and the home card with a list follow #281 and #282 instead
   | There is a list | Today's to-dos, and that opening it shows the activities. A failed update, a refused new file and tasks from elsewhere change nothing here. |
   | The user's own list is gone | A warning, with 重新選擇 |
   | No list, and the chosen file was refused | How many problems it has, with 設定 |
-  | The default list is chosen but not there yet | 還沒下載到清單 and the reason, with 重試 |
+  | The default list is chosen but not there yet | 還沒下載到清單 and the reason, with 重試, or 開啟下載頁 when the scripts refuse the new list |
   | 不需要 or 停用 was pressed | Nothing. The settings are the way back. |
   | First visit | Where the list comes from, with 不需要 and 顯示清單 |
 
@@ -338,13 +338,43 @@ go, and the other way round.
 
 Nothing is downloaded until the user presses 顯示清單 or 顯示預設清單, or chooses
 預設清單. The setting `list` = `default` is that agreement: there is no second
-one. With their own list in use nothing is downloaded. 停用 ends the agreement,
-deletes `default.json`, and goes back to the user's own list if there is one.
-Without one there is no list, and nothing is sent.
+one. With their own list in use nothing is downloaded. 停用 ends the agreement
+and goes back to the user's own list if there is one. Without one there is no
+list, and nothing is sent. `default.json` and the time of its last update stay
+on disk, unused (#280): once the list online is in a format this version cannot
+read, a deleted copy could not be downloaded again.
 
-Someone who switches from their own list while offline gets the default list
-downloaded earlier, if there is one. Otherwise their own list stays, and
-nothing is downloaded later.
+Someone who chooses the default list again, from their own list or after 停用,
+while the download fails or the scripts refuse the new list, gets the default
+list downloaded earlier, if there is one, with the warning that it was not
+updated. Otherwise the list in use stays, and from their own list nothing is
+downloaded later.
+
+### When this version may be too old
+
+The launcher never looks for a newer version (security principle 6). It only
+says so where an old version is a likely cause, and opens
+`https://github.com/haohow123/beanfun-launcher/releases/latest` in the user's
+browser, the same way as the editor page:
+
+| Where | What is shown |
+| --- | --- |
+| The scripts refuse the new default list, nothing downloaded yet (home card) | 新的清單這一版 launcher 用不了。 with the button 開啟下載頁 in place of 重試 |
+| The same in the settings, with or without an older copy | The update warning ending in that sentence, with 開啟下載頁 in place of 重試; 立即更新 is the retry |
+| The default list in use fails the check | 先按「立即更新」。還是不行，可能是這一版 launcher 太舊。 with the link 開啟下載頁 |
+| A list of the user's own fails the check, or a chosen file is refused | 開啟網頁修正, and on a second line 如果剛從網頁下載的檔案也不行，可能是這一版 launcher 太舊。 with the link 開啟下載頁 |
+| 設定, last row | launcher 版本, the version this binary was built as, and 開啟下載頁 |
+
+The launcher cannot tell a wrong file from a field this version does not know:
+the scripts report both as text, and matching that text here would break when
+the scripts reword it. So both ways out are shown.
+
+The action has one name everywhere, 開啟下載頁: it says what the button does and
+does not claim that a newer version exists. The refusal text does not say
+"update the launcher" either; the button next to it does. On the home card the
+button replaces 重試, as in the settings: trying again cannot help until the
+list online or the launcher changes, and the launcher tries again by itself at
+every start and every 6 hours.
 
 ### Updating
 

@@ -227,7 +227,7 @@ func (s *Service) UseDefaultList() error {
 		choice = agreed
 	}
 	err := s.updateDefault(context.Background(), choice)
-	if err != nil && from == ListCustom {
+	if err != nil && from != ListDefault {
 		err = s.fallBackToSavedDefault(choice, err)
 	}
 	if from != ListDefault && s.usesDefault() {
@@ -250,6 +250,7 @@ func (s *Service) fallBackToSavedDefault(choice int, cause error) error {
 	if choice != s.lastChoice() || !isFile(s.listPath(ListDefault)) {
 		return cause
 	}
+	s.readTimesAgain()
 	if err := s.useSaved(ListDefault); err != nil {
 		return err
 	}
@@ -276,11 +277,10 @@ func (s *Service) StopDefaultList() error {
 		next = ListCustom
 	}
 	err := s.recordList(next, func(p *Prefs) {
-		p.UpdatedAt = ""
 		p.CardHidden = p.CardHidden || next == ListNone
 	})
 	if err == nil {
-		err = errors.Join(s.buildSnapshot(), removeAsUser(s.listPath(ListDefault)))
+		err = s.buildSnapshot()
 	}
 	s.startIfWanted(s.now())
 	return err
@@ -346,8 +346,9 @@ func (s *Service) downloadDefault(ctx context.Context, choice int) error {
 			return ErrListChanged
 		}
 	}
+	wasInUse := s.hasFile()
 	err = s.useList(ListDefault, list, func(p *Prefs) { p.UpdatedAt = s.now().Format(updatedFmt) })
-	if err == nil && isNew {
+	if err == nil && (isNew || !wasInUse) {
 		s.readTimesAgain()
 	}
 	return err

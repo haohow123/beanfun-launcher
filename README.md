@@ -110,6 +110,8 @@ community launcher, look at [pungin/Beanfun](https://github.com/pungin/Beanfun).
    `/api/v<N>/webhooks/` only. Windows notifications contact nobody. Reminders are sent only while the launcher is open; scheduled
    tasks installed by version 0.5.0 are removed at the first start.
    開啟 reminders 網頁 opens `haohow123.github.io` in your browser, not in the launcher.
+   開啟下載頁 opens this repo's latest release on `github.com` the same way; the
+   launcher itself never looks for a newer version.
 3. **Tokens cleared from memory immediately after use.**
 4. **No third-party login providers.** Direct to Gamania only.
 5. **No telemetry. No analytics. No auto-updater without signature checks.**

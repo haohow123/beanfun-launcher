@@ -46,13 +46,18 @@ personal data beyond what is strictly required to operate.
   <https://haohow123.github.io/windows-discord-reminders/preset.json>
   (hosted on GitHub Pages) then, each time it starts, every 6 hours while
   it is open, and when you press 立即更新 or 重試. To stop it, press 停用 in
-  設定 → 活動與提醒, which also deletes the downloaded list, or switch to a
-  list of your own.
+  設定 → 活動與提醒, or switch to a list of your own. The list already
+  downloaded stays on your PC, unused, so that choosing the default list
+  again still works when the newer list cannot be downloaded or read.
   If you used the default list in version 0.5.0, it counts as turned on. Your settings, webhook and Beanfun data are not
   sent; as with any download, the host sees your IP address.
 - The button 開啟 reminders 網頁 opens
   <https://haohow123.github.io/windows-discord-reminders/> in your own
   browser.
+- The button 開啟下載頁 opens
+  <https://github.com/haohow123/beanfun-launcher/releases/latest> in your own
+  browser. The launcher itself does not look for a newer version and never
+  downloads one.
 - No third-party login providers, no OAuth proxies.
 - No auto-update mechanism that downloads code from external
   sources.

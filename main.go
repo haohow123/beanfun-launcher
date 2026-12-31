@@ -128,7 +128,7 @@ func main() {
 			application.NewServiceWithOptions(notifSvc, diag.ServiceOptions),
 			application.NewServiceWithOptions(alertSvc, diag.ServiceOptions),
 			application.NewServiceWithOptions(remindersSvc, diag.ServiceOptions),
-			application.NewServiceWithOptions(settings.NewService(settingsFile), diag.ServiceOptions),
+			application.NewServiceWithOptions(settings.NewService(settingsFile, version), diag.ServiceOptions),
 		},
 		Assets: application.AssetOptions{
 			Handler:    application.AssetFileServerFS(assets),

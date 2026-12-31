@@ -25,7 +25,10 @@ var (
 	ErrSendFailed = errors.New("reminders: send failed")
 )
 
-const EditorURL = "https://haohow123.github.io/windows-discord-reminders/"
+const (
+	EditorURL   = "https://haohow123.github.io/windows-discord-reminders/"
+	ReleasesURL = "https://github.com/haohow123/beanfun-launcher/releases/latest"
+)
 
 type Channel string
 
@@ -181,14 +184,22 @@ func (c *Client) Send(ctx context.Context, snapshot string, at time.Time) error 
 }
 
 func (c *Client) OpenEditor(ctx context.Context) error {
+	return c.openInBrowser(ctx, EditorURL)
+}
+
+func (c *Client) OpenReleases(ctx context.Context) error {
+	return c.openInBrowser(ctx, ReleasesURL)
+}
+
+func (c *Client) openInBrowser(ctx context.Context, url string) error {
 	exe, err := c.explorer()
 	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(ctx, openTimeout)
 	defer cancel()
-	if _, err := c.run(ctx, exe, EditorURL); err != nil {
-		return fmt.Errorf("reminders: open the editor: %w", err)
+	if _, err := c.run(ctx, exe, url); err != nil {
+		return fmt.Errorf("reminders: open %s: %w", url, err)
 	}
 	return nil
 }

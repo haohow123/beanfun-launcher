@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { Option, Selection, Service as AlertSoundService, Sound } from "@bindings/alertsound"
 import { GameCheck, GamePathInfo, LauncherService } from "@bindings/launcher"
+import { Service as RemindersService } from "@bindings/reminders"
 import { Service as SettingsService } from "@bindings/settings"
 import { SettingsPage } from "@/pages/SettingsPage"
 import { alertSoundOptionsQueryKey, alertSoundSelectedQueryKey } from "@/queries/alertSound"
@@ -293,5 +294,31 @@ describe("收合的區塊", () => {
     await user.click(screen.getByRole("button", { name: "返回" }))
 
     await waitFor(() => expect(input).toHaveFocus())
+  })
+})
+
+describe("launcher 版本", () => {
+  it("寫出這一版的版本，按鈕開啟下載頁", async () => {
+    vi.mocked(SettingsService.Version).mockResolvedValue("v0.7.1")
+    const { user } = renderSettings()
+    expect(await screen.findByText("v0.7.1")).toBeVisible()
+    await user.click(screen.getByRole("button", { name: "開啟下載頁" }))
+
+    expect(RemindersService.OpenReleases).toHaveBeenCalledOnce()
+  })
+
+  it("下載頁打不開時會說明", async () => {
+    vi.mocked(RemindersService.OpenReleases).mockRejectedValue(new Error("壞了"))
+    const { user } = renderSettings()
+    await user.click(screen.getByRole("button", { name: "開啟下載頁" }))
+
+    expect(await screen.findByText(/網頁沒有打開/)).toBeVisible()
+  })
+
+  it("不寫有沒有新版", async () => {
+    vi.mocked(SettingsService.Version).mockResolvedValue("v0.7.1")
+    renderSettings()
+    const row = (await screen.findByText("v0.7.1")).closest("section")!
+    expect(row).not.toHaveTextContent(/新版|最新|更新/)
   })
 })

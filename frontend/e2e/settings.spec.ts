@@ -85,3 +85,21 @@ test("Windows 對比佈景主題下，看得出切換鈕選了哪一個", async 
   await page.getByRole("radio", { name: "Discord" }).scrollIntoViewIfNeeded()
   await launcher.shot("設定-對比佈景主題-提醒")
 })
+
+test("設定頁最後一列寫出版本，可以開啟下載頁", async ({ launcher, page }) => {
+  let opened = 0
+  await launcher.open({
+    backend: {
+      "reminders.OpenReleases": () => {
+        opened += 1
+      },
+    },
+  })
+  await launcher.openSettings()
+  const row = page.locator("section").filter({ hasText: "launcher 版本" })
+  await expect(row.getByText("v0.7.1")).toBeVisible()
+  await row.getByRole("button", { name: "開啟下載頁" }).click()
+  await expect.poll(() => opened).toBe(1)
+  await row.scrollIntoViewIfNeeded()
+  await launcher.shot("設定-版本")
+})
