@@ -2,10 +2,11 @@ import { Bell, BellOff, ChevronRight, TriangleAlert } from "lucide-react"
 import { type ReactNode } from "react"
 
 import { type State } from "@bindings/reminders"
+import { OpenEditorError, OpenReleasesLink } from "@/components/reminders/OpenEditor"
 import { ReminderNotice } from "@/components/reminders/ReminderNotice"
 import { keepFocusAfterRender, REMINDER_CARD_ID, useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { Button } from "@/components/ui/button"
-import { friendlyError, isNoDesktopUser } from "@/lib/errors"
+import { friendlyError, isListRefused, isNoDesktopUser } from "@/lib/errors"
 import {
   dayOf,
   hasNothingUpcoming,
@@ -24,6 +25,7 @@ import {
   useDefaultListMutation,
   useDismissTasksRemovedMutation,
   useHideReminderCardMutation,
+  useOpenReleasesMutation,
   useRemindersOverviewQuery,
   useRemindersStateQuery,
 } from "@/queries/reminders"
@@ -88,12 +90,13 @@ function MissingFileCard() {
 interface ActionCardProps {
   title: string
   detail?: string
-  error?: string
+  error?: ReactNode
+  openError?: ReactNode
   isWarning?: boolean
   children: ReactNode
 }
 
-function ActionCard({ title, detail, error, isWarning = false, children }: ActionCardProps) {
+function ActionCard({ title, detail, error, openError, isWarning = false, children }: ActionCardProps) {
   return (
     <div className="panel flex flex-col gap-1.5 px-3 py-2.5">
       <div className="flex items-center gap-3">
@@ -109,6 +112,7 @@ function ActionCard({ title, detail, error, isWarning = false, children }: Actio
           {error}
         </p>
       )}
+      {openError && <div className="pl-7">{openError}</div>}
     </div>
   )
 }
@@ -116,6 +120,7 @@ function ActionCard({ title, detail, error, isWarning = false, children }: Actio
 function DownloadCard({ state }: { state: State }) {
   const download = useDefaultListMutation()
   const hide = useHideReminderCardMutation()
+  const releases = useOpenReleasesMutation()
   const isAgreed = usesDefaultList(state)
   const isBusy = download.isPending || hide.isPending
   const failure = download.error ?? hide.error ?? (state.updateError ? new Error(state.updateError) : undefined)
@@ -136,7 +141,19 @@ function DownloadCard({ state }: { state: State }) {
     <ActionCard
       title={isAgreed ? NOT_DOWNLOADED_TEXT : "近期的活動和待辦"}
       detail={isAgreed ? undefined : "從 haohow123.github.io 下載清單，之後每天自動更新，不會送出你的任何資料。"}
-      error={failure ? friendlyError(failure) : undefined}
+      error={
+        failure && (
+          <>
+            {friendlyError(failure)}
+            {isListRefused(failure) && (
+              <>
+                。<OpenReleasesLink releases={releases} />
+              </>
+            )}
+          </>
+        )
+      }
+      openError={releases.isError && <OpenEditorError editor={releases} />}
     >
       {!isAgreed && (
         <Button

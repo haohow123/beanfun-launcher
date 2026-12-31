@@ -132,6 +132,7 @@ export function defaults(): Backend {
   return {
     "settings.Appearance": () => "",
     "settings.SetAppearance": () => null,
+    "settings.Version": () => "v0.7.1",
     "settings.Status": () => new SettingsStatus(),
     "beanfun.ListLogins": () => [login("a", "bf***01")],
     "beanfun.GetAccounts": () => [

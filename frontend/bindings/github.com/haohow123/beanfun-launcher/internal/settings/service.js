@@ -40,5 +40,12 @@ export function Status() {
     }));
 }
 
+/**
+ * @returns {$CancellablePromise<string>}
+ */
+export function Version() {
+    return $Call.ByID(2869537520);
+}
+
 // Private type creation functions
 const $$createType0 = $models.Status.createFrom;

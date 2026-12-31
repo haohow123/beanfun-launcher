@@ -560,7 +560,7 @@ func TestService_SavesNothingOverUnreadSettings(t *testing.T) {
 	}
 }
 
-func TestClient_OpenEditor(t *testing.T) {
+func TestClient_OpensOnlyItsTwoPagesInTheBrowser(t *testing.T) {
 	var exe string
 	var got []string
 	c := &Client{
@@ -570,8 +570,20 @@ func TestClient_OpenEditor(t *testing.T) {
 			return deelevate.Result{ExitCode: 1}, nil
 		},
 	}
-	if err := c.OpenEditor(t.Context()); err != nil || exe != "explorer" || !slices.Equal(got, []string{EditorURL}) {
-		t.Fatalf("OpenEditor = %v, ran %q %q", err, exe, got)
+	tests := []struct {
+		name string
+		open func(context.Context) error
+		want string
+	}{
+		{"the reminders web page", c.OpenEditor, "https://haohow123.github.io/windows-discord-reminders/"},
+		{"the launcher's latest release", c.OpenReleases, "https://github.com/haohow123/beanfun-launcher/releases/latest"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.open(t.Context()); err != nil || exe != "explorer" || !slices.Equal(got, []string{tc.want}) {
+				t.Fatalf("opened %q %q, err %v", exe, got, err)
+			}
+		})
 	}
 }
 

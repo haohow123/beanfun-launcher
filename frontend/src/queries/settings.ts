@@ -14,6 +14,10 @@ export function useSettingsStatusQuery() {
   })
 }
 
+export function useVersionQuery() {
+  return useQuery({ queryKey: ["settings", "version"], queryFn: () => SettingsService.Version(), staleTime: Infinity })
+}
+
 export type Appearance = "light" | "dark" | ""
 
 export const appearanceQueryKey = ["settings", "appearance"] as const

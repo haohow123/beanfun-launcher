@@ -9,6 +9,7 @@ import { AppShell } from "@/components/layout/AppShell"
 import { LoadError } from "@/components/LoadError"
 import { SegmentedRadio } from "@/components/SegmentedRadio"
 import { REMINDER_CARD_ID } from "@/components/reminders/useReminderDialogs"
+import { OpenEditorError } from "@/components/reminders/OpenEditor"
 import { RemindersSettings } from "@/components/reminders/RemindersSettings"
 import { SettingsSection } from "@/components/settings/SettingsSection"
 import { StaleHint } from "@/components/StaleHint"
@@ -27,7 +28,8 @@ import {
   useSelectAlertSoundMutation,
 } from "@/queries/alertSound"
 import { useGamePathQuery, useSetGamePathMutation, useTestGamePathMutation } from "@/queries/gamePath"
-import { type Appearance, useAppearanceQuery, useSetAppearanceMutation } from "@/queries/settings"
+import { useOpenReleasesMutation } from "@/queries/reminders"
+import { type Appearance, useAppearanceQuery, useSetAppearanceMutation, useVersionQuery } from "@/queries/settings"
 import { settingsOpenAtom, settingsOpenerAtom, settingsTargetAtom } from "@/state/settings"
 
 const APPEARANCES: { value: Appearance; label: string }[] = [
@@ -76,6 +78,8 @@ export function SettingsPage() {
   const testGamePathMutation = useTestGamePathMutation()
 
   const appearance = useAppearanceQuery()
+  const version = useVersionQuery()
+  const releases = useOpenReleasesMutation()
   const [appearanceError, setAppearanceError] = useState<string>()
   const setAppearanceMutation = useSetAppearanceMutation({ onError: (err) => setAppearanceError(friendlyError(err)) })
 
@@ -481,6 +485,17 @@ export function SettingsPage() {
 
         {lastError && <p className="text-xs text-destructive">{lastError}</p>}
       </SettingsSection>
+
+      <section className="flex flex-col gap-2 p-4">
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-semibold">launcher 版本</h2>
+          <span className="font-display text-sm text-muted-foreground tabular-nums select-text">{version.data}</span>
+          <Button variant="outline" size="sm" className="ml-auto" onClick={() => releases.mutate()}>
+            開啟下載頁
+          </Button>
+        </div>
+        <OpenEditorError editor={releases} />
+      </section>
     </AppShell>
   )
 }

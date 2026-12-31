@@ -201,6 +201,10 @@ export function useOpenRemindersEditorMutation() {
   return useMutation({ mutationFn: () => RemindersService.OpenEditor() })
 }
 
+export function useOpenReleasesMutation() {
+  return useMutation({ mutationFn: () => RemindersService.OpenReleases() })
+}
+
 export function noteRemindersDialogCancelled(detail: string) {
   void RemindersService.NoteDialogCancelled(detail)
 }

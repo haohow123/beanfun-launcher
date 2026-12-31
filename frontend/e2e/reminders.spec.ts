@@ -9,6 +9,8 @@ import { expect, test } from "./launcher"
 
 const OFFLINE = "reminders: could not download the preset: timeout"
 const PROBLEM = "第 1 項：bogus 不是允許的欄位"
+const MANY_PROBLEMS = [PROBLEM, "第 2 項：every 不是允許的欄位", "第 1 個活動：repeat 不是允許的欄位", "設定檔：schema 不是允許的欄位"]
+const REFUSED = "reminders: the scripts refuse the new default list"
 const FAKE_WEBHOOK = "https://discord.com/api/webhooks/1/fake"
 
 test("第一次按顯示清單才下載，然後看到近期提醒", async ({ launcher, page }) => {
@@ -310,6 +312,50 @@ test("下載失敗時說明原因，可以重試", async ({ launcher, page }) =>
   await launcher.shot("提醒-設定沒下載到")
 })
 
+test("新清單這一版用不了、還沒下載過時，首頁有下載新版和重試", async ({ launcher, page }) => {
+  let opened = 0
+  await launcher.open({
+    backend: {
+      "reminders.State": () => new State({ list: ListKind.ListDefault, updateError: REFUSED }),
+      "reminders.OpenReleases": () => {
+        opened += 1
+      },
+    },
+  })
+  const card = page.getByRole("alert").filter({ hasText: "新的清單這一版 launcher 用不了" })
+  await expect(page.getByRole("button", { name: "重試" })).toBeVisible()
+  await card.getByRole("button", { name: "下載新版" }).click()
+  await expect.poll(() => opened).toBe(1)
+  await launcher.shot("提醒-首頁新清單用不了")
+  await launcher.openSettings("活動與提醒")
+  await expect(page.getByRole("region", { name: "清單" }).getByRole("button", { name: "下載新版" })).toBeVisible()
+  await launcher.shot("提醒-設定新清單用不了沒下載過")
+})
+
+test("新清單這一版用不了、舊清單還在用時，設定裡重試換成下載新版", async ({ launcher, page }) => {
+  await launcher.open({
+    backend: { "reminders.State": () => new State({ ...defaultList, updatedAt: "2026-12-21 08:10", updateError: REFUSED }) },
+  })
+  await launcher.openSettings("活動與提醒")
+  const list = page.getByRole("region", { name: "清單" })
+  await expect(list.getByText("清單是 12/21 的，今天沒更新成功：新的清單這一版 launcher 用不了，更新 launcher 後再試。")).toBeVisible()
+  await expect(list.getByRole("button", { name: "下載新版" })).toBeVisible()
+  await expect(list.getByRole("button", { name: "重試" })).toHaveCount(0)
+  await expect(list.getByRole("button", { name: "立即更新" })).toBeEnabled()
+  await launcher.shot("提醒-設定新清單用不了")
+})
+
+test("使用中的預設清單沒通過檢查時，先請使用者更新，再提下載新版", async ({ launcher, page }) => {
+  await launcher.open({
+    backend: { "reminders.Overview": () => overview({ check: check({ ok: false, errors: [PROBLEM] }) }) },
+  })
+  await launcher.openSettings("活動與提醒")
+  const problems = page.getByRole("alert").filter({ hasText: "目前的清單有 1 個問題" })
+  await expect(problems).toContainText("先按「立即更新」。還是不行，可能是這一版 launcher 太舊。")
+  await expect(problems.getByRole("button", { name: "下載新版" })).toBeVisible()
+  await launcher.shot("提醒-設定預設清單有問題")
+})
+
 test("停用後回到還沒有清單，提醒不能選", async ({ launcher, page }) => {
   let state = new State({ ...defaultList, channel: Channel.ChannelWindows })
   await launcher.open({
@@ -336,15 +382,19 @@ test("選到有問題的檔案時，繼續用原本的清單", async ({ launcher
       "dialog.OpenFile": () => "D:\\bad.json",
       "reminders.State": () => state,
       "reminders.Choose": () => {
-        state = new State({ ...customList, refused: [PROBLEM] })
-        return new Chosen({ check: check({ ok: false, errors: [PROBLEM] }) })
+        state = new State({ ...customList, refused: MANY_PROBLEMS })
+        return new Chosen({ check: check({ ok: false, errors: MANY_PROBLEMS }) })
       },
     },
   })
   await launcher.openSettings("活動與提醒")
   await page.getByRole("button", { name: "重新選擇…" }).click()
-  await expect(page.getByText("新選的檔案有 1 個問題，沒有套用")).toBeVisible()
+  const problems = page.getByRole("alert").filter({ hasText: "新選的檔案有 4 個問題，沒有套用" })
+  await expect(problems).toContainText("剛從網頁下載的檔案也不行，可能是這一版 launcher 太舊。")
+  await expect(problems.getByRole("button", { name: "開啟網頁修正" })).toBeVisible()
+  await expect(problems.getByRole("button", { name: "下載新版" })).toBeVisible()
   await expect(page.getByRole("button", { name: "重新選擇…" })).toBeEnabled()
+  await problems.scrollIntoViewIfNeeded()
   await launcher.shot("提醒-設定檔案有問題")
 })
 
