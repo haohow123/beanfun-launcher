@@ -342,14 +342,38 @@ func TestStopDefaultList(t *testing.T) {
 		w.use(t, w.svc.StopDefaultList)
 		w.beatAt(t, "2026-12-22 20:00:00")
 		w.wantSends(t)
-		want := State{List: ListNone, Channel: ChannelWindows, CardHidden: true, Done: []string{}}
+		want := State{List: ListNone, Channel: ChannelWindows, CardHidden: true, UpdatedAt: "2026-12-22 19:58", Done: []string{}}
 		if got := w.svc.State(); !reflect.DeepEqual(got, want) {
 			t.Fatalf("State = %+v, want %+v", got, want)
 		}
-		for _, path := range []string{w.svc.snapshot(), w.svc.listPath(ListDefault)} {
-			if isFile(path) {
-				t.Errorf("%s is still there", path)
-			}
+		if isFile(w.svc.snapshot()) {
+			t.Error("the list in use is still there")
+		}
+	})
+	t.Run("the saved copy comes back when the new list cannot be used", func(t *testing.T) {
+		tests := []struct {
+			name    string
+			arrange func(*world, *site)
+		}{
+			{"refused by the scripts", func(w *world, p *site) { p.body, w.refuse = newerPreset, true }},
+			{"offline", func(_ *world, p *site) { p.err = errOffline }},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				w, site := freshWorld(t, "2026-12-22 08:00:00", `[]`)
+				w.use(t, w.svc.UseDefaultList)
+				w.use(t, w.svc.StopDefaultList)
+				tc.arrange(w, site)
+				w.now = clock(t, "2026-12-23 09:00:00")
+				w.use(t, w.svc.UseDefaultList)
+				w.wantList(t, ListDefault, "new")
+				if got := w.svc.State(); got.UpdateError == "" || got.UpdatedAt != "2026-12-22 08:00" {
+					t.Fatalf("State = %+v, want the failure and the time of the saved copy", got)
+				}
+				if w.sched.update == nil {
+					t.Error("does not try again later")
+				}
+			})
 		}
 	})
 	t.Run("with an own list that one is used", func(t *testing.T) {
@@ -358,8 +382,8 @@ func TestStopDefaultList(t *testing.T) {
 		w.use(t, w.svc.UseDefaultList)
 		w.use(t, w.svc.StopDefaultList)
 		w.wantList(t, ListCustom, "a")
-		if isFile(w.svc.listPath(ListDefault)) || w.svc.State().CardHidden {
-			t.Error("the download is still there, or the card is hidden")
+		if w.svc.State().CardHidden {
+			t.Error("the card is hidden")
 		}
 	})
 	t.Run("cancels a send under way", func(t *testing.T) {

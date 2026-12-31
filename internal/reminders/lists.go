@@ -227,7 +227,7 @@ func (s *Service) UseDefaultList() error {
 		choice = agreed
 	}
 	err := s.updateDefault(context.Background(), choice)
-	if err != nil && from == ListCustom {
+	if err != nil && from != ListDefault {
 		err = s.fallBackToSavedDefault(choice, err)
 	}
 	if from != ListDefault && s.usesDefault() {
@@ -276,11 +276,10 @@ func (s *Service) StopDefaultList() error {
 		next = ListCustom
 	}
 	err := s.recordList(next, func(p *Prefs) {
-		p.UpdatedAt = ""
 		p.CardHidden = p.CardHidden || next == ListNone
 	})
 	if err == nil {
-		err = errors.Join(s.buildSnapshot(), removeAsUser(s.listPath(ListDefault)))
+		err = s.buildSnapshot()
 	}
 	s.startIfWanted(s.now())
 	return err
