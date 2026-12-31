@@ -18,7 +18,7 @@ export function UpdateFailure({ text, isRetrying, onRetry, onDownload }: UpdateF
       <span className="min-w-0 text-pretty">{text}</span>
       {onDownload ? (
         <Button variant="outline" size="xs" className={buttonClass} onClick={onDownload}>
-          下載新版
+          開啟下載頁
         </Button>
       ) : (
         <Button variant="outline" size="xs" focusableWhenDisabled disabled={isRetrying} className={buttonClass} onClick={onRetry}>

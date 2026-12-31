@@ -54,7 +54,7 @@ personal data beyond what is strictly required to operate.
 - The button 開啟 reminders 網頁 opens
   <https://haohow123.github.io/windows-discord-reminders/> in your own
   browser.
-- The buttons 下載新版 and 開啟下載頁 open
+- The button 開啟下載頁 opens
   <https://github.com/haohow123/beanfun-launcher/releases/latest> in your own
   browser. The launcher itself does not look for a newer version and never
   downloads one.

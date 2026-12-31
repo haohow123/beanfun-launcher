@@ -2,7 +2,7 @@ import { Bell, BellOff, ChevronRight, TriangleAlert } from "lucide-react"
 import { type ReactNode } from "react"
 
 import { type State } from "@bindings/reminders"
-import { OpenEditorError, OpenReleasesLink } from "@/components/reminders/OpenEditor"
+import { OpenEditorError } from "@/components/reminders/OpenEditor"
 import { ReminderNotice } from "@/components/reminders/ReminderNotice"
 import { keepFocusAfterRender, REMINDER_CARD_ID, useReminderDialogs } from "@/components/reminders/useReminderDialogs"
 import { Button } from "@/components/ui/button"
@@ -124,6 +124,7 @@ function DownloadCard({ state }: { state: State }) {
   const isAgreed = usesDefaultList(state)
   const isBusy = download.isPending || hide.isPending
   const failure = download.error ?? hide.error ?? (state.updateError ? new Error(state.updateError) : undefined)
+  const isRefused = isListRefused(failure)
 
   function start() {
     void download.mutateAsync().then(
@@ -141,18 +142,7 @@ function DownloadCard({ state }: { state: State }) {
     <ActionCard
       title={isAgreed ? NOT_DOWNLOADED_TEXT : "近期的活動和待辦"}
       detail={isAgreed ? undefined : "從 haohow123.github.io 下載清單，之後每天自動更新，不會送出你的任何資料。"}
-      error={
-        failure && (
-          <>
-            {friendlyError(failure)}
-            {isListRefused(failure) && (
-              <>
-                。<OpenReleasesLink releases={releases} />
-              </>
-            )}
-          </>
-        )
-      }
+      error={failure && `${friendlyError(failure)}${isRefused ? "。" : ""}`}
       openError={releases.isError && <OpenEditorError editor={releases} />}
     >
       {!isAgreed && (
@@ -167,9 +157,15 @@ function DownloadCard({ state }: { state: State }) {
           不需要
         </Button>
       )}
-      <Button id={REMINDER_CARD_ID} variant="outline" size="sm" focusableWhenDisabled disabled={isBusy} className="data-disabled:opacity-50" onClick={start}>
-        {label()}
-      </Button>
+      {isRefused ? (
+        <Button id={REMINDER_CARD_ID} variant="outline" size="sm" onClick={() => releases.mutate()}>
+          開啟下載頁
+        </Button>
+      ) : (
+        <Button id={REMINDER_CARD_ID} variant="outline" size="sm" focusableWhenDisabled disabled={isBusy} className="data-disabled:opacity-50" onClick={start}>
+          {label()}
+        </Button>
+      )}
     </ActionCard>
   )
 }

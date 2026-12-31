@@ -201,7 +201,7 @@ function CustomFileAdvice({ editor, releases }: { editor: Editor; releases: Edit
       到網頁修正後重新下載，再選一次。
       <OpenEditorLink editor={editor} />
       <span className="mt-2 block">
-        剛從網頁下載的檔案也不行，可能是這一版 launcher 太舊。
+        如果剛從網頁下載的檔案也不行，可能是這一版 launcher 太舊。
         <OpenReleasesLink releases={releases} />
       </span>
     </>

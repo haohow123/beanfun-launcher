@@ -35,7 +35,7 @@ export const FRIENDLY: ReadonlyArray<readonly [string, string]> = [
   ["reminders: script gave no usable result", "提醒腳本沒有正常執行，請再試一次"],
   ["reminders: could not download the preset", "連不上網路，或清單的網頁暫時有問題"],
   ["reminders: another list was chosen during the download", "下載時清單已經換過，這次沒有套用預設清單"],
-  [LIST_REFUSED, "新的清單這一版 launcher 用不了，更新 launcher 後再試"],
+  [LIST_REFUSED, "新的清單這一版 launcher 用不了"],
   ["reminders: remove a list", "刪不掉存好的清單，請再試一次"],
   ["reminders: could not parse the list", "launcher 讀不懂這份清單，請到 reminders 網頁重新下載後再選一次"],
   ["reminders: could not read the chosen file", "讀不到這個檔案，請確認檔案還在，再選一次"],

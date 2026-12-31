@@ -23,7 +23,7 @@ export function OpenEditorLink({ editor }: { editor: OpenEditor }) {
 export function OpenReleasesLink({ releases }: { releases: OpenEditor }) {
   return (
     <Button variant="link" size="xs" className="-my-1 h-6 rounded-sm px-0 text-inherit underline" onClick={() => releases.mutate()}>
-      下載新版
+      開啟下載頁
     </Button>
   )
 }
