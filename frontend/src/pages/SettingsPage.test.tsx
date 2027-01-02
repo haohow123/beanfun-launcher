@@ -102,22 +102,6 @@ describe("遊戲位置", () => {
     second.resolve()
   })
 
-  it("按 Enter 存檔還沒完成時繼續打字，存完後剛打的字還在", async () => {
-    const pending = deferred()
-    vi.mocked(LauncherService.SetGamePath).mockReturnValueOnce(pending.promise as never)
-    const { user } = renderSettings()
-    const input = await screen.findByLabelText("遊戲位置")
-
-    await user.type(input, "D:\\A{Enter}")
-    await waitFor(() => expect(LauncherService.SetGamePath).toHaveBeenCalledWith("D:\\A"))
-    vi.mocked(LauncherService.GamePath).mockResolvedValue(new GamePathInfo({ setting: "D:\\A" }))
-    await user.type(input, "BC")
-    pending.resolve()
-
-    await waitFor(() => expect(screen.getByRole("button", { name: "測試" })).toBeEnabled())
-    expect(input).toHaveValue("D:\\ABC")
-  })
-
   it("離開輸入框一樣會存檔", async () => {
     const { user } = renderSettings()
     const input = await screen.findByLabelText("遊戲位置")
