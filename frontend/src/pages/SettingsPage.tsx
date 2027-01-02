@@ -300,6 +300,7 @@ export function SettingsPage() {
   }
 
   function renderGamePathTestResult() {
+    if (testGamePathMutation.isError) return <p className="text-xs text-destructive">{friendlyError(testGamePathMutation.error)}</p>
     const result = testGamePathMutation.data
     if (!result) return null
     if (result.ok) {

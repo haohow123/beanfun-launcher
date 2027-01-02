@@ -25,6 +25,23 @@ path. The launcher does not fall back to the registry, even when the
 registry would give a working path: the user chose a path, so the UI says
 that path is wrong instead of quietly launching a different one.
 
+The same holds while `settings.json` cannot be read, for example because
+another program has it locked:
+
+- If the launcher has read or saved the file since it started, it keeps
+  using the saved path it last knew. No saved path is also a known answer,
+  so the registry is still used then.
+- If it has not, it cannot tell whether the user chose a path. Unless the
+  environment variable is set, `GamePath`, `TestGamePath` with an empty
+  value and a launch all fail with `settings: file unreadable`, and nothing
+  is launched. They work again once the file can be read.
+
+A missing or corrupt file counts as no saved path, so the registry is used.
+
+Tests: `internal/launcher/service_gamepath_unreadable_test.go`,
+`TestFile_LoadGameExePath_WhileUnreadable`
+(`internal/settings/settings_failure_test.go`).
+
 ## Cleaning up a typed or pasted path
 
 The environment variable, `SetGamePath` and `TestGamePath` all pass the

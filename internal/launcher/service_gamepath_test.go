@@ -15,7 +15,7 @@ type fakeGamePathStore struct {
 	path string
 }
 
-func (f *fakeGamePathStore) LoadGameExePath() string { return f.path }
+func (f *fakeGamePathStore) LoadGameExePath() (string, error) { return f.path, nil }
 
 func (f *fakeGamePathStore) SaveGameExePath(p string) error {
 	f.path = p
@@ -162,7 +162,10 @@ func TestLauncherService_GamePath(t *testing.T) {
 	login := beanfun.NewLoginService(mgr)
 	svc := NewLauncherService(beanfun.NewSessionAccess(login), mgr, &fakeGamePathStore{path: path})
 
-	info := svc.GamePath()
+	info, err := svc.GamePath()
+	if err != nil {
+		t.Fatalf("GamePath() err = %v, want nil", err)
+	}
 	if info.Setting != path {
 		t.Errorf("Setting = %q, want %q", info.Setting, path)
 	}
@@ -185,7 +188,10 @@ func TestLauncherService_GamePath_InvalidSetting_NotLocal_NoFallbackToRegistry(t
 	login := beanfun.NewLoginService(mgr)
 	svc := NewLauncherService(beanfun.NewSessionAccess(login), mgr, &fakeGamePathStore{path: "relative/MapleStory.exe"})
 
-	info := svc.GamePath()
+	info, err := svc.GamePath()
+	if err != nil {
+		t.Fatalf("GamePath() err = %v, want nil", err)
+	}
 	if info.Source != GamePathSetting {
 		t.Errorf("Source = %q, want %q (no fallback to registry)", info.Source, GamePathSetting)
 	}
@@ -311,7 +317,10 @@ func TestLauncherService_TestGamePath_ExplicitPath(t *testing.T) {
 	login := beanfun.NewLoginService(mgr)
 	svc := NewLauncherService(beanfun.NewSessionAccess(login), mgr, nil)
 
-	check := svc.TestGamePath("relative/MapleStory.exe")
+	check, err := svc.TestGamePath("relative/MapleStory.exe")
+	if err != nil {
+		t.Fatalf("TestGamePath() err = %v, want nil", err)
+	}
 	if check.OK {
 		t.Fatalf("TestGamePath(relative) OK = true, want false")
 	}
@@ -326,7 +335,10 @@ func TestLauncherService_TestGamePath_TrimsWhitespace(t *testing.T) {
 	login := beanfun.NewLoginService(mgr)
 	svc := NewLauncherService(beanfun.NewSessionAccess(login), mgr, nil)
 
-	check := svc.TestGamePath("  " + path + "  ")
+	check, err := svc.TestGamePath("  " + path + "  ")
+	if err != nil {
+		t.Fatalf("TestGamePath() err = %v, want nil", err)
+	}
 	if !check.OK || check.Path != path {
 		t.Fatalf("TestGamePath(padded) = %+v, want OK at %q", check, path)
 	}
@@ -338,7 +350,10 @@ func TestLauncherService_TestGamePath_UnquotesExplorerPath(t *testing.T) {
 	login := beanfun.NewLoginService(mgr)
 	svc := NewLauncherService(beanfun.NewSessionAccess(login), mgr, nil)
 
-	check := svc.TestGamePath(`"` + path + `"`)
+	check, err := svc.TestGamePath(`"` + path + `"`)
+	if err != nil {
+		t.Fatalf("TestGamePath() err = %v, want nil", err)
+	}
 	if !check.OK || check.Path != path {
 		t.Fatalf("TestGamePath(quoted) = %+v, want OK at %q", check, path)
 	}
@@ -353,7 +368,10 @@ func TestLauncherService_TestGamePath_EmptyUsesEffective(t *testing.T) {
 	login := beanfun.NewLoginService(mgr)
 	svc := NewLauncherService(beanfun.NewSessionAccess(login), mgr, &fakeGamePathStore{path: path})
 
-	check := svc.TestGamePath("")
+	check, err := svc.TestGamePath("")
+	if err != nil {
+		t.Fatalf("TestGamePath() err = %v, want nil", err)
+	}
 	if !check.OK || check.Path != path {
 		t.Fatalf("TestGamePath(\"\") = %+v, want OK at %q", check, path)
 	}

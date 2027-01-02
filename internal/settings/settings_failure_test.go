@@ -219,3 +219,56 @@ func TestFile_Save_MissingFileStillWorks(t *testing.T) {
 		})
 	}
 }
+
+func TestFile_LoadGameExePath_WhileUnreadable(t *testing.T) {
+	tests := []struct {
+		name    string
+		file    string
+		before  func(t *testing.T, f *File)
+		want    string
+		wantErr error
+	}{
+		{name: "never read", file: goodSettingsJSON, before: func(*testing.T, *File) {}, wantErr: ErrUnreadable},
+		{name: "only ever corrupt", file: "{not json", before: func(_ *testing.T, f *File) { f.Load() }, wantErr: ErrUnreadable},
+		{name: "read earlier", file: goodSettingsJSON, before: func(_ *testing.T, f *File) { f.Load() }, want: "/g/MapleStory.exe"},
+		{name: "read earlier, no path chosen", file: `{}`, before: func(_ *testing.T, f *File) { f.Load() }, want: ""},
+		{name: "no file earlier", before: func(_ *testing.T, f *File) { f.Load() }, want: ""},
+		{name: "saved without reading back", file: goodSettingsJSON, before: func(t *testing.T, f *File) {
+			if err := f.SaveGameExePath("/x/MapleStory.exe"); err != nil {
+				t.Fatal(err)
+			}
+		}, want: "/x/MapleStory.exe"},
+		{name: "cleared without reading back", file: goodSettingsJSON, before: func(t *testing.T, f *File) {
+			if err := f.SaveGameExePath(""); err != nil {
+				t.Fatal(err)
+			}
+		}, want: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "settings.json")
+			if tt.file != "" {
+				writeFile(t, path, tt.file)
+			}
+			f := NewFile(path)
+			tt.before(t, f)
+			f.readFile = func(string) ([]byte, error) { return nil, errReadDenied }
+
+			if got, err := f.LoadGameExePath(); got != tt.want || !errors.Is(err, tt.wantErr) {
+				t.Fatalf("LoadGameExePath() = %q, %v; want %q, %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestFile_LoadGameExePath_CorruptFileIsNotRemembered(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	writeFile(t, path, goodSettingsJSON)
+	f := NewFile(path)
+	f.Load()
+	writeFile(t, path, "{not json")
+
+	if got, err := f.LoadGameExePath(); got != "" || err != nil {
+		t.Fatalf("LoadGameExePath() = %q, %v; want the default, nil", got, err)
+	}
+}

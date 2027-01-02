@@ -48,6 +48,24 @@ test("設定檔讀不到", async ({ launcher, page }) => {
   await launcher.shot("首頁-設定檔讀不到")
 })
 
+test("開啟後一直讀不到設定檔時，遊戲位置和測試都說讀不到", async ({ launcher, page }) => {
+  const unreadable = () => {
+    throw new Error("settings: file unreadable: read failed")
+  }
+  await launcher.open({
+    backend: {
+      "settings.Status": () => new Status({ problem: "unreadable" }),
+      "launcher.GamePath": unreadable,
+      "launcher.TestGamePath": unreadable,
+    },
+  })
+  await launcher.openSettings()
+  await expect(page.getByText("讀不到遊戲位置：設定檔目前讀不到")).toBeVisible()
+  await page.getByRole("button", { name: "測試", exact: true }).click()
+  await expect(page.getByText(/^設定檔目前讀不到，這次沒有存檔/)).toBeVisible()
+  await launcher.shot("設定-遊戲位置讀不到")
+})
+
 test("鍵盤焦點和已選取分得開", async ({ launcher, page }) => {
   await launcher.open()
   await launcher.openSettings()

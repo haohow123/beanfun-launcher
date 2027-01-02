@@ -145,6 +145,15 @@ describe("遊戲位置讀取失敗", () => {
     expect(screen.queryByText(/讀不到遊戲位置/)).toBeNull()
   })
 
+  it("設定檔讀不到時按測試，會說讀不到設定檔", async () => {
+    vi.mocked(LauncherService.TestGamePath).mockRejectedValueOnce(new Error("settings: file unreadable: read failed"))
+    const { user } = renderSettings()
+
+    await user.click(await screen.findByRole("button", { name: "測試" }))
+
+    expect(await screen.findByText(/設定檔目前讀不到/)).toBeVisible()
+  })
+
   it("還在讀取時輸入框不顯示找不到遊戲", async () => {
     vi.mocked(LauncherService.GamePath).mockReturnValue(new Promise(() => undefined) as never)
     renderSettings()
