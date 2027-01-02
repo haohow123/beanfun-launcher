@@ -42,7 +42,7 @@ publishes one file, `beanfun-launcher.exe`. The tag goes into the build as
   Runtime, and an installer cannot save the UAC prompt.
 - Without that runtime `main.go` shows a message box that says where to get it,
   and closes before a window is made. `diag.WebviewError` cannot do this: when a
-  window fails to start, Wails v3.1.0 drops our error handler and exits, so the
+  window fails to start, Wails v3.2.0 drops our error handler and exits, so the
   launcher would just not appear.
 - The release is created without `--prerelease`: GitHub refuses a release that
   is both a prerelease and the latest, and the README links to

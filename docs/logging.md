@@ -20,7 +20,7 @@ services log the errors they handle, and every error a bound method
 returns to the frontend is logged by `diag.BoundMethodError`.
 
 `main.go` registers every service with `diag.ServiceOptions`, which sets
-`BoundMethodError` as that service's `MarshalError`. Wails v3.1.0 calls
+`BoundMethodError` as that service's `MarshalError`. Wails v3.2.0 calls
 only the per-service `MarshalError` for an error a service method
 returns; the application-level `Options.MarshalError` is stored and never
 used, so setting it there logs nothing. `BoundMethodError` returns nil,
