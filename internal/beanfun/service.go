@@ -5,6 +5,7 @@ package beanfun
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"io"
 	"log/slog"
@@ -233,13 +234,17 @@ func isIPBlockedErr(err error) bool {
 	return errors.As(err, &le) && le.Kind == KindIPBlocked
 }
 
-func isConnectionErr(err error) bool {
+func isQuickConnectionErr(err error) bool {
 	var refused redirectError
-	if errors.As(err, &refused) {
+	var badCert *tls.CertificateVerificationError
+	if errors.As(err, &refused) || errors.As(err, &badCert) {
 		return false
 	}
 	var netErr net.Error
-	return errors.As(err, &netErr) || errors.Is(err, io.ErrUnexpectedEOF)
+	if errors.As(err, &netErr) {
+		return !netErr.Timeout()
+	}
+	return errors.Is(err, io.ErrUnexpectedEOF)
 }
 
 // StartQRLogin mints a fresh client and returns its QR and deeplink, leaving existing logins untouched.
@@ -579,7 +584,7 @@ func (s *LoginService) advanceQRState(ctx context.Context, gen uint64, client *B
 	prev := s.cachedQRState()
 
 	outcome, err := client.pollQRLoginStatus(ctx, pendingQR)
-	if isConnectionErr(err) {
+	if isQuickConnectionErr(err) {
 		pendingQR.connectionFailuresInARow++
 		slog.Warn("qr-poll: connection failed", "err", err, "in_a_row", pendingQR.connectionFailuresInARow)
 		if pendingQR.connectionFailuresInARow < qrPollConnectionFailuresBeforeShown {

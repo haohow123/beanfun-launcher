@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -785,12 +786,19 @@ func TestOnQRStateChanged_StaleGenerationDoesNotEmit(t *testing.T) {
 
 func TestQRPollTick_ShowsConnectionFailureOnlyWhenItRepeats(t *testing.T) {
 	const (
-		dropped = "dropped connection"
-		cutOff  = "reply cut off"
-		refused = "redirect outside Gamania"
-		http500 = "HTTP 500"
+		dropped       = "dropped connection"
+		cutOff        = "reply cut off"
+		noReply       = "no reply until the poll times out"
+		stalledReply  = "reply stalls until the poll times out"
+		untrustedCert = "untrusted TLS certificate"
+		refused       = "redirect outside Gamania"
+		http500       = "HTTP 500"
 	)
-	const connectionError = "http transport error"
+	const (
+		connectionError  = "http transport error"
+		timeoutError     = "context deadline exceeded"
+		certificateError = "failed to verify certificate"
+	)
 	type step struct {
 		answer      string
 		wantStatus  QRStatus
@@ -836,6 +844,28 @@ func TestQRPollTick_ShowsConnectionFailureOnlyWhenItRepeats(t *testing.T) {
 			{dropped, QRStatusPending, ""},
 			{cutOff, QRStatusPending, connectionError},
 		}},
+		{"a poll that times out is shown at once", []step{
+			{"Wait Login", QRStatusPending, ""},
+			{noReply, QRStatusPending, timeoutError},
+			{"Wait Login", QRStatusPending, ""},
+			{stalledReply, QRStatusPending, timeoutError},
+			{"Wait Login", QRStatusPending, ""},
+		}},
+		{"an untrusted certificate is shown at once", []step{
+			{"Wait Login", QRStatusPending, ""},
+			{untrustedCert, QRStatusPending, certificateError},
+			{"Wait Login", QRStatusPending, ""},
+		}},
+		{"a timeout stays on screen and resets the count of quick failures", []step{
+			{"Wait Login", QRStatusPending, ""},
+			{dropped, QRStatusPending, ""},
+			{dropped, QRStatusPending, ""},
+			{noReply, QRStatusPending, timeoutError},
+			{dropped, QRStatusPending, timeoutError},
+			{dropped, QRStatusPending, timeoutError},
+			{dropped, QRStatusPending, "EOF"},
+			{"Wait Login", QRStatusPending, ""},
+		}},
 		{"a refused redirect is shown at once", []step{
 			{"Wait Login", QRStatusPending, ""},
 			{refused, QRStatusPending, "redirect outside Gamania refused"},
@@ -860,10 +890,17 @@ func TestQRPollTick_ShowsConnectionFailureOnlyWhenItRepeats(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			var polls atomic.Int32
+			var current atomic.Int32
 			mux := serviceTestMux("", false)
 			mux.HandleFunc("/QRLogin/CheckLoginStatus", func(w http.ResponseWriter, r *http.Request) {
-				switch answer := tt.steps[polls.Add(1)-1].answer; answer {
+				switch answer := tt.steps[current.Load()].answer; answer {
+				case noReply:
+					<-r.Context().Done()
+				case stalledReply:
+					w.Header().Set("Content-Length", "1000")
+					writeJSON(w, pollResponseBody("Wait Login"))
+					_ = http.NewResponseController(w).Flush()
+					<-r.Context().Done()
 				case dropped:
 					panic(http.ErrAbortHandler)
 				case cutOff:
@@ -880,13 +917,29 @@ func TestQRPollTick_ShowsConnectionFailureOnlyWhenItRepeats(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			t.Cleanup(srv.Close)
 			s, client, init := newTickFixture(t, srv)
+			untrustedSrv := httptest.NewUnstartedServer(mux)
+			untrustedSrv.Config.ErrorLog = log.New(io.Discard, "", 0)
+			untrustedSrv.StartTLS()
+			t.Cleanup(untrustedSrv.Close)
+			untrustedClient := *client
+			untrustedClient.endpoints = stubEndpoints(t, untrustedSrv)
 
 			for i, st := range tt.steps {
+				current.Store(int32(i))
+				ctx, pollClient := context.Background(), client
+				switch st.answer {
+				case noReply, stalledReply:
+					shortCtx, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+					defer cancel()
+					ctx = shortCtx
+				case untrustedCert:
+					pollClient = &untrustedClient
+				}
 				wantDelay := qrPollInterval
 				if st.wantStatus == QRStatusExpired {
 					wantDelay = 0
 				}
-				if delay := s.qrPollTick(context.Background(), 0, client, init); delay != wantDelay {
+				if delay := s.qrPollTick(ctx, 0, pollClient, init); delay != wantDelay {
 					t.Errorf("poll %d (%s): delay = %v, want %v", i+1, st.answer, delay, wantDelay)
 				}
 				got := s.QRStatusNow()
