@@ -233,6 +233,19 @@ func TestSaveDiscord_RefusedKeepsTheSavedOne(t *testing.T) {
 	}
 }
 
+func TestSaveDiscord_FailedCheckLeavesNoCopy(t *testing.T) {
+	w := newWorld(t, "2026-12-22 12:00:00", `[]`)
+	w.save(t, ChannelDiscord, mine)
+	w.checkErr = errOffline
+	if _, err := w.svc.SaveDiscord(theirs.Webhook, ""); !errors.Is(err, errOffline) {
+		t.Fatalf("SaveDiscord = %v, want %v", err, errOffline)
+	}
+	w.wantDiscord(t, mine)
+	if _, err := os.Stat(w.svc.staged()); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the checked copy is still there: %v", err)
+	}
+}
+
 func TestChoose_WebhookInTheFile(t *testing.T) {
 	tests := []struct {
 		name     string
