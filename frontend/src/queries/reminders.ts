@@ -1,4 +1,4 @@
-import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { type QueryClient, useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Events } from "@wailsio/runtime"
 import { useEffect, useRef, useState } from "react"
 
@@ -112,9 +112,16 @@ export function useSetReminderChannelMutation() {
   })
 }
 
+const saveDiscordMutationKey = ["reminders", "saveDiscord"] as const
+
+export function useIsSavingDiscord() {
+  return useIsMutating({ mutationKey: saveDiscordMutationKey }) > 0
+}
+
 export function useSaveDiscordMutation() {
   const qc = useQueryClient()
   return useMutation({
+    mutationKey: saveDiscordMutationKey,
     mutationFn: ({ webhook, role }: { webhook: string; role: string }) => RemindersService.SaveDiscord(webhook, role),
     onSettled: () => Promise.all([refreshState(qc), qc.invalidateQueries({ queryKey: discordQueryKey })]),
   })
