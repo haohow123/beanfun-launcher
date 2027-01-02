@@ -38,7 +38,7 @@ function useListActions(state: State, onChange: () => void) {
   const useDefault = useDefaultListMutation()
   const useCustom = useCustomListMutation()
   const stop = useStopDefaultListMutation()
-  const downloadFailure = useLastSettled(useDefault.error, useDefault.isPending)
+  const downloadFailure = useLastSettled(state.updateError ? undefined : useDefault.error, useDefault.isPending)
   const listBeforeDownload = useLastSettled(state.list, useDefault.isPending)
   const hasSwitchedList = state.list !== listBeforeDownload
   const [isPicking, setIsPicking] = useState(false)

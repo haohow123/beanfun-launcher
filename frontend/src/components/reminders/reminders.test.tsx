@@ -462,6 +462,26 @@ describe("清單設定", () => {
     expect(manage.queryByRole("alert")).toBeNull()
   })
 
+  it("已經在用預設清單時更新失敗，重試成功後其餘內容還在讀，不會冒出沒有套用的說明", async () => {
+    seed(preset)
+    reminders.UseDefaultList.mockImplementation((async () => {
+      change({ updateError: OFFLINE })
+      throw new Error(OFFLINE)
+    }) as unknown as typeof RemindersService.UseDefaultList)
+    const view = await renderHome()
+    const manage = await openManage(view, /今天的待辦 0\/2/)
+    await view.user.click(manage.getByRole("button", { name: "立即更新" }))
+    expect(await manage.findByRole("alert")).toHaveTextContent("這次沒更新成功")
+    const retry = await manage.findByRole("button", { name: "重試" })
+
+    reminders.UseDefaultList.mockImplementation((async () => change({ updateError: "" })) as typeof RemindersService.UseDefaultList)
+    reminders.Overview.mockClear().mockReturnValue(new Promise(() => undefined) as never)
+    await view.user.click(retry)
+    await waitFor(() => expect(reminders.Overview).toHaveBeenCalled())
+    expect(await manage.findByRole("button", { name: "更新中…" })).toBeVisible()
+    expect(manage.queryByRole("alert")).toBeNull()
+  })
+
   it("取消選檔不做任何事", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows })
     vi.mocked(Dialogs.OpenFile).mockRejectedValue(new Error("cancelled by user"))

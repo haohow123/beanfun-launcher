@@ -60,7 +60,9 @@ reading a query that has no data. This holds for:
 - The home reminder card when the settings cannot be read, so the sentence
   about the missing Windows desktop does not turn into the general one.
 - `預設清單沒有套用` under 清單 on the settings page. It also goes away as
-  soon as the default list is in use, before the rest has been read again.
+  soon as the default list has replaced another list, before the rest has
+  been read again. It never appears after a successful retry of a failed
+  update (`這次沒更新成功`), which is a different message.
 
 The game path placeholder is empty whenever no game path has loaded,
 including while the first read or a retry is running.
