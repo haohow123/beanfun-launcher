@@ -4,7 +4,7 @@ import { Channel, CheckResult, Chosen, Discord, ListKind, State, TaskOwner, Task
 
 import reminderDays from "@/test/reminderDays.json" with { type: "json" }
 
-import { check, customList, defaultList, failWith, overview, reminderDay, reminderJanuaryDay, reminderPeriodDay } from "./fakeBackend"
+import { check, customList, defaultList, failWith, never, overview, reminderDay, reminderJanuaryDay, reminderPeriodDay } from "./fakeBackend"
 import { expect, test } from "./launcher"
 
 const OFFLINE = "reminders: could not download the preset: timeout"
@@ -310,6 +310,26 @@ test("下載失敗時說明原因，可以重試", async ({ launcher, page }) =>
   await launcher.openSettings("活動與提醒")
   await expect(page.getByRole("region", { name: "清單" }).getByText("還沒下載到清單")).toBeVisible()
   await launcher.shot("提醒-設定沒下載到")
+})
+
+test("換成預設清單失敗後按重試，結果回來前說明留著", async ({ launcher, page }) => {
+  let isRetrying = false
+  await launcher.open({
+    backend: {
+      "reminders.State": () => new State(customList),
+      "reminders.UseDefaultList": (...args) => (isRetrying ? never(...args) : failWith(OFFLINE)(...args)),
+    },
+  })
+  await launcher.openSettings("活動與提醒")
+  const list = page.getByRole("region", { name: "清單" })
+  await list.getByText("預設清單", { exact: true }).click()
+  const banner = list.getByRole("alert").filter({ hasText: "預設清單沒有套用：連不上網路，或清單的網頁暫時有問題。" })
+  await expect(banner).toBeVisible()
+  isRetrying = true
+  await banner.getByRole("button", { name: "重試" }).click()
+  await expect(banner.getByRole("button", { name: "重試中…" })).toBeDisabled()
+  await banner.scrollIntoViewIfNeeded()
+  await launcher.shot("提醒-預設清單重試中")
 })
 
 test("新清單這一版用不了、還沒下載過時，首頁的重試換成開啟下載頁", async ({ launcher, page }) => {
