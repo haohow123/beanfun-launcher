@@ -7,15 +7,13 @@ import (
 	"log/slog"
 )
 
-// qrLoginInit is the internal state after the init steps succeed. The
-// public QRStart only exposes BitmapBase64 and Deeplink; SKey and
-// VerificationToken are stashed by LoginService for the later poll +
-// finalize stages.
 type qrLoginInit struct {
 	SKey              string
-	BitmapBase64      string // raw base64, no "data:" prefix
-	Deeplink          string // "" if server omitted
+	BitmapBase64      string
+	Deeplink          string
 	VerificationToken string
+
+	connectionFailuresInARow int
 }
 
 // initQRLoginResponse mirrors the InitLogin JSON envelope. Pointer

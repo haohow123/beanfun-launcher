@@ -34,8 +34,18 @@ What each poll does:
 | `Success`, login installed | `approved` | ends |
 | `Success`, but 5 logins already exist and none has the same account | previous status + error | ends |
 | `Success`, but finalizing fails | previous status + error | keeps polling, unless the failure is an IP lock |
-| Unknown or missing `ResultMessage`, bad JSON, transport error | previous status + error | keeps polling |
+| Connection failure, 1st or 2nd in a row | unchanged | keeps polling |
+| Connection failure, 3rd in a row or later | previous status + error | keeps polling |
+| Unknown or missing `ResultMessage`, bad JSON, HTTP error status, refused redirect | previous status + error | keeps polling |
 | IP lock (`KindIPBlocked`) | previous status + error | ends after that one request, and arms the cooldown |
+
+A connection failure is a poll that got no complete answer: no connection,
+a dropped connection, a timeout, or a reply cut off midway. One blip used
+to show 登入失敗 until the next poll two seconds later, so the first two in
+a row stay hidden (`qrPollConnectionFailuresBeforeShown`). Any answer from
+the server resets the count, and so does a new QR. An error that is already
+on screen stays there during the hidden failures. A failed finalize is
+never counted: the phone has already confirmed, so it shows at once.
 
 The loop's return value only says whether to poll again; `approved` and
 `expired` both end the loop, so the state is what tells them apart.

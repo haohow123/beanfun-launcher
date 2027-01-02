@@ -1,7 +1,6 @@
 package beanfun
 
 import (
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -14,6 +13,10 @@ const maxRedirects = 10
 var gamaniaDomains = []string{"beanfun.com", "gamania.com"}
 
 var plainHostRE = regexp.MustCompile(`^[A-Za-z0-9.-]+$`)
+
+type redirectError string
+
+func (e redirectError) Error() string { return string(e) }
 
 func isGamaniaURL(u *url.URL) bool {
 	if u.Scheme != "https" || !plainHostRE.MatchString(u.Hostname()) {
@@ -34,10 +37,10 @@ func isSameOrigin(a, b *url.URL) bool {
 
 func (e Endpoints) checkRedirect(req *http.Request, via []*http.Request) error {
 	if len(via) >= maxRedirects {
-		return errors.New("too many redirects")
+		return redirectError("too many redirects")
 	}
 	if isGamaniaURL(req.URL) || isSameOrigin(req.URL, e.LoginBase) || isSameOrigin(req.URL, e.PortalBase) {
 		return nil
 	}
-	return fmt.Errorf("redirect outside Gamania refused: %s://%s", req.URL.Scheme, req.URL.Host)
+	return redirectError(fmt.Sprintf("redirect outside Gamania refused: %s://%s", req.URL.Scheme, req.URL.Host))
 }
