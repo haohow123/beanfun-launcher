@@ -25,7 +25,7 @@ const statusUnreadable: BannerContent = {
 function bannerContent(problem: string, backupPath: string, dismissedBackup: string): BannerContent | null {
   if (problem === "unreadable") {
     return {
-      text: "設定檔目前讀不到（可能被其他程式鎖住），畫面上是預設值，恢復前不會存檔。",
+      text: "設定檔目前讀不到（可能被其他程式鎖住），設定可能顯示成預設值，恢復前不會存檔。",
       retry: true,
       dismissible: false,
     }

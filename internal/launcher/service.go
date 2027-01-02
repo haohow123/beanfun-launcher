@@ -90,9 +90,8 @@ var errGameAlreadyRunning = errors.New("game already running; use Launch to inje
 // errNoGamePathStore guards SetGamePath against a nil store.
 var errNoGamePathStore = errors.New("launcher: game path store not configured")
 
-// GamePathStore persists the user-configured game executable path across launches.
 type GamePathStore interface {
-	LoadGameExePath() string
+	LoadGameExePath() (string, error)
 	SaveGameExePath(string) error
 }
 
@@ -178,30 +177,35 @@ func (s *LauncherService) setLastUsedSID(sid string) {
 	s.mu.Unlock()
 }
 
-// settingPath reads the persisted settings-page game path, treating a nil
-// store (as used by tests that skip this feature) as unconfigured.
-func (s *LauncherService) settingPath() string {
+func (s *LauncherService) settingPath() (string, error) {
 	if s.store == nil {
-		return ""
+		return "", nil
 	}
 	return s.store.LoadGameExePath()
 }
 
-// GamePath is the settings page's source for the game-path section: the raw
-// setting, the registry's current detection regardless of the setting (for
-// the input's placeholder), which one is actually in effect, and whether
-// that effective path passes checkGameExe.
-func (s *LauncherService) GamePath() GamePathInfo {
-	setting := s.settingPath()
+func (s *LauncherService) effectiveGamePath() (setting, effective string, source GamePathSource, gameErr *LauncherError) {
+	setting, err := s.settingPath()
+	effective, source = resolveGameExe(setting)
+	if err != nil && source != GamePathEnv {
+		return "", "", GamePathNone, ErrSavedGamePathUnknown(err)
+	}
+	return setting, effective, source, nil
+}
+
+func (s *LauncherService) GamePath() (GamePathInfo, error) {
+	setting, effective, source, err := s.effectiveGamePath()
+	if err != nil {
+		return GamePathInfo{}, err
+	}
 	detected, _ := readGameExeFromRegistryFn()
-	effective, source := resolveGameExe(setting)
 	return GamePathInfo{
 		Setting:   setting,
 		Detected:  detected,
 		Effective: effective,
 		Source:    source,
 		Check:     checkGameExe(effective),
-	}
+	}, nil
 }
 
 // SetGamePath validates and persists the settings-page path without
@@ -228,22 +232,23 @@ func (s *LauncherService) saveGamePath(p string) error {
 	return s.store.SaveGameExePath(p)
 }
 
-// TestGamePath runs checkGameExe against p (or, when empty, the currently
-// effective path) — the exact check Spawn* runs — so the settings page's
-// test button reports precisely what a real launch would see.
-func (s *LauncherService) TestGamePath(p string) GameCheck {
+func (s *LauncherService) TestGamePath(p string) (GameCheck, error) {
 	p = normalizeGamePath(p)
 	if p == "" {
-		p, _ = resolveGameExe(s.settingPath())
+		_, effective, _, err := s.effectiveGamePath()
+		if err != nil {
+			return GameCheck{}, err
+		}
+		p = effective
 	}
-	return checkGameExe(p)
+	return checkGameExe(p), nil
 }
 
-// resolveCheckedGameExe is Spawn*'s shared pre-launch guard, run before
-// findGameWindowFn or spawnFn and factored out so a test can exercise it
-// without a live login session (which would otherwise short-circuit first).
 func (s *LauncherService) resolveCheckedGameExe() (gameExe string, warnings []string, gameErr *LauncherError) {
-	gameExe, _ = resolveGameExe(s.settingPath())
+	_, gameExe, _, err := s.effectiveGamePath()
+	if err != nil {
+		return "", nil, err
+	}
 	check := checkGameExe(gameExe)
 	if !check.OK {
 		return "", nil, errFromGameCheck(check)

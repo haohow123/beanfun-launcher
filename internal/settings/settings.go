@@ -86,13 +86,12 @@ func isValidKind(k alertsound.Kind) bool {
 	return false
 }
 
-// File is a settings document backed by one JSON file on disk, guarded by a
-// mutex so Load/Save from concurrent Wails calls don't race.
 type File struct {
-	mu         sync.Mutex
-	path       string
-	readFile   func(string) ([]byte, error)
-	backupPath string
+	mu                   sync.Mutex
+	path                 string
+	readFile             func(string) ([]byte, error)
+	backupPath           string
+	lastKnownGameExePath *string
 }
 
 // An empty path makes Load return Defaults() and Save fail, so the app runs on in-memory defaults.
@@ -142,8 +141,15 @@ func (f *File) read() ([]byte, error) {
 	return os.ReadFile(f.path)
 }
 
-// loadLocked returns Defaults() alongside ErrUnreadable or errCorrupt when the file can't be used.
 func (f *File) loadLocked() (Settings, error) {
+	s, err := f.parseLocked()
+	if err == nil {
+		f.lastKnownGameExePath = &s.GameExePath
+	}
+	return s, err
+}
+
+func (f *File) parseLocked() (Settings, error) {
 	if f.path == "" {
 		return Defaults(), nil
 	}
@@ -214,6 +220,7 @@ func (f *File) saveLocked(s Settings) error {
 	if err := f.writeLocked(s); err != nil {
 		return fmt.Errorf("%w: %w", ErrNotSaved, err)
 	}
+	f.lastKnownGameExePath = &s.GameExePath
 	return nil
 }
 
@@ -290,9 +297,17 @@ func (f *File) SavePrefs(p alertsound.Prefs) error {
 	return f.saveLocked(s)
 }
 
-// LoadGameExePath implements launcher.GamePathStore.
-func (f *File) LoadGameExePath() string {
-	return f.Load().GameExePath
+func (f *File) LoadGameExePath() (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	s, err := f.loadLocked()
+	if !errors.Is(err, ErrUnreadable) {
+		return s.GameExePath, nil
+	}
+	if f.lastKnownGameExePath == nil {
+		return "", err
+	}
+	return *f.lastKnownGameExePath, nil
 }
 
 // SaveGameExePath implements launcher.GamePathStore: it merges p into the

@@ -5,6 +5,7 @@ export const FRIENDLY: ReadonlyArray<readonly [string, string]> = [
     "reminders: write scripts",
     "寫不進提醒腳本的資料夾，請確認磁碟還有空間。還是不行的話，到 %LOCALAPPDATA%\\beanfun-launcher 把 reminders 資料夾改名，再重新選擇清單",
   ],
+  ["saved game path unknown", "設定檔目前讀不到，無法確認遊戲位置，請稍後再試"],
   ["settings: file unreadable", "設定檔目前讀不到，這次沒有存檔，請稍後再試"],
   ["no desktop user to write as", "找不到目前登入的 Windows 使用者，這次沒有存檔。請用自己的 Windows 帳號開啟 launcher"],
   ["ip temporarily blocked", "beanfun 暫時鎖定此 IP，請稍後再試"],

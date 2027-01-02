@@ -3,7 +3,8 @@
 How `internal/settings` reads and writes `settings.json`: the alert sound,
 the game path, login group names and the appearance. It never holds
 credentials (see [PRIVACY.md](../PRIVACY.md)). Where the file lives is in
-README.md and PRIVACY.md.
+README.md and PRIVACY.md. A mutex in `File` keeps concurrent Wails calls
+from racing.
 
 ## Reading
 
@@ -11,7 +12,11 @@ README.md and PRIVACY.md.
 
 - No file, or no config directory: the defaults.
 - The file exists but cannot be read: the defaults, and writes are refused
-  so the file is not overwritten (see Writing).
+  so the file is not overwritten (see Writing). The game path is the
+  exception: `LoadGameExePath` returns the path last read or saved since the
+  launcher started, or `ErrUnreadable` when there is none, so a locked file
+  never makes the launcher start a different copy of the game
+  ([game-path.md](game-path.md)).
 - The file is not valid JSON: the defaults. The next write first moves the
   bad file aside (see Writing).
 - `alertSound.selected.kind` is one this build does not know: only the
@@ -33,6 +38,9 @@ Tests (`internal/settings/settings_test.go`): `TestFile_Load_MissingFile`,
 `TestFile_Load_GameExePath_Trimmed`,
 `TestFile_Load_InvalidGameExePath_Retained`,
 `TestFile_Load_DropsBlankLoginNames`, `TestFile_LoginNames`;
+`TestFile_LoadGameExePath_WhileUnreadable`,
+`TestFile_LoadGameExePath_CorruptFileIsNotRemembered`
+(`settings_failure_test.go`);
 `TestFile_Appearance` (`appearance_test.go`).
 
 ## The banner in the UI

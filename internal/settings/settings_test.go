@@ -54,8 +54,8 @@ func TestFile_SaveLoadGameExePath_RoundTrip(t *testing.T) {
 	if err := f.SaveGameExePath(want); err != nil {
 		t.Fatalf("SaveGameExePath() = %v, want nil", err)
 	}
-	if got := f.LoadGameExePath(); got != want {
-		t.Fatalf("LoadGameExePath() = %q, want %q", got, want)
+	if got, err := f.LoadGameExePath(); err != nil || got != want {
+		t.Fatalf("LoadGameExePath() = %q (err %v), want %q", got, err, want)
 	}
 }
 

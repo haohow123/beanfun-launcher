@@ -106,8 +106,8 @@ func TestFile_Save_RunsWritesThroughAsUser(t *testing.T) {
 	if calls < 1 {
 		t.Fatalf("asUserFn calls = %d, want at least 1", calls)
 	}
-	if got := NewFile(path).LoadGameExePath(); got != "/x/MapleStory.exe" {
-		t.Fatalf("LoadGameExePath = %q, want /x/MapleStory.exe", got)
+	if got, err := NewFile(path).LoadGameExePath(); err != nil || got != "/x/MapleStory.exe" {
+		t.Fatalf("LoadGameExePath = %q (err %v), want /x/MapleStory.exe", got, err)
 	}
 }
 

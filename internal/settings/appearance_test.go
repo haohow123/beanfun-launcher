@@ -57,8 +57,8 @@ func TestFile_SaveAppearance_OtherFieldsUntouched(t *testing.T) {
 	if err := f.SaveAppearance(AppearanceDark); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.LoadGameExePath(); got != `C:\Games\MapleStory.exe` {
-		t.Errorf("GameExePath = %q after SaveAppearance", got)
+	if got, err := f.LoadGameExePath(); err != nil || got != `C:\Games\MapleStory.exe` {
+		t.Errorf("GameExePath = %q (err %v) after SaveAppearance", got, err)
 	}
 }
 

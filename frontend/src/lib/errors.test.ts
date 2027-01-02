@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { FRIENDLY, UNKNOWN_ERROR, friendlyError } from "./errors"
+import { FRIENDLY, UNKNOWN_ERROR, friendlyError, isGamePathError } from "./errors"
 
 const repo = join(import.meta.dirname, "..", "..", "..")
 
@@ -26,6 +26,12 @@ describe("friendlyError", () => {
     const raw = `rename ${["C:", "Users", "someone", "AppData", "settings.json"].join("\\")}: Access is denied.`
     expect(friendlyError(new Error(raw))).toBe(UNKNOWN_ERROR)
     expect(friendlyError("boom")).toBe(UNKNOWN_ERROR)
+  })
+
+  it("設定檔讀不到而不能啟動時，說的是設定檔，不叫人去設定遊戲位置", () => {
+    const err = new Error("launcher: saved game path unknown: settings: file unreadable: read failed")
+    expect(friendlyError(err)).toBe("設定檔目前讀不到，無法確認遊戲位置，請稍後再試")
+    expect(isGamePathError(err)).toBe(false)
   })
 
   it("自訂音檔被刪掉後試聽，說的是音檔無法播放", () => {

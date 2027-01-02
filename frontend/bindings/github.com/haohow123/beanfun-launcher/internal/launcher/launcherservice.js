@@ -42,10 +42,6 @@ import * as beanfun$0 from "../beanfun/models.js";
 import * as $models from "./models.js";
 
 /**
- * GamePath is the settings page's source for the game-path section: the raw
- * setting, the registry's current detection regardless of the setting (for
- * the input's placeholder), which one is actually in effect, and whether
- * that effective path passes checkGameExe.
  * @returns {$CancellablePromise<$models.GamePathInfo>}
  */
 export function GamePath() {
@@ -232,9 +228,6 @@ export function SpawnGameClean() {
 }
 
 /**
- * TestGamePath runs checkGameExe against p (or, when empty, the currently
- * effective path) — the exact check Spawn* runs — so the settings page's
- * test button reports precisely what a real launch would see.
  * @param {string} p
  * @returns {$CancellablePromise<$models.GameCheck>}
  */

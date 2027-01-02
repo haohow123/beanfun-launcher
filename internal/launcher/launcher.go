@@ -59,6 +59,10 @@ func ErrNoGamePath() *LauncherError {
 	return &LauncherError{Kind: KindGameExeMissing, Msg: problemNoGamePath}
 }
 
+func ErrSavedGamePathUnknown(cause error) *LauncherError {
+	return &LauncherError{Kind: KindGameExeMissing, Msg: "saved game path unknown", Cause: cause}
+}
+
 // ErrGameExeMissing is returned when a resolved game path doesn't exist on
 // disk, with the source visible to the caller via GamePathInfo.Source.
 func ErrGameExeMissing() *LauncherError {
