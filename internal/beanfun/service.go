@@ -138,8 +138,6 @@ const (
 
 	qrPollConnectionFailuresBeforeShown = 3
 
-	// qrPollTaskName is the bgtask registry key; re-registering supersedes the previous loop, and
-	// Reset() stops it.
 	qrPollTaskName = "beanfun-qr-poll"
 )
 
