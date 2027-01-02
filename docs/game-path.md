@@ -108,6 +108,9 @@ before a launch report a missing file.
 it. With an empty value it checks the path currently in effect, so the
 button shows exactly what a launch would see.
 
+Text typed while a save is still running stays in the input when that save
+finishes. Only the text that was saved is replaced by the stored path.
+
 ## The settings page input
 
 The input's placeholder is the path found in the registry, or a line
