@@ -782,3 +782,121 @@ func TestOnQRStateChanged_StaleGenerationDoesNotEmit(t *testing.T) {
 		t.Errorf("status = %q, want %q (untouched)", st.Status, QRStatusExpired)
 	}
 }
+
+func TestQRPollTick_ShowsConnectionFailureOnlyWhenItRepeats(t *testing.T) {
+	const (
+		dropped = "dropped connection"
+		cutOff  = "reply cut off"
+		refused = "redirect outside Gamania"
+		http500 = "HTTP 500"
+	)
+	const connectionError = "http transport error"
+	type step struct {
+		answer      string
+		wantStatus  QRStatus
+		wantErrPart string
+	}
+	tests := []struct {
+		name  string
+		steps []step
+	}{
+		{"one failure between good polls stays hidden", []step{
+			{"Wait Login", QRStatusPending, ""},
+			{dropped, QRStatusPending, ""},
+			{"Wait Login", QRStatusPending, ""},
+		}},
+		{"third failure in a row is shown until a poll succeeds", []step{
+			{"Wait Login", QRStatusPending, ""},
+			{dropped, QRStatusPending, ""},
+			{dropped, QRStatusPending, ""},
+			{dropped, QRStatusPending, connectionError},
+			{dropped, QRStatusPending, connectionError},
+			{"Wait Login", QRStatusPending, ""},
+			{dropped, QRStatusPending, ""},
+		}},
+		{"a good poll resets the count", []step{
+			{"Wait Login", QRStatusPending, ""},
+			{dropped, QRStatusPending, ""},
+			{dropped, QRStatusPending, ""},
+			{"Wait Login", QRStatusPending, ""},
+			{dropped, QRStatusPending, ""},
+			{dropped, QRStatusPending, ""},
+		}},
+		{"an unexpected answer is shown at once and resets the count", []step{
+			{"Wait Login", QRStatusPending, ""},
+			{dropped, QRStatusPending, ""},
+			{dropped, QRStatusPending, ""},
+			{"Mystery Status", QRStatusPending, "unexpected server message"},
+			{"Wait Login", QRStatusPending, ""},
+			{dropped, QRStatusPending, ""},
+		}},
+		{"a reply cut off midway counts as a connection failure", []step{
+			{"Wait Login", QRStatusPending, ""},
+			{cutOff, QRStatusPending, ""},
+			{dropped, QRStatusPending, ""},
+			{cutOff, QRStatusPending, connectionError},
+		}},
+		{"a refused redirect is shown at once", []step{
+			{"Wait Login", QRStatusPending, ""},
+			{refused, QRStatusPending, "redirect outside Gamania refused"},
+		}},
+		{"an HTTP error answer is shown at once", []step{
+			{"Wait Login", QRStatusPending, ""},
+			{http500, QRStatusPending, "HTTP 500"},
+		}},
+		{"a rejected scan and an expired QR are shown at once", []step{
+			{"Wait Login", QRStatusPending, ""},
+			{dropped, QRStatusPending, ""},
+			{"Failed", QRStatusRetry, ""},
+			{dropped, QRStatusRetry, ""},
+			{"Token Expired", QRStatusExpired, ""},
+		}},
+		{"a failed finalize is shown at once and survives a dropped poll", []step{
+			{"Wait Login", QRStatusPending, ""},
+			{"Success", QRStatusPending, "bfWebToken cookie missing"},
+			{dropped, QRStatusPending, "bfWebToken cookie missing"},
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var polls atomic.Int32
+			mux := serviceTestMux("", false)
+			mux.HandleFunc("/QRLogin/CheckLoginStatus", func(w http.ResponseWriter, r *http.Request) {
+				switch answer := tt.steps[polls.Add(1)-1].answer; answer {
+				case dropped:
+					panic(http.ErrAbortHandler)
+				case cutOff:
+					w.Header().Set("Content-Length", "1000")
+					writeJSON(w, pollResponseBody("Wait Login"))
+				case refused:
+					http.Redirect(w, r, "https://elsewhere.example/", http.StatusFound)
+				case http500:
+					w.WriteHeader(http.StatusInternalServerError)
+				default:
+					writeJSON(w, pollResponseBody(answer))
+				}
+			})
+			srv := httptest.NewServer(mux)
+			t.Cleanup(srv.Close)
+			s, client, init := newTickFixture(t, srv)
+
+			for i, st := range tt.steps {
+				wantDelay := qrPollInterval
+				if st.wantStatus == QRStatusExpired {
+					wantDelay = 0
+				}
+				if delay := s.qrPollTick(context.Background(), 0, client, init); delay != wantDelay {
+					t.Errorf("poll %d (%s): delay = %v, want %v", i+1, st.answer, delay, wantDelay)
+				}
+				got := s.QRStatusNow()
+				if got.Status != st.wantStatus {
+					t.Errorf("poll %d (%s): status = %q, want %q", i+1, st.answer, got.Status, st.wantStatus)
+				}
+				if (st.wantErrPart == "") != (got.Error == "") || !strings.Contains(got.Error, st.wantErrPart) {
+					t.Errorf("poll %d (%s): Error = %q, want %q", i+1, st.answer, got.Error, st.wantErrPart)
+				}
+			}
+		})
+	}
+}

@@ -6,7 +6,9 @@ package beanfun
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
+	"net"
 	"slices"
 	"strconv"
 	"strings"
@@ -133,6 +135,9 @@ var qrMintCooldown = 60 * time.Second
 const (
 	qrPollInterval = 2 * time.Second
 	qrPollTimeout  = 30 * time.Second
+
+	qrPollConnectionFailuresBeforeShown = 3
+
 	// qrPollTaskName is the bgtask registry key; re-registering supersedes the previous loop, and
 	// Reset() stops it.
 	qrPollTaskName = "beanfun-qr-poll"
@@ -228,6 +233,15 @@ func qrErrorState(prev QRState, err error) QRState {
 func isIPBlockedErr(err error) bool {
 	var le *LoginError
 	return errors.As(err, &le) && le.Kind == KindIPBlocked
+}
+
+func isConnectionErr(err error) bool {
+	var refused redirectError
+	if errors.As(err, &refused) {
+		return false
+	}
+	var netErr net.Error
+	return errors.As(err, &netErr) || errors.Is(err, io.ErrUnexpectedEOF)
 }
 
 // StartQRLogin mints a fresh client and returns its QR and deeplink, leaving existing logins untouched.
@@ -567,6 +581,15 @@ func (s *LoginService) advanceQRState(ctx context.Context, gen uint64, client *B
 	prev := s.cachedQRState()
 
 	outcome, err := client.pollQRLoginStatus(ctx, pendingQR)
+	if isConnectionErr(err) {
+		pendingQR.connectionFailuresInARow++
+		slog.Warn("qr-poll: connection failed", "err", err, "in_a_row", pendingQR.connectionFailuresInARow)
+		if pendingQR.connectionFailuresInARow < qrPollConnectionFailuresBeforeShown {
+			return prev, false
+		}
+		return qrErrorState(prev, err), false
+	}
+	pendingQR.connectionFailuresInARow = 0
 	if err != nil {
 		slog.Warn("qr-poll: poll failed", "err", err)
 		s.armCooldownIfBlocked(err)

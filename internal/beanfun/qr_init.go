@@ -16,6 +16,8 @@ type qrLoginInit struct {
 	BitmapBase64      string // raw base64, no "data:" prefix
 	Deeplink          string // "" if server omitted
 	VerificationToken string
+
+	connectionFailuresInARow int
 }
 
 // initQRLoginResponse mirrors the InitLogin JSON envelope. Pointer
