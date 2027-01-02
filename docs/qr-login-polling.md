@@ -49,7 +49,10 @@ seconds later, so the first two in a row stay hidden
 Two connection failures show at once instead:
 
 - A timeout. The user has already waited up to 30 seconds for that poll,
-  and hiding two would leave the screen silent for over a minute.
+  and hiding two would leave the screen silent for over a minute. This
+  includes Windows giving up by itself on a server that never answers,
+  after about 21 seconds (`WSAETIMEDOUT`, 10060). Go does not report that
+  error as a timeout, so `isQuickConnectionErr` checks for it by number.
 - A certificate that fails verification. It is not a blip, and it can mean
   that something is intercepting the connection.
 

@@ -5,12 +5,15 @@ import (
 	"errors"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -791,6 +794,7 @@ func TestQRPollTick_ShowsConnectionFailureOnlyWhenItRepeats(t *testing.T) {
 		noReply       = "no reply until the poll times out"
 		stalledReply  = "reply stalls until the poll times out"
 		untrustedCert = "untrusted TLS certificate"
+		windowsGaveUp = "Windows gives up connecting before the poll times out"
 		refused       = "redirect outside Gamania"
 		http500       = "HTTP 500"
 	)
@@ -849,6 +853,11 @@ func TestQRPollTick_ShowsConnectionFailureOnlyWhenItRepeats(t *testing.T) {
 			{noReply, QRStatusPending, timeoutError},
 			{"Wait Login", QRStatusPending, ""},
 			{stalledReply, QRStatusPending, timeoutError},
+			{"Wait Login", QRStatusPending, ""},
+		}},
+		{"a connect that Windows gives up on is shown at once", []step{
+			{"Wait Login", QRStatusPending, ""},
+			{windowsGaveUp, QRStatusPending, "connectex"},
 			{"Wait Login", QRStatusPending, ""},
 		}},
 		{"an untrusted certificate is shown at once", []step{
@@ -923,6 +932,12 @@ func TestQRPollTick_ShowsConnectionFailureOnlyWhenItRepeats(t *testing.T) {
 			t.Cleanup(untrustedSrv.Close)
 			untrustedClient := *client
 			untrustedClient.endpoints = stubEndpoints(t, untrustedSrv)
+			unansweredClient := *client
+			unansweredClient.http = &http.Client{Transport: &http.Transport{
+				DialContext: func(_ context.Context, network, _ string) (net.Conn, error) {
+					return nil, &net.OpError{Op: "dial", Net: network, Err: os.NewSyscallError("connectex", syscall.Errno(10060))}
+				},
+			}}
 
 			for i, st := range tt.steps {
 				current.Store(int32(i))
@@ -934,6 +949,8 @@ func TestQRPollTick_ShowsConnectionFailureOnlyWhenItRepeats(t *testing.T) {
 					ctx = shortCtx
 				case untrustedCert:
 					pollClient = &untrustedClient
+				case windowsGaveUp:
+					pollClient = &unansweredClient
 				}
 				wantDelay := qrPollInterval
 				if st.wantStatus == QRStatusExpired {

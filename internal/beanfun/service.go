@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 	"unicode/utf8"
 
@@ -234,6 +235,8 @@ func isIPBlockedErr(err error) bool {
 	return errors.As(err, &le) && le.Kind == KindIPBlocked
 }
 
+const windowsTimedOut = syscall.Errno(10060)
+
 func isQuickConnectionErr(err error) bool {
 	var refused redirectError
 	var badCert *tls.CertificateVerificationError
@@ -242,7 +245,7 @@ func isQuickConnectionErr(err error) bool {
 	}
 	var netErr net.Error
 	if errors.As(err, &netErr) {
-		return !netErr.Timeout()
+		return !netErr.Timeout() && !errors.Is(err, windowsTimedOut)
 	}
 	return errors.Is(err, io.ErrUnexpectedEOF)
 }
