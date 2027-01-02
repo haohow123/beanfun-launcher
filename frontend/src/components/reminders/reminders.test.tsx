@@ -2,7 +2,10 @@ import { screen, waitFor, within } from "@testing-library/react"
 import { Dialogs } from "@wailsio/runtime"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { Service as AlertSoundService } from "@bindings/alertsound"
 import { Account, LoginInfo, LoginService } from "@bindings/beanfun"
+import { LauncherService } from "@bindings/launcher"
+import { MapleService } from "@bindings/maple"
 import {
   Channel,
   CheckResult,
@@ -21,8 +24,10 @@ import {
   Tasks,
   TestResult,
 } from "@bindings/reminders"
+import { Service as SettingsService } from "@bindings/settings"
 import App from "@/App"
 import { dayOf, remindersValue } from "@/lib/reminders"
+import { discordDraftAtom } from "@/state/reminders"
 import { renderWithProviders } from "@/test/render"
 import { emitWailsEvent } from "@/test/wailsEvents"
 
@@ -752,6 +757,160 @@ describe("發送方式", () => {
 
     expect(await manage.findByText("設定沒有存成功，請再試一次")).toBeVisible()
     expect(manage.getByRole("radio", { name: "關" })).toBeChecked()
+  })
+})
+
+describe("還沒儲存的 Discord 設定", () => {
+  const ROLE = "123456789012345678"
+  const noWebhook = { hasFile: true, channel: Channel.ChannelDiscord }
+
+  async function leaveAndComeBack({ user }: Awaited<ReturnType<typeof renderHome>>) {
+    await user.click(screen.getByRole("button", { name: "返回" }))
+    await user.click(await homeButton("設定"))
+    await screen.findByRole("heading", { name: "設定" })
+    return remindersSection()
+  }
+
+  async function typeDraft(view: Awaited<ReturnType<typeof renderHome>>) {
+    const manage = await openManage(view, "設定")
+    await view.user.type(await manage.findByLabelText("Webhook 網址"), WEBHOOK)
+    await view.user.type(manage.getByLabelText(/身分組 ID/), ROLE)
+    return manage
+  }
+
+  function savingWorks() {
+    reminders.SaveDiscord.mockImplementation((async (webhook: string, role: string) => {
+      change({ hasWebhook: true })
+      reminders.Discord.mockResolvedValue(new Discord({ webhook, role }))
+      return []
+    }) as unknown as typeof RemindersService.SaveDiscord)
+  }
+
+  it("按返回再進設定頁，內容還在、照樣遮住，也照樣寫還沒儲存", async () => {
+    seed(noWebhook)
+    const view = await renderHome()
+    await typeDraft(view)
+
+    const manage = await leaveAndComeBack(view)
+
+    const field = await manage.findByLabelText("Webhook 網址")
+    expect(field).toHaveValue(WEBHOOK)
+    expect(field).toHaveAttribute("type", "password")
+    expect(manage.getByLabelText(/身分組 ID/)).toHaveValue(ROLE)
+    expect(manage.getByText("還沒儲存")).toBeVisible()
+    expect(manage.getByRole("button", { name: "儲存" })).toBeEnabled()
+  })
+
+  it("按儲存之前不會交給後端，也不會寫進瀏覽器儲存空間或查詢快取", async () => {
+    seed(noWebhook)
+    savingWorks()
+    const setItem = vi.spyOn(Storage.prototype, "setItem")
+    const view = await renderHome()
+    await typeDraft(view)
+    const manage = await leaveAndComeBack(view)
+    await manage.findByLabelText("Webhook 網址")
+
+    const services = [RemindersService, SettingsService, LauncherService, LoginService, AlertSoundService, MapleService]
+    const backendCalls = services.flatMap((service) => Object.values(service).flatMap((method) => vi.mocked(method).mock.calls as unknown[][]))
+    expect(backendCalls.length).toBeGreaterThan(0)
+    expect(JSON.stringify(backendCalls)).not.toMatch(/secret|123456789012345678/)
+    expect(setItem).not.toHaveBeenCalled()
+    const cached = [...view.queryClient.getQueryCache().getAll(), ...view.queryClient.getMutationCache().getAll()].map(({ state }) => state)
+    expect(JSON.stringify(cached)).not.toMatch(/secret|123456789012345678/)
+
+    await view.user.click(manage.getByRole("button", { name: "儲存" }))
+    await manage.findByText("已儲存")
+    expect(reminders.SaveDiscord.mock.calls).toEqual([[WEBHOOK, ROLE]])
+  })
+
+  it("儲存成功後草稿就清掉", async () => {
+    seed(noWebhook)
+    savingWorks()
+    const view = await renderHome()
+    const manage = await typeDraft(view)
+    await view.user.click(manage.getByRole("button", { name: "儲存" }))
+    await manage.findByText("已儲存")
+
+    await waitFor(() => expect(view.store.get(discordDraftAtom)).toEqual({}))
+  })
+
+  it("儲存途中離開再回來，成功後草稿一樣清掉", async () => {
+    seed(noWebhook)
+    let finish!: (problems: string[]) => void
+    reminders.SaveDiscord.mockReturnValue(new Promise<string[]>((resolve) => (finish = resolve)) as never)
+    const view = await renderHome()
+    await view.user.click((await typeDraft(view)).getByRole("button", { name: "儲存" }))
+    const manage = await leaveAndComeBack(view)
+
+    change({ hasWebhook: true })
+    reminders.Discord.mockResolvedValue(new Discord({ webhook: WEBHOOK, role: ROLE }))
+    finish([])
+
+    await waitFor(() => expect(view.store.get(discordDraftAtom)).toEqual({}))
+    expect(manage.getByLabelText("Webhook 網址")).toHaveValue(WEBHOOK)
+    expect(manage.queryByText("還沒儲存")).toBeNull()
+  })
+
+  it("儲存途中又改的內容，成功後還留著", async () => {
+    seed(noWebhook)
+    let finish!: (problems: string[]) => void
+    reminders.SaveDiscord.mockReturnValue(new Promise<string[]>((resolve) => (finish = resolve)) as never)
+    const view = await renderHome()
+    const manage = await typeDraft(view)
+    await view.user.click(manage.getByRole("button", { name: "儲存" }))
+    await view.user.type(manage.getByLabelText(/身分組 ID/), "9")
+
+    reminders.Discord.mockResolvedValue(new Discord({ webhook: WEBHOOK, role: ROLE }))
+    const reads = reminders.Discord.mock.calls.length
+    finish([])
+    await waitFor(() => expect(reminders.Discord.mock.calls.length).toBeGreaterThan(reads))
+
+    expect(manage.getByLabelText(/身分組 ID/)).toHaveValue(`${ROLE}9`)
+    expect(manage.getByText("還沒儲存")).toBeVisible()
+  })
+
+  it("儲存途中把欄位清空，成功後還是空的", async () => {
+    seed(noWebhook)
+    let finish!: (problems: string[]) => void
+    reminders.SaveDiscord.mockReturnValue(new Promise<string[]>((resolve) => (finish = resolve)) as never)
+    const view = await renderHome()
+    const manage = await typeDraft(view)
+    await view.user.click(manage.getByRole("button", { name: "儲存" }))
+    await view.user.clear(manage.getByLabelText("Webhook 網址"))
+
+    reminders.Discord.mockResolvedValue(new Discord({ webhook: WEBHOOK, role: ROLE }))
+    finish([])
+
+    expect(await manage.findByText("還沒儲存")).toBeVisible()
+    await waitFor(() => expect(view.queryClient.isMutating()).toBe(0))
+    expect(manage.getByLabelText("Webhook 網址")).toHaveValue("")
+  })
+
+  it.each([
+    ["有問題", () => reminders.SaveDiscord.mockResolvedValue(["設定檔：webhook 必須是 Discord Webhook 網址"])],
+    ["出錯", () => reminders.SaveDiscord.mockRejectedValue(new Error("settings: not saved: disk full"))],
+  ])("儲存%s時，離開再回來內容還在", async (_, fail) => {
+    seed(noWebhook)
+    fail()
+    const view = await renderHome()
+    await view.user.click((await typeDraft(view)).getByRole("button", { name: "儲存" }))
+    await remindersSection().findByRole("alert")
+
+    const manage = await leaveAndComeBack(view)
+
+    expect(await manage.findByLabelText("Webhook 網址")).toHaveValue(WEBHOOK)
+    expect(manage.getByText("還沒儲存")).toBeVisible()
+  })
+
+  it("自己改回原本的內容，草稿就清掉", async () => {
+    seed(noWebhook)
+    const view = await renderHome()
+    const manage = await typeDraft(view)
+    await view.user.clear(manage.getByLabelText("Webhook 網址"))
+    await view.user.clear(manage.getByLabelText(/身分組 ID/))
+
+    expect(view.store.get(discordDraftAtom)).toEqual({})
+    expect(manage.queryByText("還沒儲存")).toBeNull()
   })
 })
 

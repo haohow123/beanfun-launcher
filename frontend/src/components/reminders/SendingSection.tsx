@@ -1,3 +1,4 @@
+import { useAtom } from "jotai"
 import { type SyntheticEvent, useId, useState } from "react"
 
 import { Channel, type CheckResult, type Overview, type State } from "@bindings/reminders"
@@ -8,7 +9,14 @@ import { Button } from "@/components/ui/button"
 import { friendlyError } from "@/lib/errors"
 import { hasNoList, needsWebhook, testFailureText } from "@/lib/reminders"
 import { cn } from "@/lib/utils"
-import { useDiscordQuery, useSaveDiscordMutation, type useSendTestReminderMutation, useSetReminderChannelMutation } from "@/queries/reminders"
+import {
+  useDiscordQuery,
+  useIsSavingDiscord,
+  useSaveDiscordMutation,
+  type useSendTestReminderMutation,
+  useSetReminderChannelMutation,
+} from "@/queries/reminders"
+import { type DiscordDraft, discordDraftAtom } from "@/state/reminders"
 
 export const headingClass = "text-xs font-semibold text-muted-foreground"
 
@@ -20,10 +28,18 @@ const CHANNELS = [
 
 type TestMutation = ReturnType<typeof useSendTestReminderMutation>
 
+function unsavedOnly({ webhook, role }: DiscordDraft, saved: DiscordDraft | undefined): DiscordDraft {
+  return {
+    ...(webhook !== undefined && webhook !== (saved?.webhook ?? "") && { webhook }),
+    ...(role !== undefined && role !== (saved?.role ?? "") && { role }),
+  }
+}
+
 function useDiscordForm(isShown: boolean) {
   const saved = useDiscordQuery(isShown)
   const save = useSaveDiscordMutation()
-  const [draft, setDraft] = useState<{ webhook?: string; role?: string }>({})
+  const isSaving = useIsSavingDiscord()
+  const [draft, setDraft] = useAtom(discordDraftAtom)
   const webhook = draft.webhook ?? saved.data?.webhook ?? ""
   const role = draft.role ?? saved.data?.role ?? ""
   return {
@@ -32,12 +48,18 @@ function useDiscordForm(isShown: boolean) {
     webhook,
     role,
     isDirty: webhook.trim() !== (saved.data?.webhook ?? "") || role.trim() !== (saved.data?.role ?? ""),
-    edit: (change: { webhook?: string; role?: string }) => {
+    edit: (change: DiscordDraft) => {
       save.reset()
-      setDraft((current) => ({ ...current, ...change }))
+      const edited = { ...draft, ...change }
+      setDraft(isSaving ? edited : unsavedOnly(edited, saved.data))
     },
     submit: () => {
-      save.mutate({ webhook, role }, { onSuccess: (problems) => problems.length === 0 && setDraft({}) })
+      void save.mutateAsync({ webhook, role }).then(
+        (problems) => {
+          if (problems.length === 0) setDraft((current) => (current === draft ? {} : current))
+        },
+        () => undefined,
+      )
     },
   }
 }

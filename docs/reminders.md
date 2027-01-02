@@ -68,6 +68,13 @@ the user's own. `snapshot.json` is copied to the matching file below.
   page, in plain text, as in `snapshot.json`. It is kept while another choice is
   in use, so going back to Discord needs no pasting. `settings.json` never holds
   them.
+- In the window's memory only, until 儲存 is pressed: a webhook or role typed
+  in the settings but not saved yet (`discordDraftAtom`). Leaving the settings
+  page keeps it, and coming back shows it again with 還沒儲存 and the webhook
+  hidden. It stays until it is saved, changed back to what is saved (or
+  emptied when nothing is), or the launcher closes. Only 儲存 sends it to the
+  backend, which writes a copy to disk for the check and deletes it right
+  after, also when the save is refused or fails.
 - In `settings.json`, under `reminders`: the choice (`channel`), which list is in use (`list`:
   `default`, `custom`, `none` after 停用, or nothing before the first choice),
   when the default list was last updated, the chosen file's name (not its

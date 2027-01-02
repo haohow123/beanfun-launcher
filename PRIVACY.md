@@ -117,6 +117,10 @@ personal data beyond what is strictly required to operate.
   URL can post to that channel. To delete it, clear the field and press 儲存.
   The settings page hides it until you press 顯示, and it is never written
   to a log.
+  A webhook or role you typed but did not save is kept in memory, also after
+  you leave the settings page, until you save it, clear it or close the
+  launcher. It is not written to disk until you press 儲存; if that save is
+  refused or fails, the copy made for the check is deleted right after.
 
 ## Open source
 
