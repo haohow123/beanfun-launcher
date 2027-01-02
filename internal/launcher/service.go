@@ -184,11 +184,11 @@ func (s *LauncherService) settingPath() (string, error) {
 	return s.store.LoadGameExePath()
 }
 
-func (s *LauncherService) effectiveGamePath() (setting, effective string, source GamePathSource, err error) {
-	setting, err = s.settingPath()
+func (s *LauncherService) effectiveGamePath() (setting, effective string, source GamePathSource, gameErr *LauncherError) {
+	setting, err := s.settingPath()
 	effective, source = resolveGameExe(setting)
 	if err != nil && source != GamePathEnv {
-		return "", "", GamePathNone, err
+		return "", "", GamePathNone, ErrSavedGamePathUnknown(err)
 	}
 	return setting, effective, source, nil
 }
@@ -247,7 +247,7 @@ func (s *LauncherService) TestGamePath(p string) (GameCheck, error) {
 func (s *LauncherService) resolveCheckedGameExe() (gameExe string, warnings []string, gameErr *LauncherError) {
 	_, gameExe, _, err := s.effectiveGamePath()
 	if err != nil {
-		return "", nil, ErrSavedGamePathUnknown(err)
+		return "", nil, err
 	}
 	check := checkGameExe(gameExe)
 	if !check.OK {

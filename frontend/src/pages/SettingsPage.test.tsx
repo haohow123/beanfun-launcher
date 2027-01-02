@@ -162,7 +162,7 @@ describe("遊戲位置讀取失敗", () => {
   })
 
   it("設定檔讀不到時按測試，會說讀不到設定檔", async () => {
-    vi.mocked(LauncherService.TestGamePath).mockRejectedValueOnce(new Error("settings: file unreadable: read failed"))
+    vi.mocked(LauncherService.TestGamePath).mockRejectedValueOnce(new Error("launcher: saved game path unknown: settings: file unreadable: read failed"))
     const { user } = renderSettings()
 
     await user.click(await screen.findByRole("button", { name: "測試" }))

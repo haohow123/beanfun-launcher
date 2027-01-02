@@ -33,7 +33,8 @@ another program has it locked:
   so the registry is still used then.
 - If it has not, it cannot tell whether the user chose a path. Unless the
   environment variable is set, `GamePath`, `TestGamePath` with an empty
-  value and a launch all fail with `settings: file unreadable`, and nothing
+  value and a launch all fail with `saved game path unknown`, which wraps
+  `settings: file unreadable` and has its own sentence in the UI, and nothing
   is launched. They work again once the file can be read.
 
 A missing or corrupt file counts as no saved path, so the registry is used.

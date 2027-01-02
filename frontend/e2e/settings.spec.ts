@@ -50,7 +50,7 @@ test("設定檔讀不到", async ({ launcher, page }) => {
 
 test("開啟後一直讀不到設定檔時，遊戲位置和測試都說讀不到", async ({ launcher, page }) => {
   const unreadable = () => {
-    throw new Error("settings: file unreadable: read failed")
+    throw new Error("launcher: saved game path unknown: settings: file unreadable: read failed")
   }
   await launcher.open({
     backend: {
@@ -62,7 +62,7 @@ test("開啟後一直讀不到設定檔時，遊戲位置和測試都說讀不�
   await launcher.openSettings()
   await expect(page.getByText("讀不到遊戲位置：設定檔目前讀不到")).toBeVisible()
   await page.getByRole("button", { name: "測試", exact: true }).click()
-  await expect(page.getByText(/^設定檔目前讀不到，這次沒有存檔/)).toBeVisible()
+  await expect(page.getByText(/^設定檔目前讀不到，無法確認遊戲位置/)).toBeVisible()
   await launcher.shot("設定-遊戲位置讀不到")
 })
 

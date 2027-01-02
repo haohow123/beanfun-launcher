@@ -30,7 +30,7 @@ describe("friendlyError", () => {
 
   it("設定檔讀不到而不能啟動時，說的是設定檔，不叫人去設定遊戲位置", () => {
     const err = new Error("launcher: saved game path unknown: settings: file unreadable: read failed")
-    expect(friendlyError(err)).toContain("設定檔目前讀不到")
+    expect(friendlyError(err)).toBe("設定檔目前讀不到，無法確認遊戲位置，請稍後再試")
     expect(isGamePathError(err)).toBe(false)
   })
 
