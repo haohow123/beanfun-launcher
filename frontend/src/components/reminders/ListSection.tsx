@@ -12,6 +12,7 @@ import { SegmentedRadio } from "@/components/SegmentedRadio"
 import { Button } from "@/components/ui/button"
 import { friendlyError, isDialogCancelled, isListRefused } from "@/lib/errors"
 import { hasNoList, isFileMissing, listSummary, MISSING_FILE_TEXT, updateFailureText, usesDefaultList } from "@/lib/reminders"
+import { useLastSettled } from "@/lib/useLastSettled"
 import {
   noteRemindersDialogCancelled,
   useChooseRemindersMutation,
@@ -37,6 +38,9 @@ function useListActions(state: State, onChange: () => void) {
   const useDefault = useDefaultListMutation()
   const useCustom = useCustomListMutation()
   const stop = useStopDefaultListMutation()
+  const downloadFailure = useLastSettled(useDefault.error, useDefault.isPending)
+  const listBeforeDownload = useLastSettled(state.list, useDefault.isPending)
+  const hasSwitchedList = state.list !== listBeforeDownload
   const [isPicking, setIsPicking] = useState(false)
   const [pickError, setPickError] = useState<unknown>()
   const isBusy = isPicking || choose.isPending || useDefault.isPending || useCustom.isPending || stop.isPending
@@ -104,7 +108,7 @@ function useListActions(state: State, onChange: () => void) {
     isDownloading: useDefault.isPending,
     isApplied: choose.data?.check.ok === true || useDefault.isSuccess,
     isWebhookTaken: choose.data?.webhookTaken === true,
-    downloadError: state.updateError ? undefined : useDefault.error,
+    downloadError: state.updateError || hasSwitchedList ? undefined : downloadFailure,
     error: pickError ?? choose.error ?? useCustom.error ?? stop.error,
   }
 }

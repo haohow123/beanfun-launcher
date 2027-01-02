@@ -3,6 +3,7 @@ import { CancellablePromise, Clipboard } from "@wailsio/runtime"
 import { describe, expect, it, vi } from "vitest"
 
 import { Account, LoginInfo, LoginService, QRState, QRStatus } from "@bindings/beanfun"
+import { LauncherService, LaunchResult } from "@bindings/launcher"
 import App from "@/App"
 import { accountsQueryKey } from "@/queries/accounts"
 import { loginsQueryKey } from "@/queries/logins"
@@ -227,6 +228,86 @@ describe("遊戲帳號讀取失敗", () => {
   })
 })
 
+describe("啟動失敗後再按一次", () => {
+  const SPAWN_FAILED = "遊戲啟動失敗"
+  const NO_GAME = "找不到遊戲執行檔，請到設定指定遊戲位置"
+
+  it("進入遊戲：結果回來前錯誤留著，又失敗就換成新的，成功才拿掉", async () => {
+    const launch = vi.mocked(LauncherService.LaunchAccount)
+    launch.mockRejectedValue(new Error("no game path"))
+    const { user } = await renderHome([loginA])
+    const play = await screen.findByRole("button", { name: "進入遊戲" })
+    await user.click(play)
+    expect(await screen.findByRole("alert")).toHaveTextContent(NO_GAME)
+
+    const second = Promise.withResolvers<LaunchResult>()
+    launch.mockReturnValue(second.promise as never)
+    await user.click(play)
+    expect(await screen.findByText("進入中…")).toBeVisible()
+    expect(screen.getByRole("alert")).toHaveTextContent(NO_GAME)
+    expect(screen.getByRole("button", { name: "前往設定" })).toBeVisible()
+
+    second.reject(new Error("failed to spawn game process"))
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(SPAWN_FAILED))
+
+    launch.mockResolvedValue(new LaunchResult({ autoFilled: true }))
+    await user.click(play)
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull())
+  })
+
+  it("進入另一個帳號時，不留前一個帳號的錯誤", async () => {
+    const launch = vi.mocked(LauncherService.LaunchAccount)
+    launch.mockRejectedValue(new Error("no game path"))
+    const { user } = await renderHome([loginA, loginB])
+    await screen.findByText("sid-b")
+    const [playA, playB] = screen.getAllByRole("button", { name: "進入遊戲" })
+    await user.click(playA)
+    await screen.findByRole("alert")
+
+    launch.mockReturnValue(new Promise(() => undefined) as never)
+    await user.click(playB)
+
+    expect(await screen.findByText("進入中…")).toBeVisible()
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  it("手動貼上的密碼在再按一次時馬上拿掉", async () => {
+    const launch = vi.mocked(LauncherService.LaunchAccount)
+    launch.mockResolvedValue(new LaunchResult({ autoFilled: false, otp: "0000000000" }))
+    const { user } = await renderHome([loginA])
+    const play = await screen.findByRole("button", { name: "進入遊戲" })
+    await user.click(play)
+    await screen.findByText("0000000000")
+
+    launch.mockReturnValue(new Promise(() => undefined) as never)
+    await user.click(play)
+
+    expect(await screen.findByText("進入中…")).toBeVisible()
+    expect(screen.queryByText("0000000000")).toBeNull()
+  })
+
+  it("啟動(可切換帳號)：結果回來前錯誤留著，又失敗就換成新的，成功才拿掉", async () => {
+    const spawn = vi.mocked(LauncherService.SpawnGameClean)
+    spawn.mockRejectedValue(new Error("no game path"))
+    const { user } = await renderHome([loginA])
+    await user.click(screen.getByRole("button", { name: "啟動(可切換帳號)" }))
+    expect(await screen.findByRole("alert")).toHaveTextContent(NO_GAME)
+
+    const second = Promise.withResolvers<void>()
+    spawn.mockReturnValue(second.promise as never)
+    await user.click(screen.getByRole("button", { name: "啟動(可切換帳號)" }))
+    expect(await screen.findByRole("button", { name: "啟動中…" })).toBeDisabled()
+    expect(screen.getByRole("alert")).toHaveTextContent(NO_GAME)
+
+    second.reject(new Error("failed to spawn game process"))
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(SPAWN_FAILED))
+
+    spawn.mockResolvedValue(undefined)
+    await user.click(screen.getByRole("button", { name: "啟動(可切換帳號)" }))
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull())
+  })
+})
+
 describe("HomePage adding a login", () => {
   it("cancels the QR login when going back from the add page", async () => {
     const { user } = await renderHome([loginA])
@@ -247,7 +328,6 @@ describe("HomePage adding a login", () => {
 describe("HomePage copy credentials", () => {
   it("copies the account and OTP through the Wails clipboard", async () => {
     const { user } = await renderHome([loginA])
-    const { LauncherService } = await import("@bindings/launcher")
     vi.mocked(LauncherService.GetOTP).mockResolvedValue("123456")
 
     await user.click(await screen.findByRole("button", { name: "複製帳密" }))
@@ -258,7 +338,6 @@ describe("HomePage copy credentials", () => {
 
   it("shows 複製失敗 when the clipboard write is rejected", async () => {
     const { user } = await renderHome([loginA])
-    const { LauncherService } = await import("@bindings/launcher")
     vi.mocked(LauncherService.GetOTP).mockResolvedValue("123456")
     vi.mocked(Clipboard.SetText).mockRejectedValue(new Error("denied"))
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined)
@@ -272,7 +351,6 @@ describe("HomePage copy credentials", () => {
 
   it("連續複製兩次會先清掉前一個計時器", async () => {
     const { user } = await renderHome([loginA])
-    const { LauncherService } = await import("@bindings/launcher")
     vi.mocked(LauncherService.GetOTP).mockResolvedValue("123456")
     const setTimeoutSpy = vi.spyOn(window, "setTimeout")
     const clearTimeoutSpy = vi.spyOn(window, "clearTimeout")
@@ -289,7 +367,6 @@ describe("HomePage copy credentials", () => {
 
   it("離開頁面時會清掉複製回饋的計時器", async () => {
     const { user, unmount } = await renderHome([loginA])
-    const { LauncherService } = await import("@bindings/launcher")
     vi.mocked(LauncherService.GetOTP).mockResolvedValue("123456")
     const setTimeoutSpy = vi.spyOn(window, "setTimeout")
     const clearTimeoutSpy = vi.spyOn(window, "clearTimeout")
@@ -304,7 +381,6 @@ describe("HomePage copy credentials", () => {
 
   it("複製結果會透過 status 區域播報", async () => {
     const { user } = await renderHome([loginA])
-    const { LauncherService } = await import("@bindings/launcher")
     vi.mocked(LauncherService.GetOTP).mockResolvedValue("123456")
 
     await user.click(await screen.findByRole("button", { name: "複製帳密" }))

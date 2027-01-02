@@ -25,6 +25,23 @@ test("找不到遊戲時，可以直接前往設定", async ({ launcher, page })
   await expect(page.getByRole("heading", { name: "設定", exact: true })).toBeVisible()
 })
 
+test("啟動失敗後再按一次，結果回來前錯誤留著", async ({ launcher, page }) => {
+  let isRetrying = false
+  const failOnce = (...args: unknown[]) => (isRetrying ? never(...args) : failWith("launcher: no game path")(...args))
+  await launcher.open({ backend: { "launcher.LaunchAccount": failOnce, "launcher.SpawnGameClean": failOnce } })
+  const play = page.getByRole("button", { name: "進入遊戲" }).first()
+  await page.getByRole("button", { name: "啟動(可切換帳號)" }).click()
+  await play.click()
+  await expect(page.getByRole("alert")).toHaveCount(2)
+  isRetrying = true
+  await page.getByRole("button", { name: "啟動(可切換帳號)" }).click()
+  await play.click()
+  await expect(page.getByRole("button", { name: "啟動中…" })).toBeDisabled()
+  await expect(page.getByText("進入中…")).toBeVisible()
+  await expect(page.getByRole("alert")).toHaveCount(2)
+  await launcher.shot("首頁-重試啟動中")
+})
+
 test("滿五個登入就不能再新增，群組可以收合", async ({ launcher, page }) => {
   await launcher.open({ backend: { "beanfun.ListLogins": () => ["1", "2", "3", "4", "5"].map((id) => login(id)) } })
   for (const id of ["1", "2", "3", "4", "5"]) await page.getByRole("button", { name: `收合 帳號 ${id}` }).click()
