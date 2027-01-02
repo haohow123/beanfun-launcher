@@ -20,6 +20,7 @@ import {
   type TaskProgress,
   usesDefaultList,
 } from "@/lib/reminders"
+import { useLastSettled } from "@/lib/useLastSettled"
 import { cn } from "@/lib/utils"
 import {
   useDefaultListMutation,
@@ -194,8 +195,9 @@ function tasksTitle(progress: TaskProgress): string {
 
 function ConfiguredCard({ state }: { state: State }) {
   const overview = useRemindersOverviewQuery()
+  const loadFailure = useLastSettled(overview.error, overview.isPending)
   if (!overview.data) {
-    if (overview.isError) return <ProblemCard>{loadFailureText(overview.error)}</ProblemCard>
+    if (loadFailure) return <ProblemCard>{loadFailureText(loadFailure)}</ProblemCard>
     return <CardRow className="panel" title={NAME} detail="讀取中…" />
   }
   const { check } = overview.data

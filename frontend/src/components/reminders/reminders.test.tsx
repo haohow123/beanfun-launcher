@@ -212,6 +212,28 @@ describe("首頁提醒卡片", () => {
     expect(await screen.findByText(new RegExp(text))).toBeVisible()
   })
 
+  it.each([
+    ["找不到 Windows 桌面", "reminders: deelevate: no desktop user to write as", /這次開啟時找不到 Windows 桌面/],
+    ["其他原因", "boom", /讀不到提醒設定，點開可以重試/],
+  ])("讀不到設定（%s）之後重新讀取，讀取期間同一句話留著，讀到才拿掉", async (_, message, text) => {
+    seed({ hasFile: true, channel: Channel.ChannelWindows })
+    reminders.Overview.mockRejectedValue(new Error(message))
+    await renderHome()
+    await screen.findByText(text)
+
+    const reload = Promise.withResolvers<Overview>()
+    reminders.Overview.mockClear().mockReturnValue(reload.promise as never)
+    await emitWailsEvent("reminders:changed")
+    await waitFor(() => expect(reminders.Overview).toHaveBeenCalled())
+    await homeButton(/活動與提醒/)
+
+    expect(screen.queryByText("讀取中…")).toBeNull()
+    expect(screen.getByText(text)).toBeVisible()
+    reload.resolve(new Overview({ check: goodCheck() }))
+    expect(await homeButton(/今天的待辦 0\/2/)).toBeVisible()
+    expect(screen.queryByText(text)).toBeNull()
+  })
+
   it("後端說提醒有變時重新讀取", async () => {
     seed({ hasFile: true, channel: Channel.ChannelWindows })
     await renderHome()
@@ -413,6 +435,51 @@ describe("清單設定", () => {
 
     expect(await manage.findByRole("alert")).toHaveTextContent("預設清單沒有套用：連不上網路")
     expect(manage.getByRole("radio", { name: "自訂清單" })).toBeChecked()
+  })
+
+  it("預設清單沒有套用時按重試，結果回來前說明留著，又失敗就換成新的，換成功就拿掉", async () => {
+    seed({ hasFile: true })
+    reminders.UseDefaultList.mockRejectedValue(new Error(OFFLINE))
+    const view = await renderHome()
+    const manage = await openManage(view, /今天的待辦 0\/2/)
+    await view.user.click(manage.getByRole("radio", { name: "預設清單" }))
+    expect(await manage.findByRole("alert")).toHaveTextContent("預設清單沒有套用：連不上網路")
+
+    const second = Promise.withResolvers<void>()
+    reminders.UseDefaultList.mockReturnValue(second.promise as never)
+    await view.user.click(manage.getByRole("button", { name: "重試" }))
+    await waitFor(() => expect(manage.getByRole("radio", { name: "預設清單" })).toBeChecked())
+    expect(manage.getByRole("alert")).toHaveTextContent("預設清單沒有套用：連不上網路")
+    expect(manage.getByRole("button", { name: "重試中…" })).toHaveAttribute("aria-disabled", "true")
+
+    second.reject(new Error("reminders: another list was chosen during the download"))
+    await waitFor(() => expect(manage.getByRole("alert")).toHaveTextContent("預設清單沒有套用：下載時清單已經換過"))
+
+    reminders.UseDefaultList.mockImplementation((async () => change(preset)) as typeof RemindersService.UseDefaultList)
+    reminders.Overview.mockReturnValue(new Promise(() => undefined) as never)
+    await view.user.click(manage.getByRole("button", { name: "重試" }))
+    await manage.findByRole("button", { name: "停用" })
+    expect(manage.queryByRole("alert")).toBeNull()
+  })
+
+  it("已經在用預設清單時更新失敗，重試成功後其餘內容還在讀，不會冒出沒有套用的說明", async () => {
+    seed(preset)
+    reminders.UseDefaultList.mockImplementation((async () => {
+      change({ updateError: OFFLINE })
+      throw new Error(OFFLINE)
+    }) as unknown as typeof RemindersService.UseDefaultList)
+    const view = await renderHome()
+    const manage = await openManage(view, /今天的待辦 0\/2/)
+    await view.user.click(manage.getByRole("button", { name: "立即更新" }))
+    expect(await manage.findByRole("alert")).toHaveTextContent("這次沒更新成功")
+    const retry = await manage.findByRole("button", { name: "重試" })
+
+    reminders.UseDefaultList.mockImplementation((async () => change({ updateError: "" })) as typeof RemindersService.UseDefaultList)
+    reminders.Overview.mockClear().mockReturnValue(new Promise(() => undefined) as never)
+    await view.user.click(retry)
+    await waitFor(() => expect(reminders.Overview).toHaveBeenCalled())
+    expect(await manage.findByRole("button", { name: "更新中…" })).toBeVisible()
+    expect(manage.queryByRole("alert")).toBeNull()
   })
 
   it("取消選檔不做任何事", async () => {

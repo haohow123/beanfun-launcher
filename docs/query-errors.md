@@ -47,6 +47,23 @@ for the login list, a login's game accounts, the reminder settings on the
 settings page and in 近期提醒, and the saved Discord settings. The home
 reminder card keeps its download failure text while 重試 downloads again.
 
+Where the message itself has to stay, not only the fact that something
+failed, `useLastSettled` (`frontend/src/lib/useLastSettled.ts`) keeps the
+last error until the new result arrives: success removes it, another
+failure replaces it. Starting a mutation again drops its error, and so does
+reading a query that has no data. This holds for:
+
+- 進入遊戲, on the same account only; starting another account removes it.
+  Only the error is kept. The password shown for pasting by hand is removed
+  as soon as the button is pressed again.
+- 啟動(可切換帳號).
+- The home reminder card when the settings cannot be read, so the sentence
+  about the missing Windows desktop does not turn into the general one.
+- `預設清單沒有套用` under 清單 on the settings page. It also goes away as
+  soon as the default list has replaced another list, before the rest has
+  been read again. It never appears after a successful retry of a failed
+  update (`這次沒更新成功`), which is a different message.
+
 The game path placeholder is empty whenever no game path has loaded,
 including while the first read or a retry is running.
 
@@ -61,6 +78,7 @@ The hidden page is also `inert`. How the two pages swap is in
 
 ## Tests
 
-`frontend/src/components/StaleHint.test.tsx`; the `讀取失敗` groups in
-`HomePage.test.tsx`, `SettingsPage.test.tsx` and
-`SettingsStatusBanner.test.tsx`.
+`frontend/src/components/StaleHint.test.tsx`; the `讀取失敗` and
+`啟動失敗後再按一次` groups in `HomePage.test.tsx`; the reminder cases in
+`components/reminders/reminders.test.tsx`; the `讀取失敗` groups in
+`SettingsPage.test.tsx` and `SettingsStatusBanner.test.tsx`.

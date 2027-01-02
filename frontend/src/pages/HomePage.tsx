@@ -11,6 +11,7 @@ import { ReminderCard } from "@/components/reminders/ReminderCard"
 import { StaleHint } from "@/components/StaleHint"
 import { Button } from "@/components/ui/button"
 import { friendlyError, isGamePathError } from "@/lib/errors"
+import { useLastSettled } from "@/lib/useLastSettled"
 import { cn } from "@/lib/utils"
 import { useGameStateQuery } from "@/queries/gameState"
 import { useFetchOTPMutation, useLaunchAccountMutation, useSpawnGameCleanMutation } from "@/queries/launch"
@@ -87,6 +88,9 @@ export function HomePage() {
   const gameState = useGameStateQuery()
   const launchAccount = useLaunchAccountMutation()
   const spawnGameClean = useSpawnGameCleanMutation()
+  const launchFailure = useLastSettled(launchAccount.error, launchAccount.isPending)
+  const lastLaunched = useLastSettled(launchAccount.variables, launchAccount.isPending)
+  const spawnFailure = useLastSettled(spawnGameClean.error, spawnGameClean.isPending)
   const fetchOTP = useFetchOTPMutation()
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [copyFailedKey, setCopyFailedKey] = useState<string | null>(null)
@@ -266,7 +270,8 @@ export function HomePage() {
     // because LaunchAccount + corrective emit handle the race.
     const playDisabled = isThisAccountPending || gameState.isPending
 
-    const errorText = primary === "error" ? friendlyMutationError(launchAccount.error) : undefined
+    const isLaunchShown = primary === "error" || primary === "launching"
+    const errorText = isLaunchShown && isVariablesFor(lastLaunched, loginId, acc) ? friendlyMutationError(launchFailure) : undefined
 
     return (
       <li key={cardKey(loginId, acc.sid)} className="panel p-3">
@@ -283,7 +288,7 @@ export function HomePage() {
             <p role="alert" className="mt-2 break-words text-xs text-destructive">
               {errorText}
             </p>
-            {renderGoToSettings(launchAccount.error)}
+            {renderGoToSettings(launchFailure)}
           </>
         )}
 
@@ -342,12 +347,12 @@ export function HomePage() {
             {spawnGameClean.isPending ? "啟動中…" : "啟動(可切換帳號)"}
           </Button>
 
-          {spawnGameClean.isError && (
+          {spawnFailure && (
             <>
               <p role="alert" className="break-words text-xs text-destructive">
-                {friendlyError(spawnGameClean.error)}
+                {friendlyError(spawnFailure)}
               </p>
-              {renderGoToSettings(spawnGameClean.error)}
+              {renderGoToSettings(spawnFailure)}
             </>
           )}
         </div>
