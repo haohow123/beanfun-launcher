@@ -146,7 +146,7 @@ export function SettingsPage() {
   function saveGamePath(path: string) {
     if (setGamePathMutation.isPending && setGamePathMutation.variables === path) return
     setGamePathError(undefined)
-    setGamePathMutation.mutate(path, { onSuccess: () => setGamePathInput(undefined) })
+    setGamePathMutation.mutate(path, { onSuccess: () => setGamePathInput((typed) => (typed?.trim() === path ? undefined : typed)) })
   }
 
   // Skips the auto-save when focus is moving to one of this section's own buttons, so their click isn't swallowed by the save disabling them mid-click.
